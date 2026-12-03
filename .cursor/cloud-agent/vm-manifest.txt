@@ -1,0 +1,4 @@
+# Repo source, then the path under $HOME that install copies it to.
+# The next Cloud Agent sees the home copy only after a draft build that runs
+# scripts/install-cloud-agent-vm.sh is activated.
+.cursor/cloud-agent/vm/pstack-models.mdc	.cursor/rules/pstack-models.mdc
