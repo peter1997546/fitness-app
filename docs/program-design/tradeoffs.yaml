@@ -10,17 +10,6 @@ tradeoffs:
       - id: start-high
         improves: Matches the high end of some trained thigh trials.
         costs: Costs time, and several trained studies did not beat a moderate count.
-  - id: strength-volume
-    claim: strength-volume
-    practical_default: small-dose
-    binds_example: false
-    options:
-      - id: small-dose
-        improves: Puts practice on the tested lift without copying the hypertrophy band.
-        costs: May be light for a well-trained lifter who has already stalled.
-      - id: hypertrophy-dose
-        improves: Adds sets that can still raise a squat max in one trained trial.
-        costs: Those extra sets did not raise bench or squat max in an 8-week trained study.
   - id: weekly-frequency
     claim: weekly-frequency
     practical_default: three
@@ -105,7 +94,7 @@ tradeoffs:
         improves: Keeps the weekly sets and the rep range in place for size.
         costs: Gives up a small 1RM edge seen when volume-equated plans vary the load.
       - id: undulate
-        improves: Varies the load across the week for a strength goal.
+        improves: Varies the load across the week.
         costs: Does not grow more muscle when the weekly sets match.
   - id: scheduled-deload
     claim: scheduled-deload
@@ -139,7 +128,7 @@ tradeoffs:
         costs: Does not practice a hip-extension strength test.
       - id: hip-extension
         improves: Grew hamstring volume in the 45-degree hip-extension trial.
-        costs: Does not replace the squat for the quads.
+        costs: Does not train the quads. The squat still has to cover them.
   - id: session-length
     claim: session-length
     practical_default: minutes
@@ -162,14 +151,3 @@ tradeoffs:
       - id: second-member
         improves: Adds a path when a region is the goal.
         costs: Splits practice across two skills.
-  - id: test-specificity
-    claim: test-specificity
-    practical_default: test-implement
-    binds_example: false
-    options:
-      - id: test-implement
-        improves: Practices the implement that will be tested.
-        costs: Limits equipment choice for that strength goal.
-      - id: any-member
-        improves: Lets any member of the family stand in for size.
-        costs: Transfers less to a named implement test.

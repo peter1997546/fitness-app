@@ -3,7 +3,7 @@ claims:
     statement: A prescription names a movement family. It does not name an implement.
     grade: product-constraint
     disposition: hard-rule
-    goal: all
+    goal: hypertrophy
     population: not a physiology sample
     comparison: not a trial
     measured: not a trial
@@ -55,28 +55,11 @@ claims:
         year: 2006
         url: https://pubmed.ncbi.nlm.nih.gov/16972050/
         access: abstract-only
-  - id: load-for-strength
-    statement: A strength goal for a lift includes moderate or high loads on that lift.
-    grade: experimental
-    disposition: hard-rule
-    goal: strength
-    population: Lopez 2021 pooled 747 adults, mean age 23.4 years, about 75 percent untrained, and no highly strength-trained cohort.
-    comparison: Sets taken to volitional failure. Low load is under 60 percent of 1RM or above 15RM. Moderate is 60 to 79 percent or 9 to 15RM. High is at least 80 percent or at most 8RM.
-    measured: Dynamic 1RM of the trained lift. Isometric strength did not follow the same split in the 2017 abstract.
-    number: High versus low 1RM SMD 0.60, interval 0.38 to 0.82. Moderate versus low 0.34, interval 0.05 to 0.62. High versus moderate 0.26, interval -0.02 to 0.54.
-    what_else: Part of the gap is practice of the test. The high-versus-moderate contrast was not significant.
-    bound: The rule forbids relying on loads under 60 percent of 1RM or sets above 15RM for that lift's 1RM. It does not require 1 to 5 reps. Moderate loads stay allowed.
-    falsifier: Trained lifters match high-load 1RM gains with low-load training when practice of the test is equated.
-    sources:
-      - title: Resistance training load effects on muscle hypertrophy and strength gain
-        year: 2021
-        url: https://pmc.ncbi.nlm.nih.gov/articles/PMC8126497/
-        access: full-text
   - id: volume-not-linear
     statement: Each added weekly set returns the same amount of growth.
     grade: experimental
     disposition: forbidden
-    goal: all
+    goal: hypertrophy
     population: Pelland 2025, mostly young adults, mean age about 25. Adults over 70 were excluded.
     comparison: Within-study volume contrasts with load and effort held roughly constant. Indirect sets counted as half in the primary model.
     measured: Site-specific muscle size and strength. The slope is percent change, not limb girth.
@@ -93,7 +76,7 @@ claims:
     statement: Every working set must reach momentary failure.
     grade: experimental
     disposition: forbidden
-    goal: all
+    goal: hypertrophy
     population: Grgic 2022 used young adults. Refalo 2023 used healthy adults of any age and experience in the included studies.
     comparison: Failure versus non-failure, with and without equated volume. Momentary failure was separated from looser failure definitions.
     measured: Muscle size and, in Grgic, strength.
@@ -148,7 +131,7 @@ claims:
     statement: The program must keep changing exercises so the muscle cannot adapt.
     grade: unsupported
     disposition: forbidden
-    goal: all
+    goal: hypertrophy
     population: No opened trial shows that random rotation is required.
     comparison: Varied menus versus a fixed menu exist. They do not test a requirement to change the exercise every session.
     measured: not a pooled requirement
@@ -161,7 +144,7 @@ claims:
     statement: Women need a higher rep range than men.
     grade: unsupported
     disposition: forbidden
-    goal: all
+    goal: hypertrophy
     population: Load comparisons included men and women. No opened trial crossed sex with rep range.
     comparison: Same programs, not a women-only high-rep arm.
     measured: Relative hypertrophy under shared prescriptions in the reviews that were used for load. Not a sex-by-rep interaction.
@@ -191,7 +174,7 @@ claims:
     statement: The same muscle must rest 48 hours before it is trained again.
     grade: experimental
     disposition: forbidden
-    goal: all
+    goal: hypertrophy
     population: Thirty recreationally active young men.
     comparison: Three full-body days a week for 12 weeks, about 24 hours apart versus about 48 to 72 hours apart. Same exercises and the same 3 sets of 10.
     measured: 10-repetition maximum and DXA body composition. Not ultrasound muscle size.
@@ -225,7 +208,7 @@ claims:
     statement: Days per week and minutes per session come from the lifter.
     grade: product-constraint
     disposition: input
-    goal: all
+    goal: hypertrophy
     population: not a physiology sample
     comparison: not a trial
     measured: not a trial
@@ -239,7 +222,7 @@ claims:
     statement: Pain that changes the path of a lift removes that family member for now.
     grade: product-constraint
     disposition: input
-    goal: all
+    goal: hypertrophy
     population: not a physiology sample
     comparison: No opened trial used path-changing pain as a set rule.
     measured: not a trial
@@ -253,7 +236,7 @@ claims:
     statement: The lifter's recent training is an input because papers do not share one definition of trained.
     grade: contested
     disposition: input
-    goal: all
+    goal: hypertrophy
     population: Dose trials mix untrained adults with people who already lift.
     comparison: Labels such as one year of training, or sessions per week, are study-specific.
     measured: No shared status test.
@@ -279,38 +262,17 @@ claims:
         year: 2025
         url: https://www.fisiologiadelejercicio.com/wp-content/uploads/2025/12/The-Resistance-Training-Dose-Response.pdf
         access: full-text
-  - id: strength-volume
-    statement: Strength of a lift rises with a small number of weekly sets and then flattens for further detectable gains.
-    grade: experimental
-    disposition: tradeoff
-    goal: strength
-    population: Pelland strength models, 66 studies and 2020 people, mostly young. The mean fractional weekly sets in that pool were about 8.
-    comparison: Volume contrasts. The best fit was a reciprocal curve. Schoenfeld 2019 compared 6 to 9, 18 to 27, and 30 to 45 weekly sets in trained men on 8 to 12 reps.
-    measured: Dynamic strength to 10RM, isometric, or isokinetic in the model. Squat and bench 1RM in Schoenfeld 2019.
-    number: Strength slope 0.21 percent per fractional set, interval 0.16 to 0.26. Detectable increments are described through about 4 fractional sets. Schoenfeld 2019 found no 1RM group difference.
-    what_else: Early gains can be practice on a novel test. The paper notes that well-trained powerlifters needed more than 1 to 3 direct sets. Adding sets above 22 helped squat 1RM in one trained trial without a clear thigh-size difference.
-    bound: Do not copy the hypertrophy band onto a strength-primary lift. A practical band of about 2 to 8 direct weekly sets leaves room for practice without requiring the hypertrophy tier.
-    falsifier: Trained lifters on heavy loads gain more 1RM from 10 or more direct weekly sets than from 3 to 5, by more than the test error, in more than one trial.
-    sources:
-      - title: The Resistance Training Dose Response
-        year: 2025
-        url: https://www.fisiologiadelejercicio.com/wp-content/uploads/2025/12/The-Resistance-Training-Dose-Response.pdf
-        access: full-text
-      - title: Resistance training volume enhances muscle hypertrophy but not strength in trained men
-        year: 2019
-        url: https://pubmed.ncbi.nlm.nih.gov/30153194/
-        access: full-text
   - id: weekly-frequency
     statement: At a matched weekly set count, training a muscle more days per week does not meaningfully change hypertrophy.
     grade: experimental
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: Schoenfeld 2019 pooled studies of at least 6 weeks. Pelland adjusted frequency for fractional volume in young adults.
-    comparison: Volume equated, or volume entered as a covariate. Strength frequency is a separate slope inside the same paper.
-    measured: Muscle size, and dynamic strength for the strength slope.
-    number: Pelland hypertrophy frequency slope 0.32 percent per session, interval -0.14 to 0.82. Strength frequency slope 3.27 percent, interval 2.74 to 3.84, with diminishing returns after two sessions in a pool whose mean weekly sets were low.
-    what_else: Extra days often add sets. That is a volume effect. The strength slope may be extra practice of the test.
-    bound: Choose 1, 2, or 3 days from the weekly sets and the days available. For a strength goal, practice the tested lift on more than one day when the week allows it.
+    comparison: Volume equated, or volume entered as a covariate. This concept uses the hypertrophy result only.
+    measured: Muscle size.
+    number: Pelland hypertrophy frequency slope 0.32 percent per session, interval -0.14 to 0.82.
+    what_else: The same paper reports a strength frequency slope. That slope is practice of a tested lift in a low-volume pool. It does not choose the days for a hypertrophy plan. Extra days often add sets, which is a volume effect.
+    bound: Choose 1, 2, or 3 days from the weekly sets and the days available.
     falsifier: A volume-equated MRI trial where 3 sessions beat 1 session by a pre-stated margin in trained lifters.
     sources:
       - title: How many times per week should a muscle be trained to maximize muscle hypertrophy
@@ -325,7 +287,7 @@ claims:
     statement: Count a prime-mover set as one and a real synergist set as half when estimating a dose from the literature.
     grade: experimental
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: The same Pelland sample as the dose models.
     comparison: The same studies were coded three ways. Nobody was assigned a counting method.
     measured: Model fit for size and strength, not fiber recruitment.
@@ -342,7 +304,7 @@ claims:
     statement: Hypertrophy sets should end near failure, and nearer when the load is light. No reps-in-reserve cutoff is established.
     grade: contested
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: Refalo and Grgic as in require-failure. One untrained knee-extension trial at 30 percent of 1RM.
     comparison: Failure versus non-failure, and low load stopped far short of failure versus low load to failure.
     measured: Muscle size. Strength was insensitive to failure when set volume matched.
@@ -365,7 +327,7 @@ claims:
     disposition: tradeoff
     goal: hypertrophy
     population: Lopez 2021, mostly young and untrained, sets to volitional failure. No highly strength-trained cohort.
-    comparison: Low, moderate, and high loads as defined in load-for-strength. Volume load was not equated.
+    comparison: Low load is under 60 percent of 1RM or above 15RM. Moderate is 60 to 79 percent or 9 to 15RM. High is at least 80 percent or at most 8RM. Sets went to volitional failure. Volume load was not equated.
     measured: Muscle size by imaging or, in some studies, whole-body lean mass.
     number: High versus low hypertrophy SMD 0.12, interval -0.06 to 0.29. Moderate versus low 0.20, interval -0.04 to 0.44.
     what_else: Light sets to failure are more uncomfortable and usually do more volume load. The null should not be copied onto sets stopped far from failure, or onto advanced lifters as "load never matters."
@@ -397,7 +359,7 @@ claims:
     statement: Double progression, linear load jumps, and percent-of-1RM plans have no opened head-to-head winner.
     grade: preference
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: No opened trial compares those three named plans in trained lifters.
     comparison: The nearest contrasts are load versus reps, and four load rules in older adults. They were not a fixed weekly load jump.
     measured: Size and strength in one comparison, strength and function in the other.
@@ -410,13 +372,13 @@ claims:
     statement: When volume is equated, periodized plans raise 1RM a little and do not grow more muscle.
     grade: experimental
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: Moesgaard 2022, 35 studies, untrained and trained, adolescents through older adults.
     comparison: Volume equated from pre to post. Periodized versus non-periodized, and linear versus undulating.
     measured: 1RM and pooled hypertrophy outcomes. The abstract does not separate imaging from lean mass.
     number: Strength effect size 0.31, interval 0.04 to 0.57. Hypertrophy 0.13, interval -0.10 to 0.36. Undulating versus linear hypertrophy 0.05, interval -0.20 to 0.29.
     what_else: The strength edge may be heavier practice near the test. The abstract's trained undulating edge has an interval that touches zero.
-    bound: Do not vary the plan in order to grow muscle. For a strength goal, undulating load across the week is allowed and is not required.
+    bound: Do not vary the plan in order to grow muscle. The small 1RM edge is not a reason to periodize this hypertrophy concept.
     falsifier: A volume-equated analysis where periodized training raises direct muscle size with an interval that excludes a trivial loss.
     sources:
       - title: Effects of periodization on strength and muscle hypertrophy in volume-equated resistance training programs
@@ -427,7 +389,7 @@ claims:
     statement: A scheduled week off improves the next block.
     grade: experimental
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: Coleman 2024, young adults with at least a year of training, at least 3 days a week.
     comparison: One week of no lifting at week 5 of 9, versus the same plan continued. Not a deload that waits for missed reps.
     measured: Quadriceps and calf thickness, isometric and dynamic lower-body strength, local endurance, and jump.
@@ -444,7 +406,7 @@ claims:
     statement: Full-body and split routines are similar when each muscle gets the same weekly sets.
     grade: experimental
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: The frequency syntheses mix trained and untrained adults. Named splits were not compared with each other in an opened trial.
     comparison: Weekly sets equated. The split name is not the contrast.
     measured: Muscle size and strength in the frequency reviews.
@@ -482,7 +444,7 @@ claims:
     statement: Minutes in the session cap how many sets fit. They do not mark a hypertrophy cliff.
     grade: preference
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: A preprint described diminishing returns near 11 fractional sets in a session and said the slope stayed positive.
     comparison: Per-session volume is weekly volume divided by frequency. A re-analysis found that splitting a fixed weekly volume across more sessions had a coefficient near zero.
     measured: The preprint outcome was site-specific size. It was not a trial that added sets until growth fell.
@@ -495,7 +457,7 @@ claims:
     statement: Keep one member of a family for several weeks. Add a second member when a region is the goal and the first member does not load it.
     grade: preference
     disposition: tradeoff
-    goal: all
+    goal: hypertrophy
     population: Variation trials in the opened memos were mostly young men. This claim does not rest on a number re-opened for this file.
     comparison: One exercise versus several joint actions. Not implement swaps of the same path every session.
     measured: Whole-muscle size was the outcome that did not require constant rotation in those reports.
@@ -504,20 +466,3 @@ claims:
     bound: Do not change the member every session. A planned second member is allowed.
     falsifier: Trained lifters grow more whole-muscle size when redundant implements rotate every session than when one member stays for several weeks.
     sources: []
-  - id: test-specificity
-    statement: Strength follows the implement and the stance that are tested.
-    grade: experimental
-    disposition: tradeoff
-    goal: strength
-    population: Haugen 2023, 13 studies, 1016 adults, ages 18 to 60, not competitive athletes. Five studies contributed hypertrophy.
-    comparison: Free-weight programs versus machine programs for at least 6 weeks. The pairs are similar patterns, not always the same bar path.
-    measured: Hypertrophy, dynamic strength on each modality, isometric strength, and jump height.
-    number: Hypertrophy SMD -0.055, interval -0.397 to 0.287. Free-weight tests improved more after free-weight training, SMD -0.210, interval -0.391 to -0.029.
-    what_else: The hypertrophy interval still allows a moderate effect, and several size measures were indirect. Specificity of the test can look like a better implement.
-    bound: For size, members of one family stay interchangeable when the path matches. For a tested lift, practice that implement.
-    falsifier: A path-matched MRI trial where one implement grows the target muscle more at equal sets and equal effort.
-    sources:
-      - title: Effect of free-weight vs. machine-based strength training
-        year: 2023
-        url: https://pmc.ncbi.nlm.nih.gov/articles/PMC10426227/
-        access: full-text

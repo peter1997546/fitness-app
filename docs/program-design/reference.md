@@ -6,7 +6,7 @@
 | --- | --- |
 | `claims.yaml` | 每一條主張的等級、處置、測量對象和來源。 |
 | `families.yaml` | 肌肉、家族、直接計入的肌肉、兩個以上的成員例子。 |
-| `coverage.yaml` | 每個目標必須覆蓋的肌肉，以及力量目標必須出現的家族。 |
+| `coverage.yaml` | 肌肥大必須覆蓋的肌肉。 |
 | `bands.yaml` | 每個目標、訓練狀態、肌肉的實務組數帶。`edges` 為 `practical-default` 的邊界不是試驗的硬切點。 |
 | `tradeoffs.yaml` | 沒有單一勝者的選項，以及範例採用哪一個。 |
 | `procedure.yaml` | 步驟 id，以及每個步驟用到的主張 id。 |

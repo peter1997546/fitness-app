@@ -6,7 +6,6 @@ steps:
       - prescribe-families
       - squat-not-hamstrings
       - untrained-muscle
-      - load-for-strength
       - volume-not-linear
       - require-failure
       - soreness-dial

@@ -12,7 +12,7 @@ DESIGN = ROOT / "docs" / "program-design"
 
 IMPLEMENTS = ("barbell", "dumbbell", "kettlebell", "cable", "machine", "smith")
 GOALS = {"hypertrophy", "strength", "general", "all"}
-COVERAGE_GOALS = ("hypertrophy", "strength", "general")
+COVERAGE_GOALS = ("hypertrophy",)
 STATUSES = {"untrained", "trained"}
 GRADES = {
     "experimental",
