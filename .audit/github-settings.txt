@@ -1,0 +1,39 @@
+Captured 2026-12-03 before this branch changed any GitHub setting.
+Source is read-only GitHub API calls. No token is included.
+
+visibility: public
+description: null
+license: null
+default_branch: main
+branch main protected: false
+rulesets: []
+has_issues: true
+has_wiki: true
+has_projects: true
+has_discussions: false
+allow_squash_merge: true
+allow_merge_commit: true
+allow_rebase_merge: true
+allow_auto_merge: false
+delete_branch_on_merge: false
+allow_update_branch: false
+squash_merge_commit_title: COMMIT_OR_PR_TITLE
+squash_merge_commit_message: COMMIT_MESSAGES
+secret_scanning: enabled
+secret_scanning_push_protection: enabled
+dependabot_security_updates: disabled
+secret_scanning_non_provider_patterns: disabled
+secret_scanning_validity_checks: disabled
+private_vulnerability_reporting: false
+community_health_percentage: 14
+community_files_present: readme
+collaborators: peter1997546 admin
+
+The user GitHub connection reports permissions.admin true on this repository.
+The gh CLI on this machine is the cursor app.
+These administration reads returned HTTP 403:
+branch protection
+actions permissions
+vulnerability alerts
+The accepted permission on those 403 responses was administration=read.
+This agent has no tool that updates repository settings.
