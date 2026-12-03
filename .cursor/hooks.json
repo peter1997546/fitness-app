@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "bash .cursor/hooks/cloud-agent-boot.sh session-start"
+      }
+    ],
+    "stop": [
+      {
+        "command": "bash .cursor/hooks/cloud-agent-boot.sh stop",
+        "loop_limit": 1
+      }
+    ]
+  }
+}

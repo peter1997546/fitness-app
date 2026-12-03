@@ -1,0 +1,9 @@
+---
+description: Cloud Agent boot inputs need an activated environment build
+alwaysApply: true
+---
+# Cloud Agent boot inputs
+
+Skills, agents, project rules, hooks, and VM files listed in `.cursor/cloud-agent/vm-manifest.txt` are boot inputs. The next Cloud Agent boots from the last activated environment build. A file written only on this VM, including `~/.cursor/rules/pstack-models.mdc`, is not on that build.
+
+When `scripts/check-cloud-agent-boot.sh` fails, trigger one draft environment build from the default branch whose install runs `scripts/install-cloud-agent-vm.sh`. Ask the user to activate that build. Do not claim the next agent can already see the change. If a draft build for this boot hash is already proposed, do not build another one.
