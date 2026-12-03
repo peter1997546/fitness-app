@@ -39,7 +39,7 @@ ROOT_FILES = [
     "SECURITY.md",
 ]
 
-ROOT_DIRS = [".github", "scripts"]
+ROOT_DIRS = [".github", "scripts", "docs"]
 
 HEADINGS = [
     "## Why",

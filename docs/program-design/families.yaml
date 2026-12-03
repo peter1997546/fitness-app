@@ -1,0 +1,107 @@
+muscles:
+  - id: quads
+    display: Quads
+  - id: glutes
+    display: Glutes
+  - id: adductors
+    display: Adductors
+  - id: hamstrings
+    display: Hamstrings
+  - id: calves
+    display: Calves
+  - id: chest
+    display: Chest
+  - id: upper-back
+    display: Upper back
+  - id: side-delts
+    display: Side delts
+
+families:
+  - id: squat
+    display: Squat
+    joint_actions: [hip_extension, knee_extension]
+    body_position: upright torso, deep knee bend
+    primary_muscles: [quads, glutes, adductors]
+    secondary_muscles: []
+    counts:
+      - muscle: quads
+        share: 1
+      - muscle: glutes
+        share: 1
+      - muscle: adductors
+        share: 1
+    examples:
+      - barbell squat
+      - leg press
+  - id: knee-flexion
+    display: Knee flexion
+    joint_actions: [knee_flexion]
+    body_position: hip flexed or hip extended, knee moving
+    primary_muscles: [hamstrings]
+    secondary_muscles: []
+    counts:
+      - muscle: hamstrings
+        share: 1
+    examples:
+      - seated leg curl
+      - prone leg curl
+  - id: hip-extension
+    display: Hip extension
+    joint_actions: [hip_extension]
+    body_position: knee relatively extended, hip moving
+    primary_muscles: [hamstrings]
+    secondary_muscles: []
+    counts:
+      - muscle: hamstrings
+        share: 1
+    examples:
+      - 45-degree hip extension
+      - stiff-leg hip extension
+  - id: horizontal-press
+    display: Horizontal press
+    joint_actions: [shoulder_horizontal_adduction, elbow_extension]
+    body_position: torso level
+    primary_muscles: [chest]
+    secondary_muscles: []
+    counts:
+      - muscle: chest
+        share: 1
+    examples:
+      - barbell flat press
+      - machine flat press
+  - id: pull
+    display: Pull
+    joint_actions: [shoulder_extension, elbow_flexion]
+    body_position: vertical or horizontal pull
+    primary_muscles: [upper-back]
+    secondary_muscles: []
+    counts:
+      - muscle: upper-back
+        share: 1
+    examples:
+      - pulldown
+      - chest-supported row
+  - id: plantar-flexion
+    display: Straight-knee plantar flexion
+    joint_actions: [plantar_flexion]
+    body_position: knee straight
+    primary_muscles: [calves]
+    secondary_muscles: []
+    counts:
+      - muscle: calves
+        share: 1
+    examples:
+      - standing calf raise
+      - leg-press calf raise
+  - id: shoulder-abduction
+    display: Shoulder abduction
+    joint_actions: [shoulder_abduction]
+    body_position: arm rising to the side
+    primary_muscles: [side-delts]
+    secondary_muscles: []
+    counts:
+      - muscle: side-delts
+        share: 1
+    examples:
+      - dumbbell lateral raise
+      - cable lateral raise

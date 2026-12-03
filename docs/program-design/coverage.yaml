@@ -1,0 +1,10 @@
+coverage:
+  - goal: hypertrophy
+    muscles: [quads, glutes, adductors, hamstrings, calves, chest, upper-back, side-delts]
+    families: []
+  - goal: strength
+    muscles: [quads, glutes, hamstrings, chest, upper-back]
+    families: [squat, hip-extension, horizontal-press, pull]
+  - goal: general
+    muscles: [quads, glutes, adductors, hamstrings, calves, chest, upper-back, side-delts]
+    families: []

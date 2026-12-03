@@ -1,0 +1,175 @@
+tradeoffs:
+  - id: volume-slope
+    claim: volume-slope
+    practical_default: start-low
+    binds_example: false
+    options:
+      - id: start-low
+        improves: Starts where added sets still change size in the pooled model.
+        costs: Leaves size on the table if the lifter tolerates more and has stalled.
+      - id: start-high
+        improves: Matches the high end of some trained thigh trials.
+        costs: Costs time, and several trained studies did not beat a moderate count.
+  - id: strength-volume
+    claim: strength-volume
+    practical_default: small-dose
+    binds_example: false
+    options:
+      - id: small-dose
+        improves: Puts practice on the tested lift without copying the hypertrophy band.
+        costs: May be light for a well-trained lifter who has already stalled.
+      - id: hypertrophy-dose
+        improves: Adds sets that can still raise a squat max in one trained trial.
+        costs: Those extra sets did not raise bench or squat max in an 8-week trained study.
+  - id: weekly-frequency
+    claim: weekly-frequency
+    practical_default: three
+    binds_example: true
+    options:
+      - id: once
+        improves: Fewer gym days.
+        costs: The week's sets land in one session.
+        min_days: 1
+        max_days: 1
+      - id: twice
+        improves: Splits the week's sets across two days.
+        costs: Needs two days for every covered muscle.
+        min_days: 2
+        max_days: 2
+      - id: three
+        improves: Keeps each session smaller on a three-day week.
+        costs: Needs two or three days for every covered muscle.
+        min_days: 2
+        max_days: 3
+  - id: fractional-sets
+    claim: fractional-sets
+    practical_default: direct-only
+    binds_example: true
+    options:
+      - id: direct-only
+        improves: Counts only the muscle the family trains directly.
+        costs: Ignores overlap from other families.
+      - id: count-half
+        improves: Matches the weight that fit the pooled dose models.
+        costs: The half is a heuristic, not a measured fiber share.
+  - id: effort-proximity
+    claim: effort-proximity
+    practical_default: near-failure
+    binds_example: false
+    options:
+      - id: near-failure
+        improves: Keeps light sets in the range that grew muscle.
+        costs: Costs more discomfort than stopping far from failure.
+      - id: every-set-to-failure
+        improves: Extracts the last reps.
+        costs: Is not required, and it costs recovery.
+  - id: load-for-size
+    claim: load-for-size
+    practical_default: moderate
+    binds_example: false
+    options:
+      - id: moderate
+        improves: Lets the lifter repeat hard sets without a very long set.
+        costs: Is not more growth than a hard light set in the pooled failure trials.
+      - id: light-hard
+        improves: Grows similar whole-muscle size when the set is near failure.
+        costs: The set is longer and more uncomfortable.
+  - id: rest-interval
+    claim: rest-interval
+    practical_default: at-least-90
+    binds_example: false
+    options:
+      - id: at-least-90
+        improves: Avoids the short rest that can cut later reps.
+        costs: Makes the session longer.
+      - id: short-rest
+        improves: Fits more sets into the minutes available.
+        costs: May drop reps unless sets are added back.
+  - id: progression-method
+    claim: progression-method
+    practical_default: double
+    binds_example: true
+    options:
+      - id: double
+        improves: Raises reps, then load, from work the lifter completed.
+        costs: Has no opened win over other ways of raising the same work.
+      - id: percent
+        improves: Plans the load from a recent max.
+        costs: Needs a max test, and it did not beat other load rules in older adults.
+  - id: periodization
+    claim: periodization
+    practical_default: steady
+    binds_example: false
+    options:
+      - id: steady
+        improves: Keeps the weekly sets and the rep range in place for size.
+        costs: Gives up a small 1RM edge seen when volume-equated plans vary the load.
+      - id: undulate
+        improves: Varies the load across the week for a strength goal.
+        costs: Does not grow more muscle when the weekly sets match.
+  - id: scheduled-deload
+    claim: scheduled-deload
+    practical_default: continue
+    binds_example: false
+    options:
+      - id: continue
+        improves: Kept more strength than a planned week off in trained adults.
+        costs: Does not answer a deload that starts only after reps fall.
+      - id: calendar-off
+        improves: Gives a planned rest week.
+        costs: Did not grow more muscle, and strength rose less than continuous training.
+  - id: split
+    claim: split
+    practical_default: full-body
+    binds_example: true
+    options:
+      - id: full-body
+        improves: Repeats each family on the days the lifter attends.
+        costs: Makes each session cover more families.
+      - id: body-part
+        improves: Shortens the menu on a given day.
+        costs: Needs enough days to still hit the week's sets.
+  - id: hamstring-cover
+    claim: hamstring-cover
+    practical_default: knee-flexion
+    binds_example: true
+    options:
+      - id: knee-flexion
+        improves: Grew hamstrings in both hip positions, more when the hip was flexed.
+        costs: Does not practice a hip-extension strength test.
+      - id: hip-extension
+        improves: Grew hamstring volume in the 45-degree hip-extension trial.
+        costs: Does not replace the squat for the quads.
+  - id: session-length
+    claim: session-length
+    practical_default: minutes
+    binds_example: false
+    options:
+      - id: minutes
+        improves: Stops the session when the lifter's time is gone.
+        costs: May leave sets for another day.
+      - id: fixed-11
+        improves: Matches a preprint's point of hard-to-detect extra growth.
+        costs: The slope stayed positive, and the figure may be the weekly curve renamed.
+  - id: variation
+    claim: variation
+    practical_default: stable-member
+    binds_example: false
+    options:
+      - id: stable-member
+        improves: Lets load and reps be compared across weeks.
+        costs: Can miss a region the member does not load.
+      - id: second-member
+        improves: Adds a path when a region is the goal.
+        costs: Splits practice across two skills.
+  - id: test-specificity
+    claim: test-specificity
+    practical_default: test-implement
+    binds_example: false
+    options:
+      - id: test-implement
+        improves: Practices the implement that will be tested.
+        costs: Limits equipment choice for that strength goal.
+      - id: any-member
+        improves: Lets any member of the family stand in for size.
+        costs: Transfers less to a named implement test.

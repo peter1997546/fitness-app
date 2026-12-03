@@ -8,9 +8,10 @@ Before you push, run the repository check from the root. It needs PyYAML.
 
 ```
 python3 scripts/check-repo.py
+python3 scripts/check-program-design.py
 ```
 
-CI runs that command, then `bash scripts/run-actionlint.sh`. The job name is `hygiene`.
+CI runs those commands, then `bash scripts/run-actionlint.sh`. The job name is `hygiene`.
 
 ## Report a vulnerability
 

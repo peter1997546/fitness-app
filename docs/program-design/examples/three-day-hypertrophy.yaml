@@ -1,0 +1,119 @@
+goal: hypertrophy
+status: trained
+days: 3
+count_indirect: false
+choices:
+  fractional-sets: direct-only
+  weekly-frequency: three
+  progression-method: double
+  split: full-body
+  hamstring-cover: knee-flexion
+slots:
+  - day: 1
+    family: squat
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 1
+    family: knee-flexion
+    sets: 3
+    reps_low: 8
+    reps_high: 12
+    rir: 1
+  - day: 1
+    family: horizontal-press
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 1
+    family: pull
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 1
+    family: plantar-flexion
+    sets: 2
+    reps_low: 8
+    reps_high: 15
+    rir: 1
+  - day: 1
+    family: shoulder-abduction
+    sets: 2
+    reps_low: 10
+    reps_high: 20
+    rir: 1
+  - day: 2
+    family: squat
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 2
+    family: knee-flexion
+    sets: 3
+    reps_low: 8
+    reps_high: 12
+    rir: 1
+  - day: 2
+    family: horizontal-press
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 2
+    family: pull
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 2
+    family: plantar-flexion
+    sets: 2
+    reps_low: 8
+    reps_high: 15
+    rir: 1
+  - day: 2
+    family: shoulder-abduction
+    sets: 2
+    reps_low: 10
+    reps_high: 20
+    rir: 1
+  - day: 3
+    family: squat
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 3
+    family: knee-flexion
+    sets: 3
+    reps_low: 8
+    reps_high: 12
+    rir: 1
+  - day: 3
+    family: horizontal-press
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 3
+    family: pull
+    sets: 3
+    reps_low: 6
+    reps_high: 10
+    rir: 2
+  - day: 3
+    family: plantar-flexion
+    sets: 2
+    reps_low: 8
+    reps_high: 15
+    rir: 1
+  - day: 3
+    family: shoulder-abduction
+    sets: 2
+    reps_low: 10
+    reps_high: 20
+    rir: 1
