@@ -1,5 +1,9 @@
 # Contribute
 
+## Follow the code of conduct
+
+Follow [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Open a pull request
 
 Create a branch from `main`. Open a pull request into `main`. Use the pull request template.

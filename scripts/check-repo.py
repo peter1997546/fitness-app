@@ -20,6 +20,8 @@ REQUIRED = [
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
+    "LICENSE",
+    "CODE_OF_CONDUCT.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/ISSUE_TEMPLATE/config.yml",
     ".github/ISSUE_TEMPLATE/bug.yml",
@@ -37,6 +39,8 @@ ROOT_FILES = [
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
+    "LICENSE",
+    "CODE_OF_CONDUCT.md",
 ]
 
 ROOT_DIRS = [".github", "scripts"]
@@ -51,6 +55,7 @@ HEADINGS = [
 ]
 
 ADVISORY_URL = "https://github.com/peter1997546/fitness-app/security/advisories/new"
+CONDUCT_EMAIL = "peter1997546@gmail.com"
 
 
 class CheckError(Exception):
@@ -221,6 +226,47 @@ def template_problems(text):
     return problems
 
 
+def license_problems(text):
+    problems = []
+    if not text.startswith("MIT License\n"):
+        problems.append("LICENSE: missing MIT heading")
+    if "Copyright (c) 2026 peter1997546\n" not in text:
+        problems.append("LICENSE: missing copyright line")
+    if "Permission is hereby granted" not in text:
+        problems.append("LICENSE: missing grant")
+    return problems
+
+
+def conduct_problems(text):
+    problems = []
+    if "Contributor Covenant Code of Conduct" not in text:
+        problems.append("CODE_OF_CONDUCT.md: missing Contributor Covenant title")
+    if "version 2.1" not in text:
+        problems.append("CODE_OF_CONDUCT.md: missing version 2.1")
+    if "[INSERT CONTACT METHOD]" in text:
+        problems.append("CODE_OF_CONDUCT.md: contact method is still a placeholder")
+    if CONDUCT_EMAIL not in text:
+        problems.append("CODE_OF_CONDUCT.md: missing contact email")
+    return problems
+
+
+def readme_problems(text):
+    problems = []
+    if "There is no license file" in text:
+        problems.append("README.md: still says there is no license")
+    if "MIT License" not in text:
+        problems.append("README.md: missing MIT License")
+    if "CODE_OF_CONDUCT.md" not in text:
+        problems.append("README.md: missing code of conduct path")
+    return problems
+
+
+def contributing_problems(text):
+    if "CODE_OF_CONDUCT.md" not in text:
+        return ["CONTRIBUTING.md: missing code of conduct path"]
+    return []
+
+
 def gitignore_problems(text):
     lines = set(text.splitlines())
     problems = []
@@ -300,6 +346,14 @@ def collect_problems(root, yaml_loader):
         problems.extend(problems_in_text(rel, text, props_for(sections, path.name)))
         if rel == ".gitignore":
             problems.extend(gitignore_problems(text))
+        if rel == "LICENSE":
+            problems.extend(license_problems(text))
+        if rel == "CODE_OF_CONDUCT.md":
+            problems.extend(conduct_problems(text))
+        if rel == "README.md":
+            problems.extend(readme_problems(text))
+        if rel == "CONTRIBUTING.md":
+            problems.extend(contributing_problems(text))
         if rel == ".github/PULL_REQUEST_TEMPLATE.md":
             problems.extend(template_problems(text))
         if path.suffix in {".yml", ".yaml"}:
@@ -349,6 +403,20 @@ def self_test():
     ) == []
     assert template_problems("\n".join(HEADINGS) + "\n") == []
     assert gitignore_problems(".env\n.env.*\n!.env.example\n") == []
+    assert license_problems(
+        "MIT License\n\nCopyright (c) 2026 peter1997546\n\nPermission is hereby granted\n"
+    ) == []
+    assert license_problems("nope\n")
+    assert conduct_problems(
+        "Contributor Covenant Code of Conduct\nversion 2.1\npeter1997546@gmail.com\n"
+    ) == []
+    assert any(
+        "placeholder" in item
+        for item in conduct_problems(
+            "Contributor Covenant Code of Conduct\nversion 2.1\n"
+            "[INSERT CONTACT METHOD]\npeter1997546@gmail.com\n"
+        )
+    )
     try:
         parse_editorconfig("[lib/**]\nindent_size = 2\n")
     except CheckError:

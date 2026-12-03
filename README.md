@@ -4,7 +4,7 @@ This repository will contain the fitness app. Application code is not in the rep
 
 ## Status
 
-The repository has editor defaults, contributor files, and a CI check. It has no package manifest and no license.
+The repository has editor defaults, contributor files, and a CI check. It has no package manifest.
 
 ## Check the repository
 
@@ -28,6 +28,8 @@ CI runs that command, then `bash scripts/run-actionlint.sh`. The job name is `hy
 | `scripts/run-actionlint.sh` | Runs the pinned actionlint release. |
 | `CONTRIBUTING.md` | How to open a pull request. |
 | `SECURITY.md` | How to report a vulnerability. |
+| `LICENSE` | MIT License terms. |
+| `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1. |
 
 ## GitHub settings
 
@@ -35,4 +37,8 @@ Branch protection, merge buttons, and security toggles are repository settings. 
 
 ## License
 
-There is no license file. The owner has not granted permission to copy this repository.
+This repository is under the MIT License. The terms are in [LICENSE](LICENSE).
+
+## Code of conduct
+
+Follow [Code of Conduct](CODE_OF_CONDUCT.md).
