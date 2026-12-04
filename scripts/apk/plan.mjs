@@ -389,6 +389,14 @@ export function windowsBatchCommand(command, args) {
   return `"${line}"`;
 }
 
+export function windowsCmdLaunch(commandLine) {
+  return {
+    file: "cmd.exe",
+    args: ["/d", "/s", "/c", commandLine],
+    windowsVerbatimArguments: true,
+  };
+}
+
 function pathFor(file) {
   return String(file).includes("\\") ? path.win32 : path.posix;
 }

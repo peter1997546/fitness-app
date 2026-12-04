@@ -12,6 +12,7 @@ import {
   planAbi,
   planToolchain,
   windowsBatchCommand,
+  windowsCmdLaunch,
 } from "./plan.mjs";
 import { probeToolchain } from "./probe.mjs";
 import { ensureJdk, ensureSdk } from "./fetch.mjs";
@@ -26,8 +27,12 @@ function fail(message) {
 
 function run(command, args, options) {
   const batch = process.platform === "win32" && /\.(bat|cmd)$/i.test(command);
-  const result = batch
-    ? spawnSync("cmd.exe", ["/d", "/s", "/c", windowsBatchCommand(command, args)], options)
+  const launch = batch ? windowsCmdLaunch(windowsBatchCommand(command, args)) : null;
+  const result = launch
+    ? spawnSync(launch.file, launch.args, {
+        ...options,
+        windowsVerbatimArguments: launch.windowsVerbatimArguments,
+      })
     : spawnSync(command, args, options);
   if (result.error) fail(result.error.message);
   if (result.status !== 0) {
