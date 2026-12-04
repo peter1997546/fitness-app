@@ -163,14 +163,14 @@ bands:
 - goal: hypertrophy
   status: untrained
   muscle: upper-chest
-  low: 3
+  low: 4
   high: 12
   edges: practical-default
   claim: volume-slope
 - goal: hypertrophy
   status: untrained
   muscle: mid-chest
-  low: 3
+  low: 4
   high: 12
   edges: practical-default
   claim: volume-slope
@@ -219,14 +219,14 @@ bands:
 - goal: hypertrophy
   status: untrained
   muscle: triceps-long
-  low: 3
+  low: 4
   high: 12
   edges: practical-default
   claim: volume-slope
 - goal: hypertrophy
   status: untrained
   muscle: triceps-lateral
-  low: 3
+  low: 4
   high: 12
   edges: practical-default
   claim: volume-slope
@@ -254,14 +254,14 @@ bands:
 - goal: hypertrophy
   status: untrained
   muscle: lower-chest
-  low: 3
+  low: 4
   high: 10
   edges: practical-default
   claim: volume-slope
 - goal: hypertrophy
   status: untrained
   muscle: upper-back
-  low: 3
+  low: 4
   high: 10
   edges: practical-default
   claim: volume-slope
