@@ -209,3 +209,43 @@ Renaissance Periodization. Complete Rear Delt Training Guide. Page date 3 Januar
 URL: https://rpstrength.com/blogs/articles/rear-delt-hypertrophy-training-tips
 
 Supports: 訓練約 3 到 7 年的人，後三角 MV 0 到 4、MEV 0 到 4、MAV 4 到 12、MRV 12 到 20。MV 可以是 0，因為背部訓練已經提供刺激，尤其是較窄的握與較深的伸展。纜繩面拉列在主要後三角動作。頁面沒有把每一組划船加成 0.5。
+
+## israetel2024front
+
+Renaissance Periodization. Front Delt Hypertrophy Training Tips. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/front-delt-hypertrophy-training-tips
+
+Supports: 訓練約 3 到 7 年、同時有正常胸訓的人，前束 MV 與 MEV 是 0 到 2，MAV 是 4 到 8，MRV 是 8 到 12。大多數人不必為了體態再單獨練前束。幾乎沒有胸訓時，頁面只寫需要而且承受得了更多，沒有給第二個區間。
+
+## rp2025sidedelt
+
+Renaissance Periodization help center. Side Delts. Updated 14 August 2025.
+
+URL: https://help.rpstrength.com/hc/en-us/articles/32432645007255-Side-Delts
+
+Supports: 有經驗者維持側三角大約每週 6 組直接訓練。中高階要長大多數至少 8 組直接組。側三角恢復快，很多情況每週至少 3 次。單次大約 4 到 12 組是該頁對單次的推測，不是每週上限 12。
+
+## israetel2024glute
+
+Renaissance Periodization. Complete Glute Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/glute-hypertrophy-training-tips
+
+Supports: 訓練約 3 到 7 年的人，表上的臀 MV 是 2 到 6、MEV 是 6 到 8、MAV 是 8 到 24、MRV 是 24 到 30。同一頁又寫，股四與腿後練得多時，臀的直接組可以少到 0。要在那個基礎上再長大，才加主要目標是臀的組。頁面沒有把 16 寫成上限。
+
+## attarieh2026glute
+
+Attarieh P, Nunes JP, Khani S, Moniri A, Goli A, Negahdar S, Mohammadinia F, Fallah MH, Shahrbanian S. Regional hypertrophy of the gluteal muscles is task-specific: differential responses to 10 weeks of hip extension versus hip abduction training. Journal of Strength and Conditioning Research. 2026.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/42842490/
+
+Supports: 17 名年輕成人，平均 28.3 歲，10 週，每週 2 次，每週大約 10 組，8 到 12RM。一腿纜繩髖伸，另一腿纜繩髖外展。髖伸的臀大肌整體增幅較大，9% 對 5%，而且下段較多。外展的臀大肌上段較多。外展對臀中肌加臀小肌有小幅效果。髖伸對這兩塊沒有顯著增長。摘要沒有寫受試者的訓練年限。
+
+## rodriguezridaobench
+
+Rodríguez-Ridao D, Antequera-Vique JA, Martín-Fuentes I, Muyor JM. Effect of five bench inclinations on the electromyographic activity of the pectoralis major, anterior deltoid, and triceps brachii during the bench press exercise.
+
+URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC7579505/
+
+Supports: 30 名有訓練者，60% 1RM。上胸肌電在 30 度最高。0 度時胸的中段與下段較高。前束在 60 度最高。超過 45 度時前束明顯更高，胸肌出力下降。這是單次肌電，沒有每週組數。

@@ -160,7 +160,7 @@ slots:
   hip_abduction:
     bucket: glute_med
     role: isolation
-    sets: 8
+    sets: 10
     reps: [12, 20]
     rir: [1, 2]
     rest_sec: [60, 90]
@@ -210,7 +210,7 @@ days:
         sets: 2
         exercise: standing_calf_raise
       - slot: hip_abduction
-        sets: 4
+        sets: 5
         exercise: machine_hip_abduction
   - id: upper_b
     assignments:
@@ -250,5 +250,5 @@ days:
         sets: 2
         exercise: standing_calf_raise
       - slot: hip_abduction
-        sets: 4
+        sets: 5
         exercise: machine_hip_abduction
