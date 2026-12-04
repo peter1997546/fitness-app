@@ -4,7 +4,7 @@ import https from "node:https";
 import http from "node:http";
 import { spawnSync } from "node:child_process";
 import { findSdkmanager, readJavaMajor } from "./probe.mjs";
-import { windowsCmdLaunch, windowsSdkmanagerCommand } from "./plan.mjs";
+import { sdkmanagerInvocation } from "./plan.mjs";
 
 function downloadToFile(url, dest, redirects = 0) {
   return new Promise((resolve, reject) => {
@@ -120,27 +120,25 @@ export async function ensureJdk(repoRoot, pins, jdkPlan, snapshot) {
 }
 
 function runSdkmanager(sdkmanager, extraArgs, jdkHome, sdkRoot) {
+  const javaName = process.platform === "win32" ? "java.exe" : "java";
+  const launch = sdkmanagerInvocation({
+    sdkmanager,
+    javaExe: path.join(jdkHome, "bin", javaName),
+    sdkRoot,
+    extraArgs,
+  });
   const env = {
     ...process.env,
     JAVA_HOME: jdkHome,
     ANDROID_HOME: sdkRoot,
     ANDROID_SDK_ROOT: sdkRoot,
   };
-  let result;
-  if (process.platform === "win32") {
-    const launch = windowsCmdLaunch(windowsSdkmanagerCommand(sdkmanager, sdkRoot, extraArgs));
-    result = spawnSync(launch.file, launch.args, {
-      env,
-      stdio: "inherit",
-      windowsVerbatimArguments: launch.windowsVerbatimArguments,
-    });
-  } else {
-    result = spawnSync(sdkmanager, [`--sdk_root=${sdkRoot}`, ...extraArgs], {
-      env,
-      input: `${"y\n".repeat(200)}`,
-      stdio: ["pipe", "inherit", "inherit"],
-    });
-  }
+  const result = spawnSync(launch.command, launch.args, {
+    env,
+    input: launch.input,
+    stdio: ["pipe", "inherit", "inherit"],
+  });
+  if (result.error) throw new Error(result.error.message);
   if (result.status !== 0) {
     throw new Error(`sdkmanager ${extraArgs.join(" ")} exited with status ${result.status}.`);
   }

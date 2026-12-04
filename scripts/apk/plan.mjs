@@ -1,3 +1,5 @@
+import path from "node:path";
+
 export function loadPins(raw) {
   const pins = typeof raw === "string" ? JSON.parse(raw) : raw;
   const required = [
@@ -395,8 +397,24 @@ export function windowsCmdLaunch(commandLine) {
   };
 }
 
-export function windowsSdkmanagerCommand(sdkmanager, sdkRoot, extraArgs) {
-  const yes = "(for /l %i in (1,1,200) do @echo y)";
-  const tail = extraArgs.map((arg) => quoteCmd(arg)).join(" ");
-  return `${yes} | ${quoteCmd(sdkmanager)} --sdk_root=${quoteCmd(sdkRoot)} ${tail}`;
+function pathFor(file) {
+  return String(file).includes("\\") ? path.win32 : path.posix;
+}
+
+export function sdkmanagerInvocation({ sdkmanager, javaExe, sdkRoot, extraArgs }) {
+  const api = pathFor(sdkmanager);
+  const appHome = api.dirname(api.dirname(sdkmanager));
+  const classpath = api.join(appHome, "lib", "sdkmanager-classpath.jar");
+  return {
+    command: javaExe,
+    args: [
+      `-Dcom.android.sdklib.toolsdir=${appHome}`,
+      "-classpath",
+      classpath,
+      "com.android.sdklib.tool.sdkmanager.SdkManagerCli",
+      `--sdk_root=${sdkRoot}`,
+      ...extraArgs,
+    ],
+    input: `${"y\n".repeat(200)}`,
+  };
 }

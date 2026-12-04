@@ -28,7 +28,7 @@ import {
   windowsBatchCommand,
   windowsCmdLaunch,
   shouldFetchBeforeUpdate,
-  windowsSdkmanagerCommand,
+  sdkmanagerInvocation,
 } from "./plan.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -405,19 +405,28 @@ test("the NDK version comes from the generated project, or from the React Native
   assert.match(missing.error, /does not declare an NDK version/);
 });
 
-test("sdkmanager is fed yes answers and the exact platform package", () => {
-  const command = windowsSdkmanagerCommand(
-    "C:\\Users\\A B\\sdkmanager.bat",
-    "C:\\Users\\A B\\sdk",
-    ["--install", "platforms;android-37.0", "build-tools;37.0.0", "ndk;27.1.12297006"],
-  );
-  assert.match(command, /^\(for \/l %i in \(1,1,200\) do @echo y\) \|/);
-  assert.match(command, /"C:\\Users\\A B\\sdkmanager\.bat"/);
-  assert.match(command, /--sdk_root="C:\\Users\\A B\\sdk"/);
-  assert.match(command, /platforms;android-37\.0/);
-  assert.doesNotMatch(command, /platforms;android-37(?!\.)/);
+test("sdkmanager receives y on the JVM stdin and the exact platform package", () => {
+  const launch = sdkmanagerInvocation({
+    sdkmanager: "C:\\Users\\A B\\cmdline-tools\\latest\\bin\\sdkmanager.bat",
+    javaExe: "C:\\Users\\A B\\jdk\\bin\\java.exe",
+    sdkRoot: "C:\\Users\\A B\\sdk",
+    extraArgs: ["--install", "platforms;android-37.0", "build-tools;37.0.0", "ndk;27.1.12297006"],
+  });
+  assert.equal(launch.command, "C:\\Users\\A B\\jdk\\bin\\java.exe");
+  assert.deepEqual(launch.args, [
+    "-Dcom.android.sdklib.toolsdir=C:\\Users\\A B\\cmdline-tools\\latest",
+    "-classpath",
+    "C:\\Users\\A B\\cmdline-tools\\latest\\lib\\sdkmanager-classpath.jar",
+    "com.android.sdklib.tool.sdkmanager.SdkManagerCli",
+    "--sdk_root=C:\\Users\\A B\\sdk",
+    "--install",
+    "platforms;android-37.0",
+    "build-tools;37.0.0",
+    "ndk;27.1.12297006",
+  ]);
+  assert.equal(launch.input.split("\n").filter((line) => line === "y").length >= 8, true);
+  assert.equal(launch.args.includes("platforms;android-37"), false);
   assert.equal(quoteCmd("plain"), "plain");
-  assert.equal(command.startsWith("("), true);
   const batch = windowsBatchCommand(
     "C:\\Users\\A B\\gradlew.bat",
     ["assembleRelease", "-PreactNativeArchitectures=arm64-v8a"],
@@ -525,22 +534,17 @@ test("cmd executes the batch file and its arguments", () => {
     gradle,
     String.raw`"C:\Users\A B\gradlew.bat" assembleRelease -PreactNativeArchitectures=arm64-v8a`,
   );
-  const sdk = commandSeenByCmd(windowsCmdLaunch(windowsSdkmanagerCommand(
-    String.raw`C:\Users\A B\sdkmanager.bat`,
-    String.raw`C:\Users\A B\sdk`,
-    ["--install", "platforms;android-37.0"],
-  )));
-  assert.match(sdk, /\| "C:\\Users\\A B\\sdkmanager\.bat" --sdk_root="C:\\Users\\A B\\sdk"/);
-  assert.doesNotMatch(sdk, /\\"/);
 });
 
 test("batch launches pass the cmd line through windowsCmdLaunch", () => {
-  for (const name of ["build-apk.mjs", "fetch.mjs"]) {
-    const text = fs.readFileSync(path.join(here, name), "utf8");
-    assert.equal(text.includes('spawnSync("cmd.exe"'), false);
-    assert.match(text, /windowsCmdLaunch\(/);
-    assert.match(text, /windowsVerbatimArguments: launch\.windowsVerbatimArguments/);
-  }
+  const build = fs.readFileSync(path.join(here, "build-apk.mjs"), "utf8");
+  assert.equal(build.includes('spawnSync("cmd.exe"'), false);
+  assert.match(build, /windowsCmdLaunch\(/);
+  assert.match(build, /windowsVerbatimArguments: launch\.windowsVerbatimArguments/);
+  const fetchText = fs.readFileSync(path.join(here, "fetch.mjs"), "utf8");
+  assert.equal(fetchText.includes('spawnSync("cmd.exe"'), false);
+  assert.equal(fetchText.includes("windowsCmdLaunch("), false);
+  assert.match(fetchText, /sdkmanagerInvocation\(/);
 });
 
 test("a double-clicked cmd window stays open until a keypress", () => {
