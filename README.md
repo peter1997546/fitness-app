@@ -30,6 +30,8 @@ build-apk.cmd
 build-apk.cmd x86_64
 ```
 
+Double-clicking either file leaves the window open until you press a key. Running the file from an open command prompt returns to that prompt.
+
 The first run downloads Node, JDK 17, or the Android SDK into `.toolchain` when the machine does not already have a usable copy. Node is reused when its major version is 22 or newer. A JDK is reused only when its major version is 17. A later run does not download a tool that is already present and valid. `dist/` and `.toolchain/` stay out of git. Expo signs the release APK with its debug keystore. You can install that APK on a phone. The build runs on this computer.
 
 ## Status

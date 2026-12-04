@@ -387,6 +387,14 @@ export function windowsBatchCommand(command, args) {
   return `"${line}"`;
 }
 
+export function windowsCmdLaunch(commandLine) {
+  return {
+    file: "cmd.exe",
+    args: ["/d", "/s", "/c", commandLine],
+    windowsVerbatimArguments: true,
+  };
+}
+
 export function windowsSdkmanagerCommand(sdkmanager, sdkRoot, extraArgs) {
   const yes = "(for /l %i in (1,1,200) do @echo y)";
   const tail = extraArgs.map((arg) => quoteCmd(arg)).join(" ");
