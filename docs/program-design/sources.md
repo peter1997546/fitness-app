@@ -170,6 +170,54 @@ URL: https://help.rpstrength.com/hc/en-us/articles/32433338498967-Triceps
 
 Supports: 有經驗者維持三頭大約每週 4 組直接組，中高階要長大多數至少 6 組，兩者都在胸推之外。一週建議 2 到 5 個三頭動作，但能用少種就不要為了換器械而換。每隔幾個週期要讓複合伸、貼身或站姿肘伸、過頭肘伸都出現過。頁面另寫，過頭伸要刺激的長頭可能已被一般背部訓練蓋到。
 
+## rp2025back
+
+RP Strength. Back. RP Help Center. Updated August 15, 2025.
+
+URL: https://help.rpstrength.com/hc/en-us/articles/32433434201879-Back
+
+Supports: 維持大約每週 6 組，要長大多數至少 10 組。兩個數字都是垂直拉與水平拉的合計。4 次背部訓練的可恢復例子大約 30 組時，頁面寫這是垂直與水平各大約 15 組，不是各 30 組。每週 2 次的可恢復例子大約 20 組。同一週要有垂直拉，也要有水平拉。直臂下拉列在垂直拉。
+
+## rp2025chest
+
+RP Strength. Chest. RP Help Center. Updated August 15, 2025.
+
+URL: https://help.rpstrength.com/hc/en-us/articles/32433153518359-Chest
+
+Supports: 有經驗者維持胸大約每週 4 組。中高階要長大多數至少 6 組直接組。每週 2 次的可恢復例子大約 20 組。
+
+## rp2025quads
+
+RP Strength. Quads. RP Help Center. Updated August 14, 2025.
+
+URL: https://help.rpstrength.com/hc/en-us/articles/32433057672599-Quads
+
+Supports: 有經驗者維持股四頭大約每週 6 組。中高階要長大多數至少 8 組直接組。
+
+## rp2025biceps
+
+RP Strength. Biceps. RP Help Center. Updated August 15, 2025.
+
+URL: https://help.rpstrength.com/hc/en-us/articles/32433083158295-Biceps
+
+Supports: 維持二頭大約每週 4 組，因為背部訓練已經算進這個估計。中高階要長大多數至少 8 組直接組。
+
+## rp2025calves
+
+RP Strength. Calves. RP Help Center. Updated August 15, 2025.
+
+URL: https://help.rpstrength.com/hc/en-us/articles/32433232143895-Calves
+
+Supports: 有經驗者維持小腿大約每週 6 組。中高階要長大多數至少 8 組直接組。
+
+## rp2025rear
+
+RP Strength. Rear Delts. RP Help Center. Updated August 14, 2025.
+
+URL: https://help.rpstrength.com/hc/en-us/articles/32432607796631-Rear-Delts
+
+Supports: 有背部拉的時候，後三角可以沒有直接組。中高階要長大多數至少 6 組直接組。
+
 ## kinoshita2023calf
 
 Kinoshita M 等人. Triceps surae muscle hypertrophy is greater after standing versus seated calf-raise training. Frontiers in Physiology. 2023.

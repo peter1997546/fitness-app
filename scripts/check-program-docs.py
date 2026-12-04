@@ -221,7 +221,7 @@ def main():
     return 0
 
 
-FLOORS = {"lats": 10, "side_delts": 8, "rear_delts": 4, "glute_med": 10, "calves": 4}
+FLOORS = {"lats": 10, "side_delts": 8, "rear_delts": 4, "glute_med": 4, "calves": 6}
 CLOSED = {"front_delts", "glute_max"}
 
 
@@ -253,6 +253,11 @@ def floor_problems(week):
             problems.append(f"{bucket} is booked")
     if totals.get("chest", 0) < 2 or totals.get("quads", 0) < 2 or totals.get("hamstrings", 0) < 2:
         problems.append("press or hip-extension work is missing, so a closed bucket was not earned")
+    priority = set(week["profile"]["priority"])
+    if "glute_med" not in priority and totals.get("glute_med", 0) >= 10:
+        problems.append("glute med is at the trial dose while it is not a priority")
+    if totals.get("lats", 0) >= 10 and totals.get("mid_back", 0) > 6:
+        problems.append("open-elbow rows add a second back landmark on top of 10 lat sets")
     if totals.get("triceps", 0) >= 4:
         tri_slots = {slot_id for slot_id, slot in week["slots"].items() if slot["bucket"] == "triceps"}
         if "overhead_extension" not in tri_slots or "arms_down_extension" not in tri_slots:
