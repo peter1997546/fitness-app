@@ -15,6 +15,7 @@ import {
   addMovement as addMovementToState,
   chooseMovement as chooseMovementInState,
   editSet as editSetInState,
+  markSavedVisits,
   openVisit as openVisitInState,
   removeMovement as removeMovementFromState,
   setWeek as setWeekInState,
@@ -52,6 +53,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState | null>(null);
   const [savedText, setSavedText] = useState("");
   const stateRef = useRef<AppState | null>(null);
+  const savedStateRef = useRef<AppState | null>(null);
   const savedRef = useRef("");
 
   const commit = useCallback((next: AppState) => {
@@ -66,6 +68,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       if (!alive) return;
       const text = snapshotText(loaded);
       stateRef.current = loaded;
+      savedStateRef.current = loaded;
       savedRef.current = text;
       setSavedText(text);
       setState(loaded);
@@ -75,13 +78,33 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const save = useCallback(async () => {
+    const current = stateRef.current;
+    const saved = savedStateRef.current;
+    if (!current || !saved) return;
+    const stamped = markSavedVisits(saved, current, new Date().toISOString());
+    const text = snapshotText(stamped);
+    if (text === savedRef.current) return;
+    commit(stamped);
+    try {
+      await saveTraining(stamped);
+    } catch {
+      return;
+    }
+    if (!stateRef.current || snapshotText(stateRef.current) !== text) return;
+    savedRef.current = text;
+    savedStateRef.current = stateRef.current;
+    setSavedText(text);
+  }, [commit]);
+
   const setWeek = useCallback(
     (weekId: WeekId) => {
       const current = stateRef.current;
       if (!current) return;
       commit(setWeekInState(current, weekId));
+      void save();
     },
-    [commit],
+    [commit, save],
   );
 
   const openVisit = useCallback(
@@ -118,10 +141,13 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown_category" };
       const result = addMovementToState(program, current, input);
-      if (result.ok) commit(result.state);
+      if (result.ok) {
+        commit(result.state);
+        void save();
+      }
       return result;
     },
-    [commit],
+    [commit, save],
   );
 
   const removeMovement = useCallback(
@@ -129,22 +155,14 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown" };
       const result = removeMovementFromState(current, input);
-      if (result.ok) commit(result.state);
+      if (result.ok) {
+        commit(result.state);
+        void save();
+      }
       return result;
     },
-    [commit],
+    [commit, save],
   );
-
-  const save = useCallback(async () => {
-    const current = stateRef.current;
-    if (!current) return;
-    const text = snapshotText(current);
-    if (text === savedRef.current) return;
-    await saveTraining(current);
-    if (!stateRef.current || snapshotText(stateRef.current) !== text) return;
-    savedRef.current = text;
-    setSavedText(text);
-  }, []);
 
   if (!state) return <View style={styles.blank} />;
 

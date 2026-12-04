@@ -203,6 +203,19 @@ export function latestPeak(state: AppState, movementId: MovementId): readonly Po
   return movementProgress(state, movementId)?.sets ?? [];
 }
 
+export function markSavedVisits(before: AppState, after: AppState, now: string): AppState {
+  const previous = new Map(before.visits.map((visit) => [visit.id, visit]));
+  let changed = false;
+  const visits = after.visits.map((visit) => {
+    const prior = previous.get(visit.id);
+    if (prior && JSON.stringify(prior.slots) === JSON.stringify(visit.slots)) return visit;
+    changed = true;
+    return { ...visit, updatedAt: now };
+  });
+  if (!changed) return after;
+  return { ...after, visits };
+}
+
 export function movementProgress(
   state: AppState,
   movementId: MovementId,

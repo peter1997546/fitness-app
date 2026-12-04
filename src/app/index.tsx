@@ -34,7 +34,7 @@ export default function Home() {
       {weekPlan.days.map((dayPlan) => (
         <View key={dayPlan.id} style={styles.day}>
           <Text style={styles.dayLabel}>{dayPlan.label}</Text>
-          <Text style={styles.muted}>{dayPlan.blocks.length} 種類</Text>
+          <Text style={styles.muted}>{dayPlan.blocks.length} 個種類</Text>
           <PrimaryButton
             label="開始"
             testID={`day-link-${dayPlan.id}`}

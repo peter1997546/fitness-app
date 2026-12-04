@@ -18,6 +18,7 @@ import {
   initialState,
   lastMovementForSlot,
   latestPeak,
+  markSavedVisits,
   movementProgress,
   openVisit,
   peakBefore,
@@ -448,6 +449,47 @@ test("removeMovement fails once a visit references it", () => {
     movementId: added.movementId,
   });
   assert.deepEqual(removeMovement(chosen, { movementId: added.movementId }), { ok: false, reason: "logged" });
+});
+
+test("the session whose sets changed on save becomes the peak", () => {
+  const lat = movementNamed(initialState(program), "高位下拉");
+  const pull = slotNamed(program, "vertical_pull");
+  const fullA = dayLabeled(program, "three_day", "全身 A");
+  const fullB = dayLabeled(program, "three_day", "全身 B");
+  const openedA = mustOpen(
+    openVisit(program, initialState(program), {
+      weekId: "three_day",
+      dayId: fullA.id,
+      today: "2026-12-04",
+      now: "2026-12-04T01:00:00.000Z",
+    }),
+  );
+  const openedB = mustOpen(
+    openVisit(program, openedA.state, {
+      weekId: "three_day",
+      dayId: fullB.id,
+      today: "2026-12-04",
+      now: "2026-12-04T02:00:00.000Z",
+    }),
+  );
+  let withB = chooseMovement(program, openedB.state, {
+    visitId: openedB.visitId,
+    slotId: pull.id,
+    movementId: lat.id,
+  });
+  withB = editSet(withB, { visitId: openedB.visitId, slotId: pull.id, index: 0, weight: "50", reps: "5" });
+  const savedB = markSavedVisits(openedB.state, withB, "2026-12-04T02:05:00.000Z");
+  assert.equal(latestPeak(savedB, lat.id)[0]?.weight, 50);
+  let withA = chooseMovement(program, savedB, {
+    visitId: openedA.visitId,
+    slotId: pull.id,
+    movementId: lat.id,
+  });
+  withA = editSet(withA, { visitId: openedA.visitId, slotId: pull.id, index: 0, weight: "80", reps: "8" });
+  assert.equal(latestPeak(withA, lat.id)[0]?.weight, 50);
+  const savedA = markSavedVisits(savedB, withA, "2026-12-04T03:00:00.000Z");
+  assert.equal(latestPeak(savedA, lat.id)[0]?.weight, 80);
+  assert.equal(markSavedVisits(savedA, savedA, "2026-12-04T04:00:00.000Z"), savedA);
 });
 
 test("a movement from another category is ignored", () => {

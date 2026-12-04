@@ -21,7 +21,8 @@ export default function LogScreen() {
   const dayPlan = dayId ? day(program, { weekId: state.weekId, dayId }) : null;
   const block = dayPlan && slotId ? (dayPlan.blocks.find((item) => item.slotId === slotId) ?? null) : null;
   const programSlot = slotId ? slot(program, { slotId }) : null;
-  const routeKey = `${state.weekId}:${rawDay}:${rawSlot}`;
+  const today = localToday(new Date());
+  const routeKey = `${state.weekId}:${rawDay}:${rawSlot}:${today}`;
   const [route, setRoute] = useState(routeKey);
   const [activeVisit, setActiveVisit] = useState<VisitId | null>(null);
   const [picking, setPicking] = useState(true);
@@ -35,13 +36,13 @@ export default function LogScreen() {
   useEffect(() => {
     if (!dayId || !dayPlan || !block) return;
     const now = new Date();
-    const result = openVisit({ dayId, today: localToday(now), now: now.toISOString() });
+    const result = openVisit({ dayId, today, now: now.toISOString() });
     if (!result.ok) return;
     setActiveVisit(result.visitId);
     const opened = result.state.visits.find((item) => item.id === result.visitId);
     const log = opened?.slots.find((item) => item.slotId === block.slotId);
     setPicking(log?.movementId == null);
-  }, [block, dayId, dayPlan, openVisit]);
+  }, [block, dayId, dayPlan, openVisit, today]);
 
   if (!dayPlan || !dayId) {
     return (
