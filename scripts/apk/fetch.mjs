@@ -4,7 +4,7 @@ import https from "node:https";
 import http from "node:http";
 import { spawnSync } from "node:child_process";
 import { findSdkmanager, readJavaMajor } from "./probe.mjs";
-import { windowsSdkmanagerCommand } from "./plan.mjs";
+import { windowsCmdLaunch, windowsSdkmanagerCommand } from "./plan.mjs";
 
 function downloadToFile(url, dest, redirects = 0) {
   return new Promise((resolve, reject) => {
@@ -126,16 +126,21 @@ function runSdkmanager(sdkmanager, extraArgs, jdkHome, sdkRoot) {
     ANDROID_HOME: sdkRoot,
     ANDROID_SDK_ROOT: sdkRoot,
   };
-  const result = process.platform === "win32"
-    ? spawnSync("cmd.exe", ["/d", "/s", "/c", windowsSdkmanagerCommand(sdkmanager, sdkRoot, extraArgs)], {
+  let result;
+  if (process.platform === "win32") {
+    const launch = windowsCmdLaunch(windowsSdkmanagerCommand(sdkmanager, sdkRoot, extraArgs));
+    result = spawnSync(launch.file, launch.args, {
       env,
       stdio: "inherit",
-    })
-    : spawnSync(sdkmanager, [`--sdk_root=${sdkRoot}`, ...extraArgs], {
+      windowsVerbatimArguments: launch.windowsVerbatimArguments,
+    });
+  } else {
+    result = spawnSync(sdkmanager, [`--sdk_root=${sdkRoot}`, ...extraArgs], {
       env,
       input: `${"y\n".repeat(200)}`,
       stdio: ["pipe", "inherit", "inherit"],
     });
+  }
   if (result.status !== 0) {
     throw new Error(`sdkmanager ${extraArgs.join(" ")} exited with status ${result.status}.`);
   }

@@ -391,7 +391,7 @@ export function windowsCmdLaunch(commandLine) {
   return {
     file: "cmd.exe",
     args: ["/d", "/s", "/c", commandLine],
-    windowsVerbatimArguments: false,
+    windowsVerbatimArguments: true,
   };
 }
 
