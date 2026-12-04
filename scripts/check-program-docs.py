@@ -184,9 +184,19 @@ def main():
     sections, source_problems = source_index(texts["sources.md"])
     problems.extend(source_problems)
     problems.extend(citation_problems(texts, set(sections)))
-    week = yaml.safe_load((DOC / "example.yaml").read_text(encoding="utf-8"))
-    problems.extend(week_problems(week))
-    swapped = __import__("copy").deepcopy(week)
+    catalog = yaml.safe_load((DOC / "example.yaml").read_text(encoding="utf-8"))
+    weeks = [expand_week(catalog, item) for item in catalog["weeks"]]
+    lines = []
+    for week in weeks:
+        week_id = week["id"]
+        problems.extend(f"{week_id}: {item}" for item in week_problems(week))
+        problems.extend(f"{week_id}: {item}" for item in floor_problems(week))
+        buckets = {}
+        for slot in week["slots"].values():
+            buckets[slot["bucket"]] = buckets.get(slot["bucket"], 0) + slot["sets"]
+        lines.append(week_id + " " + ", ".join(f"{name} {count}" for name, count in buckets.items()))
+    four = next(item for item in weeks if item["id"] == "four_day")
+    swapped = __import__("copy").deepcopy(four)
     first_day = swapped["days"][0]["assignments"]
     first_day[0], first_day[1] = first_day[1], first_day[0]
     if not any("isolation precedes compound" in item for item in week_problems(swapped)):
@@ -195,12 +205,45 @@ def main():
         for problem in problems:
             print(problem, file=sys.stderr)
         return 1
-    buckets = {}
-    for slot in week["slots"].values():
-        buckets[slot["bucket"]] = buckets.get(slot["bucket"], 0) + slot["sets"]
-    order = ", ".join(f"{name} {count}" for name, count in buckets.items())
-    print(f"ok {len(sections)} sources, week {order}")
+    print(f"ok {len(sections)} sources")
+    for line in lines:
+        print(line)
     return 0
+
+
+FLOORS = {"lats": 10, "side_delts": 8, "rear_delts": 4, "glute_med": 10, "calves": 4}
+CLOSED = {"front_delts", "glute_max"}
+
+
+def expand_week(catalog, week):
+    slots = {}
+    for slot_id, sets in week["slots"].items():
+        slot = dict(catalog["catalog"][slot_id])
+        slot["sets"] = sets
+        slots[slot_id] = slot
+    return {
+        "id": week["id"],
+        "count": catalog["count"],
+        "profile": week["profile"],
+        "slots": slots,
+        "days": week["days"],
+    }
+
+
+def floor_problems(week):
+    totals = {}
+    for slot in week["slots"].values():
+        totals[slot["bucket"]] = totals.get(slot["bucket"], 0) + slot["sets"]
+    problems = []
+    for bucket, floor in FLOORS.items():
+        if totals.get(bucket, 0) < floor:
+            problems.append(f"{bucket} has {totals.get(bucket, 0)} sets, floor is {floor}")
+    for bucket in CLOSED:
+        if totals.get(bucket, 0):
+            problems.append(f"{bucket} is booked")
+    if totals.get("chest", 0) < 2 or totals.get("quads", 0) < 2 or totals.get("hamstrings", 0) < 2:
+        problems.append("press or hip-extension work is missing, so a closed bucket was not earned")
+    return problems
 
 
 if __name__ == "__main__":
