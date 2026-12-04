@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { programSource } from "../data/program";
+import { designProgram, makeBrief } from "./design";
+import type { SchedulableBucket } from "./design";
+import { loadProgram, week } from "./program";
+import type { Block, Day, DayCount, Week } from "./program";
+
+const program = loadProgram(programSource);
+
+const EXAMPLE_PRIORITY = ["lats", "side_delts"] as const satisfies readonly SchedulableBucket[];
+const EXAMPLE_MAINTAIN = ["calves"] as const satisfies readonly SchedulableBucket[];
+
+function bucketOf(slotId: string): string {
+  const found = program.slots.find((slot) => slot.id === slotId);
+  if (!found) throw new Error(slotId);
+  return found.bucket;
+}
+
+function weekFor(input: {
+  readonly dayCount: DayCount;
+  readonly recovery: "ordinary" | "good";
+  readonly priority: readonly SchedulableBucket[];
+  readonly maintain: readonly SchedulableBucket[];
+}): Week {
+  const made = makeBrief(input);
+  assert.equal(made.ok, true);
+  if (!made.ok) throw new Error("invalid_brief");
+  const result = designProgram(made.brief);
+  assert.equal(result.ok, true);
+  if (result.ok) return result.week;
+  throw new Error("design");
+}
+
+function catalog(dayCount: DayCount): Week {
+  if (dayCount === 3) return week(program, { weekId: "three_day" });
+  if (dayCount === 4) return week(program, { weekId: "four_day" });
+  if (dayCount === 5) return week(program, { weekId: "five_day" });
+  return week(program, { weekId: "six_day" });
+}
+
+function dayById(source: Week, dayId: string): Day {
+  const found = source.days.find((day) => day.id === dayId);
+  if (!found) throw new Error(dayId);
+  return found;
+}
+
+function setsOf(source: Week, slotId: string): number {
+  let total = 0;
+  for (const day of source.days) {
+    for (const block of day.blocks) {
+      if (block.slotId === slotId) total += block.sets;
+    }
+  }
+  return total;
+}
+
+function withoutChest(day: Day): Block[] {
+  return day.blocks.filter((block) => bucketOf(block.slotId) !== "chest");
+}
+
+test("example person matches the catalog week at every day count", () => {
+  const plans = [
+    { dayCount: 3, recovery: "ordinary" },
+    { dayCount: 4, recovery: "ordinary" },
+    { dayCount: 5, recovery: "good" },
+    { dayCount: 6, recovery: "good" },
+  ] as const;
+  for (const plan of plans) {
+    const designed = weekFor({
+      dayCount: plan.dayCount,
+      recovery: plan.recovery,
+      priority: EXAMPLE_PRIORITY,
+      maintain: EXAMPLE_MAINTAIN,
+    });
+    assert.deepEqual(designed, catalog(plan.dayCount));
+  }
+});
+
+test("five and six days with ordinary recovery need good recovery", () => {
+  for (const dayCount of [5, 6] as const) {
+    const made = makeBrief({
+      dayCount,
+      recovery: "ordinary",
+      priority: EXAMPLE_PRIORITY,
+      maintain: EXAMPLE_MAINTAIN,
+    });
+    assert.equal(made.ok, true);
+    if (!made.ok) throw new Error("invalid_brief");
+    assert.deepEqual(designProgram(made.brief), { ok: false, reason: "needs_good_recovery" });
+  }
+});
+
+test("three day chest priority is 3 and 3 on the example days", () => {
+  const designed = weekFor({
+    dayCount: 3,
+    recovery: "ordinary",
+    priority: ["lats", "side_delts", "chest"],
+    maintain: ["calves"],
+  });
+  const example = catalog(3);
+  assert.equal(setsOf(designed, "horizontal_press"), 3);
+  assert.equal(setsOf(designed, "incline_press"), 3);
+  const fullA = dayById(designed, "full_a");
+  const fullB = dayById(designed, "full_b");
+  assert.equal(fullA.blocks.find((block) => block.slotId === "horizontal_press")?.sets, 3);
+  assert.equal(fullB.blocks.find((block) => block.slotId === "incline_press")?.sets, 3);
+  for (const exampleDay of example.days) {
+    const designedDay = dayById(designed, exampleDay.id);
+    assert.deepEqual(withoutChest(designedDay), withoutChest(exampleDay));
+  }
+});
+
+test("four day chest priority with maintained lats and quads uses those doses", () => {
+  const designed = weekFor({
+    dayCount: 4,
+    recovery: "ordinary",
+    priority: ["chest"],
+    maintain: ["lats", "quads"],
+  });
+  assert.equal(setsOf(designed, "vertical_pull") + setsOf(designed, "straight_arm"), 6);
+  assert.equal(setsOf(designed, "vertical_pull"), 4);
+  assert.equal(setsOf(designed, "straight_arm"), 2);
+  assert.equal(setsOf(designed, "squat_pattern") + setsOf(designed, "knee_extension"), 6);
+  assert.equal(setsOf(designed, "squat_pattern"), 4);
+  assert.equal(setsOf(designed, "knee_extension"), 2);
+  assert.equal(setsOf(designed, "horizontal_press") + setsOf(designed, "incline_press"), 6);
+  assert.equal(setsOf(designed, "horizontal_press"), 3);
+  assert.equal(setsOf(designed, "incline_press"), 3);
+});
+
+test("makeBrief rejects a bucket listed as both priority and maintain", () => {
+  assert.deepEqual(
+    makeBrief({
+      dayCount: 4,
+      recovery: "ordinary",
+      priority: ["lats", "chest"],
+      maintain: ["chest", "calves"],
+    }),
+    { ok: false, reason: "invalid_brief" },
+  );
+});
+
+test("chest priority blocks come before non-priority blocks", () => {
+  const designed = weekFor({
+    dayCount: 4,
+    recovery: "ordinary",
+    priority: ["chest"],
+    maintain: ["lats", "quads"],
+  });
+  for (const day of designed.days) {
+    let seenNonPriority = false;
+    for (const block of day.blocks) {
+      if (bucketOf(block.slotId) === "chest") {
+        assert.equal(seenNonPriority, false);
+      } else {
+        seenNonPriority = true;
+      }
+    }
+  }
+});
+
+test("three day triceps priority keeps both slots and a larger overhead share", () => {
+  const designed = weekFor({
+    dayCount: 3,
+    recovery: "ordinary",
+    priority: ["triceps"],
+    maintain: ["calves"],
+  });
+  const overhead = setsOf(designed, "overhead_extension");
+  const armsDown = setsOf(designed, "arms_down_extension");
+  assert.equal(overhead + armsDown, 6);
+  assert.ok(overhead > 0);
+  assert.ok(armsDown > 0);
+  assert.ok(overhead > armsDown);
+});
