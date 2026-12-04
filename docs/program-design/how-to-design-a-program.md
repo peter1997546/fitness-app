@@ -17,9 +17,9 @@
 `apply-rules`
 
 1. 每個欄位寫家族，不寫器材。這是 `prescribe-families`。
-2. 使用 `full-menu`。完整的一週要有深蹲、髖伸展、膝屈、腿伸、直膝踮腳、水平推、斜推、垂直推、肩外展、肘伸、垂直拉、水平划、後三角、肘屈。
-3. 深蹲和臀推不計入腿後肌。這是 `squat-not-hamstrings`。
-4. 被點名的肌肉若沒有家族計入，不要用其他動作充數。這是 `untrained-muscle`。
+2. 使用 `full-menu` 和 `regional-families`。完整的一週要有深蹲、腿伸、髖伸展、膝屈、直膝踮腳、水平推、斜推、垂直推、肩外展、肩屈曲的肘伸、肩伸展的肘伸、垂直拉、水平划、後三角、肩伸展的肘屈、肩屈曲的肘屈。
+3. 深蹲不計入股直肌。坐姿提踵不計入腓腸。這是 `region-left-behind`。深蹲和臀推也不計入腿後肌。這是 `squat-not-hamstrings`。
+4. 被點名的肌肉若沒有對到的家族計入，不要用其他動作充數。這是 `untrained-muscle`。
 5. 組數先維持。不要假設每加一組都帶來相同成長。這是 `volume-not-linear`。加減組走 `change-sets`。
 6. 不要把每一組都做到 momentary failure。這是 `require-failure`。組仍要接近 failure，輕負荷更要接近。
 7. 不要用痠、pump 或恢復分數加減組數。這是 `soreness-dial`。

@@ -152,6 +152,17 @@ tradeoffs:
       - id: second-member
         improves: Adds a path when a region is the goal.
         costs: Splits practice across two skills.
+  - id: elbow-flexor-bias
+    claim: elbow-flexor-bias
+    practical_default: both
+    binds_example: false
+    options:
+      - id: both
+        improves: Keeps the shoulder position that biased the biceps and the one that biased the brachialis.
+        costs: Adds a second curl family. Total elbow-flexor size was similar with either one in the MRI.
+      - id: one-position
+        improves: One curl still grows the whole elbow flexor.
+        costs: Skips the small-to-moderate bias the other position showed.
   - id: exercise-order
     claim: exercise-order
     practical_default: heavy-first

@@ -8,6 +8,13 @@ bands:
     claim: volume-slope
   - goal: hypertrophy
     status: trained
+    muscle: rectus-femoris
+    low: 6
+    high: 18
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: trained
     muscle: glutes
     low: 6
     high: 18
@@ -64,7 +71,14 @@ bands:
     claim: volume-slope
   - goal: hypertrophy
     status: trained
-    muscle: upper-back
+    muscle: lats
+    low: 6
+    high: 18
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: trained
+    muscle: mid-back
     low: 6
     high: 18
     edges: practical-default
@@ -92,6 +106,13 @@ bands:
     claim: volume-slope
   - goal: hypertrophy
     status: untrained
+    muscle: rectus-femoris
+    low: 4
+    high: 12
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: untrained
     muscle: glutes
     low: 4
     high: 12
@@ -148,7 +169,14 @@ bands:
     claim: volume-slope
   - goal: hypertrophy
     status: untrained
-    muscle: upper-back
+    muscle: lats
+    low: 4
+    high: 12
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: untrained
+    muscle: mid-back
     low: 4
     high: 12
     edges: practical-default
@@ -183,11 +211,11 @@ windows:
 session_caps:
   - goal: hypertrophy
     status: trained
-    max_direct_sets: 10
+    max_direct_sets: 12
     edges: practical-default
     claim: session-length
   - goal: hypertrophy
     status: untrained
-    max_direct_sets: 8
+    max_direct_sets: 10
     edges: practical-default
     claim: session-length

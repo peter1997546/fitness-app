@@ -4,7 +4,7 @@ arrangements:
     split: upper-lower
     sessions:
       - name: upper
-        families: [horizontal-press, incline-press, vertical-press, vertical-pull, horizontal-row, shoulder-abduction, rear-delt, elbow-flexion, elbow-extension]
+        families: [horizontal-press, incline-press, vertical-press, vertical-pull, horizontal-row, shoulder-abduction, rear-delt, shoulder-extended-elbow-flexion, shoulder-flexed-elbow-flexion, shoulder-flexed-elbow-extension, shoulder-extended-elbow-extension]
       - name: lower
         families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
   - id: three-day-push-pull-legs
@@ -12,9 +12,9 @@ arrangements:
     split: push-pull-legs
     sessions:
       - name: push
-        families: [horizontal-press, incline-press, vertical-press, shoulder-abduction, elbow-extension]
+        families: [horizontal-press, incline-press, vertical-press, shoulder-abduction, shoulder-flexed-elbow-extension, shoulder-extended-elbow-extension]
       - name: pull
-        families: [vertical-pull, horizontal-row, rear-delt, elbow-flexion]
+        families: [vertical-pull, horizontal-row, rear-delt, shoulder-extended-elbow-flexion, shoulder-flexed-elbow-flexion]
       - name: legs
         families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
   - id: four-day-upper-lower
@@ -22,11 +22,11 @@ arrangements:
     split: upper-lower
     sessions:
       - name: upper-a
-        families: [horizontal-press, vertical-pull, shoulder-abduction, rear-delt, elbow-flexion, elbow-extension]
+        families: [horizontal-press, vertical-pull, shoulder-abduction, rear-delt, shoulder-extended-elbow-flexion, shoulder-flexed-elbow-extension]
       - name: lower-a
         families: [squat, knee-flexion, leg-extension, plantar-flexion]
       - name: upper-b
-        families: [incline-press, vertical-press, horizontal-row, shoulder-abduction, rear-delt, elbow-flexion, elbow-extension]
+        families: [incline-press, vertical-press, horizontal-row, shoulder-abduction, rear-delt, shoulder-flexed-elbow-flexion, shoulder-extended-elbow-extension]
       - name: lower-b
         families: [hip-extension, squat, knee-flexion, plantar-flexion]
   - id: five-day-push-pull-legs-upper-lower
@@ -34,13 +34,13 @@ arrangements:
     split: push-pull-legs
     sessions:
       - name: push
-        families: [horizontal-press, vertical-press, shoulder-abduction, elbow-extension]
+        families: [horizontal-press, vertical-press, shoulder-abduction, shoulder-flexed-elbow-extension]
       - name: pull
-        families: [vertical-pull, rear-delt, elbow-flexion]
+        families: [vertical-pull, rear-delt, shoulder-extended-elbow-flexion]
       - name: legs
         families: [squat, knee-flexion, plantar-flexion]
       - name: upper
-        families: [incline-press, horizontal-row, shoulder-abduction, rear-delt, elbow-flexion, elbow-extension]
+        families: [incline-press, horizontal-row, shoulder-abduction, rear-delt, shoulder-flexed-elbow-flexion, shoulder-extended-elbow-extension]
       - name: lower
         families: [hip-extension, leg-extension, knee-flexion, plantar-flexion]
   - id: six-day-push-pull-legs
@@ -48,14 +48,14 @@ arrangements:
     split: push-pull-legs
     sessions:
       - name: push-a
-        families: [horizontal-press, vertical-press, shoulder-abduction, elbow-extension]
+        families: [horizontal-press, vertical-press, shoulder-abduction, shoulder-flexed-elbow-extension]
       - name: pull-a
-        families: [vertical-pull, rear-delt, elbow-flexion]
+        families: [vertical-pull, rear-delt, shoulder-extended-elbow-flexion]
       - name: legs-a
         families: [squat, knee-flexion, leg-extension, plantar-flexion]
       - name: push-b
-        families: [incline-press, shoulder-abduction, elbow-extension]
+        families: [incline-press, shoulder-abduction, shoulder-extended-elbow-extension]
       - name: pull-b
-        families: [horizontal-row, rear-delt, elbow-flexion]
+        families: [horizontal-row, rear-delt, shoulder-flexed-elbow-flexion]
       - name: legs-b
         families: [hip-extension, knee-flexion, plantar-flexion]

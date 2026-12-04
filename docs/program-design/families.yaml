@@ -1,6 +1,8 @@
 muscles:
   - id: quads
     display: Quads
+  - id: rectus-femoris
+    display: Rectus femoris
   - id: glutes
     display: Glutes
   - id: adductors
@@ -11,8 +13,10 @@ muscles:
     display: Calves
   - id: chest
     display: Chest
-  - id: upper-back
-    display: Upper back
+  - id: lats
+    display: Lats
+  - id: mid-back
+    display: Mid back
   - id: side-delts
     display: Side delts
   - id: front-delts
@@ -85,10 +89,10 @@ families:
     display: Vertical pull
     joint_actions: [shoulder_adduction, elbow_flexion]
     body_position: arm pulled down or body pulled up
-    primary_muscles: [upper-back]
+    primary_muscles: [lats]
     secondary_muscles: []
     counts:
-      - muscle: upper-back
+      - muscle: lats
         share: 1
     examples:
       - pulldown
@@ -97,10 +101,10 @@ families:
     display: Horizontal row
     joint_actions: [shoulder_extension, elbow_flexion]
     body_position: torso hinged or chest supported
-    primary_muscles: [upper-back]
+    primary_muscles: [mid-back]
     secondary_muscles: []
     counts:
-      - muscle: upper-back
+      - muscle: mid-back
         share: 1
     examples:
       - chest-supported row
@@ -131,10 +135,10 @@ families:
     examples:
       - seated overhead press
       - machine shoulder press
-  - id: elbow-extension
-    display: Elbow extension
+  - id: shoulder-flexed-elbow-extension
+    display: Shoulder-flexed elbow extension
     joint_actions: [elbow_extension]
-    body_position: shoulder flexed or shoulder extended
+    body_position: shoulder flexed, elbow moving
     primary_muscles: [triceps]
     secondary_muscles: []
     counts:
@@ -142,11 +146,23 @@ families:
         share: 1
     examples:
       - overhead triceps extension
+      - lying triceps extension
+  - id: shoulder-extended-elbow-extension
+    display: Shoulder-extended elbow extension
+    joint_actions: [elbow_extension]
+    body_position: shoulder extended or at the side, elbow moving
+    primary_muscles: [triceps]
+    secondary_muscles: []
+    counts:
+      - muscle: triceps
+        share: 1
+    examples:
       - pressdown
-  - id: elbow-flexion
-    display: Elbow flexion
+      - kickback
+  - id: shoulder-extended-elbow-flexion
+    display: Shoulder-extended elbow flexion
     joint_actions: [elbow_flexion]
-    body_position: elbow moving against resistance
+    body_position: shoulder extended, elbow moving
     primary_muscles: [biceps]
     secondary_muscles: []
     counts:
@@ -154,7 +170,19 @@ families:
         share: 1
     examples:
       - incline curl
-      - machine curl
+      - bayesian curl
+  - id: shoulder-flexed-elbow-flexion
+    display: Shoulder-flexed elbow flexion
+    joint_actions: [elbow_flexion]
+    body_position: shoulder flexed, elbow moving
+    primary_muscles: [biceps]
+    secondary_muscles: []
+    counts:
+      - muscle: biceps
+        share: 1
+    examples:
+      - preacher curl
+      - spider curl
   - id: rear-delt
     display: Rear delt
     joint_actions: [shoulder_horizontal_abduction]
@@ -171,9 +199,11 @@ families:
     display: Leg extension
     joint_actions: [knee_extension]
     body_position: hip flexed, knee moving
-    primary_muscles: [quads]
+    primary_muscles: [rectus-femoris, quads]
     secondary_muscles: []
     counts:
+      - muscle: rectus-femoris
+        share: 1
       - muscle: quads
         share: 1
     examples:
@@ -191,6 +221,18 @@ families:
     examples:
       - standing calf raise
       - leg-press calf raise
+  - id: bent-knee-plantar-flexion
+    display: Bent-knee plantar flexion
+    joint_actions: [plantar_flexion]
+    body_position: knee bent
+    primary_muscles: [calves]
+    secondary_muscles: []
+    counts:
+      - muscle: calves
+        share: 1
+    examples:
+      - seated calf raise
+      - bent-knee calf raise
   - id: shoulder-abduction
     display: Shoulder abduction
     joint_actions: [shoulder_abduction]

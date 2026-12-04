@@ -466,6 +466,62 @@ claims:
     bound: Do not change the member every session. A planned second member is allowed.
     falsifier: Trained lifters grow more whole-muscle size when redundant implements rotate every session than when one member stays for several weeks.
     sources: []
+  - id: region-left-behind
+    statement: A family does not cover a region a size trial showed it left unchanged.
+    grade: experimental
+    disposition: hard-rule
+    goal: hypertrophy
+    population: Untrained men in the squat MRI. Fourteen untrained adults in the calf MRI.
+    comparison: Full and half squats versus the knee extensors. Standing versus seated calf raises, one leg each, 12 weeks.
+    measured: MRI muscle volume.
+    number: Squat knee-extensor volume rose about 5 percent. Rectus femoris did not change. Standing lateral gastrocnemius rose 12.4 percent and seated 1.7 percent. Seated gastrocnemius was not a significant change. Soleus was 2.1 percent standing and 2.9 percent seated, p = 0.410.
+    what_else: The squat result is not a trained sample. The calf result does not say seated raises are required for the soleus. Both legs grew the soleus by a similar amount.
+    bound: Squat sets do not count for rectus femoris. Seated calf raises do not count for the gastrocnemius. Standing calf raises remain the gastrocnemius family.
+    falsifier: A repeated MRI where squats grow rectus femoris as much as leg extensions, or seated calf raises grow the gastrocnemius as much as standing ones.
+    sources:
+      - title: Effects of squat training with different depths on lower limb muscle volumes
+        year: 2019
+        url: https://pubmed.ncbi.nlm.nih.gov/31230110/
+        access: abstract-only
+      - title: Triceps surae muscle hypertrophy is greater after standing versus seated calf-raise training
+        year: 2023
+        url: https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1272106/full
+        access: full-text
+  - id: regional-families
+    statement: The default hypertrophy menu keeps more than one family when those families load different regions or joint functions of the same area.
+    grade: product-constraint
+    disposition: hard-rule
+    goal: hypertrophy
+    population: not one trial
+    comparison: One family name per muscle, versus the families that change shoulder position, hip versus knee, or pull direction.
+    measured: The opened trials show small-to-moderate biases, not a failure of total size in every case.
+    number: none
+    what_else: An MRI of untrained adults found incline curls grew the biceps brachii more than preacher curls, and preacher curls grew the brachialis and brachioradialis more. Total elbow-flexor volume did not differ. A matched-profile cable study found no hypertrophy difference by shoulder angle. Coach agreement that a complete program uses more than one arm, back, and quad pattern is wider than those effect sizes.
+    bound: Keep both elbow-flexion positions, both elbow-extension positions, both hamstring families, squat and leg extension, and a vertical pull plus a horizontal row. Do not add a seated calf family as a soleus requirement. That popular split is not what the calf MRI showed.
+    falsifier: The product decides one family name per muscle is a complete week.
+    constraint_note: The user said biceps and triceps were examples. A normal program does not stop at one pattern for a region.
+    sources: []
+  - id: elbow-flexor-bias
+    statement: Shoulder-extended and shoulder-flexed curls can bias different elbow flexors while total elbow-flexor size stays similar.
+    grade: experimental
+    disposition: tradeoff
+    goal: hypertrophy
+    population: Untrained adults in the MRI. Young women in the ultrasound trial. Young men in the matched-profile cable trial.
+    comparison: Incline or shoulder-extended curls versus preacher or shoulder-flexed curls. One cable trial matched the resistance profile.
+    measured: MRI volume of biceps brachii, brachialis, and brachioradialis. Ultrasound thickness in the other trials.
+    number: MRI biceps brachii plus 22.1 percent incline versus plus 18.9 percent preacher. Brachialis plus 17.1 versus plus 21.1. Total elbow flexors plus 17.6 versus plus 19.2, p = 0.134. The matched-profile trial found no thickness difference.
+    what_else: The bias can be the resistance profile rather than the shoulder angle. Untrained growth is large. A 0.08 cm proximal difference in the women's trial is small on a tape measure.
+    bound: The complete menu keeps both families. One family can still grow the whole elbow flexor. Dropping one is a choice to skip a measured bias, not proof that the arm will not grow.
+    falsifier: Repeated trials in trained lifters where the two positions grow the same individual elbow flexors.
+    sources:
+      - title: Exercise-specific preferential hypertrophy of individual elbow flexor muscles after incline versus preacher dumbbell curl training
+        year: 2026
+        url: https://www.tandfonline.com/doi/full/10.1080/02640414.2026.2741751
+        access: full-text
+      - title: Distinct muscle growth and strength adaptations after preacher and incline biceps curls
+        year: 2025
+        url: https://pubmed.ncbi.nlm.nih.gov/39809454/
+        access: abstract-only
   - id: full-menu
     statement: A complete hypertrophy week includes a direct family for every covered muscle, including elbow flexion, elbow extension, and rear-delt work.
     grade: product-constraint
@@ -478,7 +534,7 @@ claims:
     what_else: A pulldown can match a curl at one elbow-flexor site in one untrained study. That does not make elbow flexion optional in a complete menu. Presses and rows are not defined as the rear-delt family.
     bound: Drop a family only when the lifter's goal explicitly excludes that muscle, or when pain removes every member.
     falsifier: The product decides a complete physique week may omit arms and rear delts.
-    constraint_note: The user required a full movement menu. Biceps, triceps, and rear delts are in that menu by default.
+    constraint_note: The user required a full movement menu. One label per muscle is not the menu. Arms, quads, hamstrings, and the back each keep the families that load different regions.
     sources: []
   - id: set-change
     statement: Add or remove sets from the logged member of one family. Hold sets while that member is still adding a rep or load.

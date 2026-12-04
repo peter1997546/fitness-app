@@ -2,6 +2,7 @@ coverage:
   - goal: hypertrophy
     muscles:
       - quads
+      - rectus-femoris
       - glutes
       - adductors
       - hamstrings
@@ -10,7 +11,8 @@ coverage:
       - front-delts
       - side-delts
       - rear-delts
-      - upper-back
+      - lats
+      - mid-back
       - biceps
       - triceps
     families:
@@ -23,8 +25,10 @@ coverage:
       - incline-press
       - vertical-press
       - shoulder-abduction
-      - elbow-extension
+      - shoulder-flexed-elbow-extension
+      - shoulder-extended-elbow-extension
       - vertical-pull
       - horizontal-row
       - rear-delt
-      - elbow-flexion
+      - shoulder-extended-elbow-flexion
+      - shoulder-flexed-elbow-flexion
