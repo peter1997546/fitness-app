@@ -1,0 +1,223 @@
+profile:
+  days: 4
+  minutes: 75
+  recovery: moderate
+  training_years: 3
+  priority:
+    - lats
+    - side_delts
+  maintain:
+    - calves
+count: direct
+slots:
+  vertical_pull:
+    bucket: lats
+    role: compound
+    sets: 8
+    reps: [6, 10]
+    rir: [2, 3]
+    rest_sec: [120, 180]
+    primary: lat_pulldown
+    alternates:
+      - plate_loaded_pulldown
+      - assisted_pullup
+  straight_arm:
+    bucket: lats
+    role: isolation
+    sets: 2
+    reps: [10, 15]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+    primary: straight_arm_pulldown
+    alternates:
+      - cable_pullover
+      - dumbbell_pullover
+  lateral_raise:
+    bucket: side_delts
+    role: isolation
+    sets: 8
+    reps: [12, 20]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+    primary: dumbbell_lateral_raise
+    alternates:
+      - cable_lateral_raise
+      - machine_lateral_raise
+  horizontal_press:
+    bucket: chest
+    role: compound
+    sets: 6
+    reps: [6, 10]
+    rir: [2, 3]
+    rest_sec: [120, 180]
+    primary: barbell_bench
+    alternates:
+      - dumbbell_bench
+      - machine_chest_press
+  horizontal_row:
+    bucket: mid_back
+    role: compound
+    sets: 6
+    reps: [6, 10]
+    rir: [2, 3]
+    rest_sec: [120, 180]
+    primary: chest_supported_row
+    alternates:
+      - cable_row
+      - machine_row
+  overhead_extension:
+    bucket: triceps
+    role: isolation
+    sets: 4
+    reps: [10, 15]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+    primary: cable_overhead_extension
+    alternates:
+      - dumbbell_overhead_extension
+      - machine_overhead_extension
+  curl:
+    bucket: biceps
+    role: isolation
+    sets: 4
+    reps: [10, 15]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+    primary: dumbbell_curl
+    alternates:
+      - cable_curl
+      - machine_curl
+  squat_pattern:
+    bucket: quads
+    role: compound
+    sets: 6
+    reps: [6, 10]
+    rir: [2, 3]
+    rest_sec: [120, 180]
+    primary: hack_squat
+    alternates:
+      - leg_press
+      - smith_squat
+  knee_extension:
+    bucket: quads
+    role: isolation
+    sets: 2
+    reps: [10, 15]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+    primary: leg_extension
+    alternates:
+      - single_leg_extension
+      - machine_leg_extension
+  hinge:
+    bucket: hamstrings
+    role: compound
+    sets: 4
+    reps: [6, 10]
+    rir: [2, 3]
+    rest_sec: [120, 180]
+    primary: romanian_deadlift
+    alternates:
+      - dumbbell_romanian_deadlift
+      - back_extension
+  seated_leg_curl:
+    bucket: hamstrings
+    role: isolation
+    sets: 4
+    reps: [10, 15]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+    primary: seated_leg_curl
+    alternates:
+      - seated_leg_curl_unilateral
+      - machine_seated_leg_curl
+    bias_alternates:
+      - lying_leg_curl
+  standing_calf:
+    bucket: calves
+    role: isolation
+    sets: 4
+    reps: [10, 15]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+    primary: standing_calf_raise
+    alternates:
+      - leg_press_calf_raise
+      - donkey_calf_raise
+    bias_alternates:
+      - seated_calf_raise
+days:
+  - id: upper_a
+    assignments:
+      - slot: vertical_pull
+        sets: 4
+        exercise: lat_pulldown
+      - slot: straight_arm
+        sets: 2
+        exercise: straight_arm_pulldown
+      - slot: lateral_raise
+        sets: 4
+        exercise: dumbbell_lateral_raise
+      - slot: horizontal_press
+        sets: 3
+        exercise: barbell_bench
+      - slot: horizontal_row
+        sets: 3
+        exercise: chest_supported_row
+      - slot: overhead_extension
+        sets: 2
+        exercise: cable_overhead_extension
+      - slot: curl
+        sets: 2
+        exercise: dumbbell_curl
+  - id: lower_a
+    assignments:
+      - slot: squat_pattern
+        sets: 3
+        exercise: hack_squat
+      - slot: hinge
+        sets: 2
+        exercise: romanian_deadlift
+      - slot: seated_leg_curl
+        sets: 2
+        exercise: seated_leg_curl
+      - slot: knee_extension
+        sets: 2
+        exercise: leg_extension
+      - slot: standing_calf
+        sets: 2
+        exercise: standing_calf_raise
+  - id: upper_b
+    assignments:
+      - slot: vertical_pull
+        sets: 4
+        exercise: lat_pulldown
+      - slot: lateral_raise
+        sets: 4
+        exercise: dumbbell_lateral_raise
+      - slot: horizontal_press
+        sets: 3
+        exercise: barbell_bench
+      - slot: horizontal_row
+        sets: 3
+        exercise: chest_supported_row
+      - slot: overhead_extension
+        sets: 2
+        exercise: cable_overhead_extension
+      - slot: curl
+        sets: 2
+        exercise: dumbbell_curl
+  - id: lower_b
+    assignments:
+      - slot: squat_pattern
+        sets: 3
+        exercise: hack_squat
+      - slot: hinge
+        sets: 2
+        exercise: romanian_deadlift
+      - slot: seated_leg_curl
+        sets: 2
+        exercise: seated_leg_curl
+      - slot: standing_calf
+        sets: 2
+        exercise: standing_calf_raise

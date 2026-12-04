@@ -1,0 +1,171 @@
+# 來源
+
+每條來源只支持該條 `Supports` 裡的那一句。頁面沒有寫出的數字，不從這份清單外推。
+
+## schoenfeld2019freq
+
+Schoenfeld BJ, Grgic J, Krieger J. How many times per week should a muscle be trained to maximize muscle hypertrophy? A systematic review and meta-analysis of studies examining the effects of resistance training frequency. Journal of Sports Sciences. 2019.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/30558493/
+
+Supports: 每週組數對齊時，更高的訓練頻率沒有帶來有意義的肌肥大差異。同一訓練量下，肌群的每週頻率可以依個人偏好選擇。
+
+## schoenfeld2017vol
+
+Schoenfeld BJ, Ogborn D, Krieger JW. Dose-response relationship between weekly resistance training volume and increases in muscle mass: a systematic review and meta-analysis. Journal of Sports Sciences. 2017.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/27433992/
+
+Supports: 每週每多 1 組，效果量增加 0.023，約等於增幅多 0.37%。組數分成少於 5、5 到 9、10 以上時，檢定是趨勢（P = 0.074）。結論是組數與肌肥大呈等級劑量反應。
+
+## pelland2025
+
+Pelland 等人. The Resistance Training Dose Response: Meta-Regressions Exploring the Effects of Weekly Volume and Frequency on Muscle Hypertrophy and Strength Gains. Sports Medicine. 2025.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/41343037/
+
+Supports: 把間接組計成 0.5 的 fractional 算法，相對證據最強。肌肥大與力量都隨組數上升，且報酬遞減。頻率對肌肥大的斜率與可忽略的效果相容。這份摘要沒有給出每週組數的效率分級表。
+
+## iusca2021
+
+Schoenfeld BJ, Fisher JP, Grgic J, Haun CT, Helms ER, Phillips SM, Steele J, Vigotsky AD. Resistance training recommendations to maximize muscle hypertrophy in an athletic population: a position stand of the IUSCA. International Journal of Strength and Conditioning. 2021.
+
+URL: https://journal.iusca.org/index.php/Journal/article/download/81/140/5323
+
+Supports: 每肌群每週大約 10 組是優化肌肥大的一般性最低起點，有些人用更低的組數也有明顯增長。較高組數可能幫助落後肌群。一個約 4 週的週期內，組數增幅宜限在先前組數的 20% 以內。組數對齊時，每週 1 次仍可產生明顯肌肥大。單次大約 10 組是分散每週組數的實務上限。坐姿腿彎舉比臥姿腿彎舉更有利於腿後側在較長肌肉長度下受訓。
+
+## bickel2011
+
+Bickel CS, Cross JM, Bamman MM. Exercise dosing to retain resistance training adaptations in young and older adults. Medicine & Science in Sports & Exercise. 2011.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/21131862/
+
+Supports: 年輕成人用原先週劑量的三分之一或九分之一，都保住了第一階段的肌纖維肥大。老年成人在這兩個劑量下都沒有保住。年輕成人在三分之一劑量下，肌纖維還繼續增大。力量即使在停止訓練後也大致保留。
+
+## israetel2017
+
+Renaissance Periodization. Training volume landmarks for muscle growth. 2017-01-04.
+
+URL: https://rpstrength.com/blogs/articles/training-volume-landmarks-muscle-growth
+
+Supports: 該頁的工作組是 1RM 的 30% 到 85%、每組 5 到 30 下、RIR 0 到 4。組數只計目標肌是主動肌的組，或該肌的孤立組。三頭的 18 組 MRV 指的是直接組，推類動作的間接刺激已經算進估計裡，不再把半分組疊上去。維持組數大約是每肌每週 6 組，而且該肌每週至少練 2 次。文中 12 組到 20 組是一個例子，不是每個肌群的定值。
+
+## refalo2023
+
+Refalo MC, Helms ER, Trexler ET, Hamilton DL, Fyfe JJ. Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy: a systematic review with meta-analysis. Sports Medicine. 2023.
+
+URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC9935748/
+
+Supports: 任何定義的力竭對非力竭，肌肥大效果量 0.19（95% CI 0.00 到 0.37）。momentary failure 對非力竭的效果量是 0.12，區間跨過零。作者建議大多數組停在接近力竭，把 momentary failure 留給較簡單的動作、該動作或該肌的最後一組、單次組數較少、有訓練經驗，以及較輕負荷。
+
+## robinson2024
+
+Robinson ZP, Pelland JC, Remmert JF, Refalo MC, Jukic I, Steele J, Zourdos MC. Exploring the dose-response relationship between estimated resistance training proximity to failure, strength gain, and muscle hypertrophy: a series of meta-regressions. Sports Medicine. 2024.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/38970765/
+
+Supports: RIR 是依介入描述估計的。肌肥大隨組數更接近力竭而上升。力量的 RIR 斜率置信區間包含零。作者寫明，精確的 RIR 關係仍不清楚。
+
+## schoenfeld2017load
+
+Schoenfeld BJ, Grgic J, Ogborn D, Krieger JW. Strength and hypertrophy adaptations between low- vs. high-load resistance training: a systematic review and meta-analysis. Journal of Strength and Conditioning Research. 2017.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/28834797/
+
+Supports: 每組都做到 momentary failure 時，低負荷（≤60% 1RM）與高負荷（>60% 1RM）的肌肥大相近。1RM 力量偏高負荷。等長力量沒有顯著差異。
+
+## schoenfeld2021load
+
+Schoenfeld BJ, Grgic J, Van Every DW, Plotkin DL. Loading recommendations for muscle strength, hypertrophy, and local endurance: a re-examination of the repetition continuum. Sports. 2021.
+
+URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC7927075/
+
+Supports: 大約 30% 1RM 以上，全肌肥大沒有理想的次數區。中等負荷在時間上較省。高負荷可能要更多組，才追上中等負荷的肌肥大。
+
+## schoenfeld2016rest
+
+Schoenfeld BJ 等人. Longer interset rest periods enhance muscle strength and hypertrophy in resistance-trained men. Journal of Strength and Conditioning Research. 2016.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/26605807/
+
+Supports: 有訓練經驗的年輕男性，組間休息 3 分鐘比 1 分鐘帶來更大的深蹲 1RM、臥推 1RM，以及大腿前側厚度。三頭是趨勢（P = 0.06）。肘屈肌沒有顯著組間差異。
+
+## helms2016
+
+Helms ER, Cronin J, Storey A, Zourdos MC. Application of the repetitions in reserve-based rating of perceived exertion scale for resistance training. Strength and Conditioning Journal. 2016.
+
+URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC4961270/
+
+Supports: 處方例子是 3 組 10 下、RPE 8 到 9，也就是 RIR 2 或 1。新手先把 RIR 和原本的負荷一起記，直到同重量做到力竭的核對顯示評分準確，再拿 RIR 當強度處方。同文有一句把 10 RPE 寫成 1 RIR，與這個處方例子衝突。文件採用處方例子。
+
+## plotkin2022
+
+Plotkin D 等人. Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations. PeerJ. 2022.
+
+URL: https://peerj.com/articles/14142/
+
+Supports: 有訓練經驗者 8 週、每組到 momentary failure。加重量與加次數都能增加肌肥大與深蹲 1RM。深蹲 1RM 兩組都大約增加 20 公斤。組間差距小，而且論文對這個差距的正負號寫了兩套，所以這裡不引用那組符號。
+
+## nunes2021
+
+Nunes JP 等人. What influence does resistance exercise order have on muscular strength gains and muscle hypertrophy? A systematic review and meta-analysis. European Journal of Sport Science. 2021.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/32077380/
+
+Supports: 力量增益最大的是訓練課一開始做的動作。多關節力量偏向先做多關節（g = 0.32）。單關節力量偏向先做單關節（g = -0.58）。合併後的肌肥大沒有差異（g = 0.03）。
+
+## bell2022
+
+Bell L 等人. Coaches' perceptions, practices and experiences of deloading in strength and physique sports. Sports Medicine Open. 2022.
+
+URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC9811819/
+
+Supports: 18 位國家級教練的實務表寫成，容量大約減 30% 到 50%，訓練頻率通常維持，每組多留 1 到 3 次 RIR，或把負荷減約 10%，為期 5 到 7 天。無法個別調整時，可排在每 4 到 8 週。能個別調整時，有數據才減量。表裡「加 RIR 等於更接近力竭」這句方向是反的。文件只用表上的動作。
+
+## rogerson2024
+
+Rogerson D 等人. Deloading practices in strength and physique sports: a cross-sectional survey. Sports Medicine Open. 2024.
+
+URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC10948666/
+
+Supports: 246 位競技選手的 deload 平均 6.4 ± 1.7 天，每 5.6 ± 2.3 週一次。78.9% 減少每週組數。83.7% 降低多關節負荷。84.9% 降低多關節的力竭接近程度。
+
+## coleman2024
+
+Coleman M 等人. Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations. PeerJ. 2024.
+
+URL: https://peerj.com/articles/16777/
+
+Supports: 有訓練經驗者在 9 週計畫的中間完全停練 1 週。肌肥大的區間跨過零。力量的點估計偏向沒有停練的那組。這不是減組、繼續練的 deload。
+
+## morton2018
+
+Morton RW 等人. A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. British Journal of Sports Medicine. 2018.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/28698222/
+
+Supports: 蛋白質補充加上至少 6 週阻力訓練，增加了力量、去脂體重與肌纖維截面積。摘要寫，總蛋白質大約每日每公斤 1.6 克以上，沒有再增加阻力訓練帶來的去脂體重。
+
+## maeo2021ham
+
+Maeo S 等人. Greater hamstrings muscle hypertrophy but similar damage protection after training at long versus short muscle lengths. Medicine & Science in Sports & Exercise. 2021.
+
+URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC7969179/
+
+Supports: 未受過阻力訓練的成人，12 週、一腿坐姿腿彎舉、另一腿臥姿腿彎舉。全腿後側體積坐姿 +14.1%、臥姿 +9.3%。股二頭長頭 +14.4% 對 +6.5%。股二頭短頭沒有差異。
+
+## maeo2023tri
+
+Maeo S 等人. Triceps brachii hypertrophy is substantially greater after elbow extension training performed in the overhead versus neutral arm position. European Journal of Sport Science. 2023.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/35819335/
+
+Supports: 未受過訓練的成人，12 週、單臂過頭與單臂中立位的纜繩肘伸。長頭 +28.5% 對 +19.6%。外側頭加內側頭 +14.6% 對 +10.5%。整條三頭 +19.9% 對 +13.9%。過頭時的絕對負荷低 34% 到 39%。兩個位置都有增長。
+
+## kinoshita2023calf
+
+Kinoshita M 等人. Triceps surae muscle hypertrophy is greater after standing versus seated calf-raise training. Frontiers in Physiology. 2023.
+
+URL: https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1272106/full
+
+Supports: 未受過訓練的成人，12 週、一腿站姿提踵、另一腿坐姿提踵。外側腓腸 +12.4% 對 +1.7%。內側腓腸 +9.2% 對 +0.6%。比目魚肌 +2.1% 對 +2.9%，沒有差異。坐姿提踵的腓腸肌沒有顯著增長。

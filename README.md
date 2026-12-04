@@ -24,7 +24,9 @@ CI runs that command, then `bash scripts/run-actionlint.sh`. The job name is `hy
 | --- | --- |
 | `.cursor/skills/` | Vendored agent skills. |
 | `.github/` | Issue forms, the pull request template, Dependabot, and CI. |
+| `docs/program-design/` | Program-design notes, the layer reference, sources, and one worked week. |
 | `scripts/check-repo.py` | Checks the contributor files, editor defaults, and CI files. |
+| `scripts/check-program-docs.py` | Checks program-design citations, graded numbers, and the worked week. |
 | `scripts/run-actionlint.sh` | Runs the pinned actionlint release. |
 | `CONTRIBUTING.md` | How to open a pull request. |
 | `SECURITY.md` | How to report a vulnerability. |
