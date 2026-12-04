@@ -34,7 +34,7 @@ arrangements:
     split: push-pull-legs
     sessions:
       - name: push
-        families: [horizontal-press, incline-press, vertical-press, shoulder-abduction, shoulder-flexed-elbow-extension, shoulder-extended-elbow-extension]
+        families: [horizontal-press, incline-press, decline-press, vertical-press, shoulder-abduction, shoulder-flexed-elbow-extension, shoulder-extended-elbow-extension]
       - name: pull
         families: [vertical-pull, full-shoulder-extension, horizontal-row, rear-delt, shoulder-extended-elbow-flexion, shoulder-flexed-elbow-flexion]
       - name: legs
@@ -54,7 +54,7 @@ arrangements:
       - name: legs-a
         families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion, trunk-flexion]
       - name: push-b
-        families: [incline-press, shoulder-abduction, shoulder-extended-elbow-extension]
+        families: [incline-press, decline-press, shoulder-abduction, shoulder-extended-elbow-extension]
       - name: pull-b
         families: [horizontal-row, partial-shoulder-extension, rear-delt, shoulder-flexed-elbow-flexion]
       - name: legs-b

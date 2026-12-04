@@ -123,6 +123,18 @@ class Cap:
 
 
 @dataclass(frozen=True)
+class GroupBand:
+    goal: str
+    status: str
+    group: str
+    muscles: tuple
+    low: int
+    high: int
+    edges: str
+    claim: str
+
+
+@dataclass(frozen=True)
 class SlotCap:
     goal: str
     max_sets: int
@@ -143,6 +155,7 @@ class SessionTotal:
 class Expansion:
     min_days: int
     families: tuple
+    muscles: tuple
 
 
 @dataclass(frozen=True)
@@ -191,6 +204,7 @@ class Model:
     bands: tuple
     windows: tuple
     caps: tuple
+    group_bands: tuple
     slot_caps: tuple
     session_totals: tuple
     tradeoffs: tuple
@@ -562,8 +576,8 @@ def parse_bands(data, problems):
     windows = []
     caps = []
     if not _mapping(data, "bands.yaml", problems):
-        return bands, windows, caps, [], []
-    _extra(data, {"bands", "windows", "session_caps", "slot_caps", "session_totals"}, "bands.yaml", problems)
+        return bands, windows, caps, [], [], []
+    _extra(data, {"bands", "windows", "session_caps", "slot_caps", "session_totals", "group_bands"}, "bands.yaml", problems)
     raw_bands = data.get("bands")
     if not isinstance(raw_bands, list) or not raw_bands:
         problems.append("bands.yaml: bands must be a non-empty list")
@@ -709,7 +723,41 @@ def parse_bands(data, problems):
                 problems.append(f"{where}: max_sets must be a positive integer")
             elif claim and goal in COVERAGE_GOALS and edges in EDGES:
                 session_totals.append(SessionTotal(goal, amount, edges, claim))
-    return bands, windows, caps, slot_caps, session_totals
+    raw_groups = data.get("group_bands", [])
+    group_bands = []
+    if not isinstance(raw_groups, list):
+        problems.append("bands.yaml: group_bands must be a list")
+    else:
+        for index, row in enumerate(raw_groups):
+            where = f"group_bands[{index}]"
+            if not _mapping(row, where, problems):
+                continue
+            _missing(row, {"goal", "status", "group", "muscles", "low", "high", "edges", "claim"}, where, problems)
+            _extra(row, {"goal", "status", "group", "muscles", "low", "high", "edges", "claim"}, where, problems)
+            goal = row.get("goal")
+            status = row.get("status")
+            edges = row.get("edges")
+            claim = _kebab(row.get("claim"), where, problems)
+            group = _kebab(row.get("group"), where, problems)
+            bounds = _bounds(row.get("low"), row.get("high"), where, problems)
+            muscles = row.get("muscles")
+            muscle_ids = []
+            if not isinstance(muscles, list) or not muscles:
+                problems.append(f"{where}: muscles must be a non-empty list")
+            else:
+                for muscle in muscles:
+                    muscle_id = _kebab(muscle, where, problems)
+                    if muscle_id:
+                        muscle_ids.append(muscle_id)
+            if goal not in COVERAGE_GOALS:
+                problems.append(f"{where}: unknown goal")
+            if status not in STATUSES:
+                problems.append(f"{where}: unknown status")
+            if edges not in EDGES:
+                problems.append(f"{where}: unknown edges")
+            if bounds and claim and group and muscle_ids and goal in COVERAGE_GOALS and status in STATUSES and edges in EDGES:
+                group_bands.append(GroupBand(goal, status, group, tuple(muscle_ids), bounds[0], bounds[1], edges, claim))
+    return bands, windows, caps, slot_caps, session_totals, group_bands
 
 
 def parse_tradeoffs(data, problems):
@@ -812,7 +860,7 @@ def _expansions(rows, where, problems):
         if not _mapping(row, item_where, problems):
             continue
         _missing(row, {"min_days", "families"}, item_where, problems)
-        _extra(row, {"min_days", "families"}, item_where, problems)
+        _extra(row, {"min_days", "families", "muscles"}, item_where, problems)
         min_days = row.get("min_days")
         families = row.get("families")
         if isinstance(min_days, bool) or not isinstance(min_days, int) or min_days < 1:
@@ -826,8 +874,17 @@ def _expansions(rows, where, problems):
             family_id = _kebab(family, item_where, problems)
             if family_id:
                 family_ids.append(family_id)
+        muscle_ids = []
+        muscles = row.get("muscles", [])
+        if not isinstance(muscles, list):
+            problems.append(f"{item_where}: muscles must be a list")
+            continue
+        for muscle in muscles:
+            muscle_id = _kebab(muscle, item_where, problems)
+            if muscle_id:
+                muscle_ids.append(muscle_id)
         if family_ids:
-            found.append(Expansion(min_days, tuple(family_ids)))
+            found.append(Expansion(min_days, tuple(family_ids), tuple(muscle_ids)))
     return found
 
 
@@ -1061,7 +1118,7 @@ def _duplicates(ids, label, problems):
         seen.add(item)
 
 
-def link_model(muscles, families, claims, bands, windows, caps, slot_caps, session_totals, tradeoffs, coverage, steps, problems, require_all_goals):
+def link_model(muscles, families, claims, bands, windows, caps, slot_caps, session_totals, group_bands, tradeoffs, coverage, steps, problems, require_all_goals):
     muscle_set = set(muscles)
     _duplicates(muscles, "muscle", problems)
     _duplicates([family.id for family in families], "family", problems)
@@ -1096,13 +1153,13 @@ def link_model(muscles, families, claims, bands, windows, caps, slot_caps, sessi
         if family.secondary != indirect:
             problems.append(f"{family.id}: secondary muscles must match indirect counts")
     required_secondary = {
-        "horizontal-press": {"triceps"},
-        "incline-press": {"triceps"},
-        "vertical-press": {"triceps", "side-delts"},
+        "horizontal-press": {"triceps-lateral"},
+        "incline-press": {"triceps-lateral"},
+        "vertical-press": {"triceps-lateral", "side-delts"},
         "vertical-pull": {"biceps"},
         "horizontal-row": {"biceps", "rear-delts"},
         "partial-shoulder-extension": {"biceps"},
-        "full-shoulder-extension": {"chest"},
+        "full-shoulder-extension": {"mid-chest"},
     }
     for family_id, muscles_needed in required_secondary.items():
         family = family_by_id.get(family_id)
@@ -1197,6 +1254,7 @@ def link_model(muscles, families, claims, bands, windows, caps, slot_caps, sessi
         tuple(bands),
         tuple(windows),
         tuple(caps),
+        tuple(group_bands),
         tuple(slot_caps),
         tuple(session_totals),
         tuple(tradeoffs),
@@ -1248,7 +1306,13 @@ def example_problems(model, example):
     )
     if cap is None:
         problems.append(f"{example.name}: missing session cap")
-    direct_days = {muscle: set() for muscle in covered.muscles}
+    applicable = set(covered.muscles)
+    for expansion in covered.expansions:
+        if example.days >= expansion.min_days:
+            applicable.update(expansion.muscles)
+    if not example.count_indirect:
+        problems.append(f"{example.name}: secondary muscles must be counted")
+    direct_days = {muscle: set() for muscle in applicable}
     direct_session = {}
     family_day = {}
     weekly = {muscle: 0 for muscle in model.muscles}
@@ -1277,6 +1341,9 @@ def example_problems(model, example):
                     direct_days[count.muscle].add(slot.day)
                 weekly[count.muscle] += slot.sets * 2
             elif example.count_indirect and count.halves == 1:
+                direct_session[(slot.day, count.muscle)] = (
+                    direct_session.get((slot.day, count.muscle), 0) + (slot.sets / 2)
+                )
                 weekly[count.muscle] += slot.sets
         family_day[(slot.day, slot.family)] = family_day.get((slot.day, slot.family), 0) + slot.sets
     if slot_cap is not None:
@@ -1320,7 +1387,7 @@ def example_problems(model, example):
                 problems.append(
                     f"{example.name}: {muscle} is on {count} days under {tradeoff.id}"
                 )
-    for muscle in covered.muscles:
+    for muscle in sorted(applicable):
         band = next(
             (
                 item
@@ -1337,6 +1404,17 @@ def example_problems(model, example):
         if total < band.low or total > band.high:
             problems.append(
                 f"{example.name}: {muscle} weekly sets {total} outside {band.low}-{band.high}"
+            )
+    for group in model.group_bands:
+        if group.goal != example.goal or group.status != example.status:
+            continue
+        members = [muscle for muscle in group.muscles if muscle in applicable]
+        if not members:
+            continue
+        total = sum(weekly[muscle] / 2 for muscle in members)
+        if total < group.low or total > group.high:
+            problems.append(
+                f"{example.name}: {group.group} weekly sets {total} outside {group.low}-{group.high}"
             )
     required = set(covered.families)
     for expansion in covered.expansions:
@@ -1375,7 +1453,7 @@ def evaluate(parts, examples, docs, allow_example_urls, require_all_goals):
     problems = []
     claims = parse_claims(parts["claims"], problems, allow_example_urls)
     muscles, families = parse_families(parts["families"], problems)
-    bands, windows, caps, slot_caps, session_totals = parse_bands(parts["bands"], problems)
+    bands, windows, caps, slot_caps, session_totals, group_bands = parse_bands(parts["bands"], problems)
     tradeoffs = parse_tradeoffs(parts["tradeoffs"], problems)
     coverage = parse_coverage(parts["coverage"], problems)
     steps = parse_steps(parts["steps"], problems)
@@ -1393,6 +1471,7 @@ def evaluate(parts, examples, docs, allow_example_urls, require_all_goals):
         caps,
         slot_caps,
         session_totals,
+        group_bands,
         tradeoffs,
         coverage,
         steps,
@@ -1628,7 +1707,7 @@ def _bundle():
         "goal": "hypertrophy",
         "status": "trained",
         "days": 3,
-        "count_indirect": False,
+        "count_indirect": True,
         "choices": {
             "fractional-sets": "direct-only",
             "weekly-frequency": "twice",
@@ -1718,7 +1797,7 @@ def self_test():
     _expect(
         "coverage",
         evaluate(parts, uncovered, docs, True, False),
-        "back weekly sets",
+        "back is on 0 days",
     )
     one_option = copy.deepcopy(parts)
     one_option["tradeoffs"]["tradeoffs"][0]["options"] = (

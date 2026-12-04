@@ -1,16 +1,16 @@
 goal: hypertrophy
 status: trained
 days: 3
-count_indirect: false
+count_indirect: true
 choices:
-  fractional-sets: direct-only
+  fractional-sets: count-half
   weekly-frequency: one-to-three
   progression-method: double
   split: push-pull-legs
   hamstring-cover: both
 slots:
-  - {day: 1, family: horizontal-press, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
-  - {day: 1, family: incline-press, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
+  - {day: 1, family: horizontal-press, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
+  - {day: 1, family: incline-press, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 1, family: vertical-press, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 1, family: shoulder-abduction, sets: 4, reps_low: 10, reps_high: 20, rir: 1}
   - {day: 1, family: shoulder-flexed-elbow-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}

@@ -7,14 +7,17 @@ coverage:
       - adductors
       - hamstrings
       - calves
-      - chest
+      - upper-chest
+      - mid-chest
       - front-delts
       - side-delts
       - rear-delts
       - lats
+      - upper-back
       - mid-back
       - biceps
-      - triceps
+      - triceps-long
+      - triceps-lateral
       - abs
     families:
       - squat
@@ -37,6 +40,9 @@ coverage:
     expansions:
       - min_days: 4
         families: [partial-shoulder-extension, full-shoulder-extension, hip-flexion]
+      - min_days: 5
+        families: [decline-press]
+        muscles: [lower-chest]
     set_floors:
       - max_days: 3
         min_sets: 3

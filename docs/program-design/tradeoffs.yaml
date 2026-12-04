@@ -27,7 +27,7 @@ tradeoffs:
         max_days: 3
   - id: fractional-sets
     claim: fractional-sets
-    practical_default: direct-only
+    practical_default: count-half
     binds_example: true
     options:
       - id: direct-only

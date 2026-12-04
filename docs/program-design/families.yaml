@@ -11,10 +11,16 @@ muscles:
     display: Hamstrings
   - id: calves
     display: Calves
-  - id: chest
-    display: Chest
+  - id: upper-chest
+    display: Upper chest
+  - id: mid-chest
+    display: Mid chest
+  - id: lower-chest
+    display: Lower chest
   - id: lats
     display: Lats
+  - id: upper-back
+    display: Upper back
   - id: mid-back
     display: Mid back
   - id: side-delts
@@ -25,8 +31,10 @@ muscles:
     display: Rear delts
   - id: biceps
     display: Biceps
-  - id: triceps
-    display: Triceps
+  - id: triceps-long
+    display: Triceps long head
+  - id: triceps-lateral
+    display: Triceps lateral head
   - id: abs
     display: Abs
 
@@ -77,14 +85,14 @@ families:
     display: Horizontal press
     joint_actions: [shoulder_horizontal_adduction, elbow_extension]
     body_position: torso level
-    primary_muscles: [chest, front-delts]
-    secondary_muscles: [triceps]
+    primary_muscles: [mid-chest, front-delts]
+    secondary_muscles: [triceps-lateral]
     counts:
-      - muscle: chest
+      - muscle: mid-chest
         share: 1
       - muscle: front-delts
         share: 1
-      - muscle: triceps
+      - muscle: triceps-lateral
         share: 0.5
         claim: fractional-sets
     examples:
@@ -109,10 +117,12 @@ families:
     display: Horizontal row
     joint_actions: [shoulder_horizontal_extension, elbow_flexion]
     body_position: torso hinged or chest supported, elbows away from the sides
-    primary_muscles: [mid-back]
+    primary_muscles: [mid-back, upper-back]
     secondary_muscles: [biceps, rear-delts]
     counts:
       - muscle: mid-back
+        share: 1
+      - muscle: upper-back
         share: 1
       - muscle: biceps
         share: 0.5
@@ -143,11 +153,11 @@ families:
     joint_actions: [shoulder_extension]
     body_position: arm travels from overhead toward the hip, elbow relatively straight
     primary_muscles: [lats]
-    secondary_muscles: [chest]
+    secondary_muscles: [mid-chest]
     counts:
       - muscle: lats
         share: 1
-      - muscle: chest
+      - muscle: mid-chest
         share: 0.5
         claim: fractional-sets
     examples:
@@ -157,14 +167,14 @@ families:
     display: Incline press
     joint_actions: [shoulder_flexion, elbow_extension]
     body_position: torso inclined
-    primary_muscles: [chest, front-delts]
-    secondary_muscles: [triceps]
+    primary_muscles: [upper-chest, front-delts]
+    secondary_muscles: [triceps-lateral]
     counts:
-      - muscle: chest
+      - muscle: upper-chest
         share: 1
       - muscle: front-delts
         share: 1
-      - muscle: triceps
+      - muscle: triceps-lateral
         share: 0.5
         claim: fractional-sets
     examples:
@@ -175,11 +185,11 @@ families:
     joint_actions: [shoulder_flexion, elbow_extension]
     body_position: torso upright
     primary_muscles: [front-delts]
-    secondary_muscles: [triceps, side-delts]
+    secondary_muscles: [triceps-lateral, side-delts]
     counts:
       - muscle: front-delts
         share: 1
-      - muscle: triceps
+      - muscle: triceps-lateral
         share: 0.5
         claim: fractional-sets
       - muscle: side-delts
@@ -192,10 +202,10 @@ families:
     display: Shoulder-flexed elbow extension
     joint_actions: [elbow_extension]
     body_position: shoulder flexed, elbow moving
-    primary_muscles: [triceps]
+    primary_muscles: [triceps-long]
     secondary_muscles: []
     counts:
-      - muscle: triceps
+      - muscle: triceps-long
         share: 1
     examples:
       - overhead triceps extension
@@ -204,10 +214,10 @@ families:
     display: Shoulder-extended elbow extension
     joint_actions: [elbow_extension]
     body_position: shoulder extended or at the side, elbow moving
-    primary_muscles: [triceps]
+    primary_muscles: [triceps-lateral]
     secondary_muscles: []
     counts:
-      - muscle: triceps
+      - muscle: triceps-lateral
         share: 1
     examples:
       - pressdown
@@ -298,6 +308,24 @@ families:
     examples:
       - dumbbell lateral raise
       - cable lateral raise
+  - id: decline-press
+    display: Decline press
+    joint_actions: [shoulder_horizontal_adduction, elbow_extension]
+    body_position: torso declined
+    primary_muscles: [lower-chest]
+    secondary_muscles: [front-delts, triceps-lateral]
+    counts:
+      - muscle: lower-chest
+        share: 1
+      - muscle: front-delts
+        share: 0.5
+        claim: fractional-sets
+      - muscle: triceps-lateral
+        share: 0.5
+        claim: fractional-sets
+    examples:
+      - decline press
+      - dip
   - id: trunk-flexion
     display: Trunk flexion
     joint_actions: [trunk_flexion]

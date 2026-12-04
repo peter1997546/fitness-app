@@ -1,9 +1,9 @@
 goal: hypertrophy
 status: trained
 days: 4
-count_indirect: false
+count_indirect: true
 choices:
-  fractional-sets: direct-only
+  fractional-sets: count-half
   weekly-frequency: one-to-three
   progression-method: double
   split: upper-lower

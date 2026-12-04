@@ -293,7 +293,7 @@ claims:
     measured: Model fit for size and strength, not fiber recruitment.
     number: For hypertrophy volume, 2 times log Bayes factor was 9.48 against counting indirect sets as one and 10.29 against ignoring them. For strength volume the figures were 18.21 and 45.96.
     what_else: The authors call 0.5 a heuristic. The right weight can differ by exercise, rep range, and training age.
-    bound: Presses list triceps at half a set. Pulls and rows list biceps at half a set. The horizontal row also lists rear delts at half a set. A pullover lists the chest at half a set. Example weeks count direct sets only, so those halves are not added to the day or the weekly band. A half-set does not replace the direct family. Do not list hamstrings or abs on the squat.
+    bound: Example weeks count the half-set. A press adds half a set to the lateral triceps head. A pull or row adds half a set to the biceps. A horizontal row adds half a set to the rear delts and a full set to both mid-back and upper-back. A half-set does not replace a direct family. Do not list hamstrings, abs, or spinal erectors on the squat. Those are stabilizers here, not a hypertrophy target.
     falsifier: A re-fit where another weight beats 0.5 by a Bayes factor the authors would call strong.
     sources:
       - title: The Resistance Training Dose Response
@@ -522,6 +522,20 @@ claims:
         year: 2025
         url: https://pubmed.ncbi.nlm.nih.gov/39809454/
         access: abstract-only
+  - id: all-at-once
+    statement: A week is valid only when the subdivision budgets, the muscle-group budgets, the day total, the day muscle totals, and the per-family slot all hold together.
+    grade: product-constraint
+    disposition: hard-rule
+    goal: hypertrophy
+    population: not one trial
+    comparison: Satisfying the latest single number, versus filling every budget the blocks deposit into.
+    measured: The example weeks after primary and secondary deposits.
+    number: none
+    what_else: Chest is upper and mid in every week, and lower only when the push day still has room inside 22 sets. Triceps are the long head and the lateral head. The medial head is not a separate budget. One horizontal row fills both mid-back and upper-back because a second row does not fit the day.
+    bound: Count primary and secondary deposits together. Check the subdivision, the group, the day total, and the day muscle total in the same week. Do not drop a budget because another number was set last.
+    falsifier: The product decides a week can pass on the day total alone.
+    constraint_note: The user said the muscle groups, their subdivisions, the weekly capacities, the day totals, and the primary and secondary muscles all exist at the same time.
+    sources: []
   - id: direct-abs
     statement: A hypertrophy week includes direct trunk flexion. A squat set is not that family.
     grade: product-constraint
