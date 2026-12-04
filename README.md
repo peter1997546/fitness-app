@@ -13,6 +13,25 @@ npm run web
 
 `npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm run typecheck` runs TypeScript.
 
+## Build an APK from Windows cmd
+
+From the repository root in `cmd.exe`:
+
+```
+update.cmd
+build-apk.cmd
+```
+
+`update.cmd` fast-forwards this clone. When the working tree is dirty, or the branch has diverged from its upstream, the command stops and prints the git fact that blocked the update. It does not reset, clean, or discard files.
+
+`build-apk.cmd` builds the current tree. It does not pull. It writes `dist/fitness-app.apk`. The default CPU architecture is `arm64-v8a`. Pass one of `armeabi-v7a`, `x86`, or `x86_64` to build that architecture instead.
+
+```
+build-apk.cmd x86_64
+```
+
+The first run downloads Node, JDK 17, or the Android SDK into `.toolchain` when the machine does not already have a usable copy. Node is reused when its major version is 22 or newer. A JDK is reused only when its major version is 17. A later run does not download a tool that is already present and valid. `dist/` and `.toolchain/` stay out of git. Expo signs the release APK with its debug keystore. You can install that APK on a phone. The build runs on this computer.
+
 ## Status
 
 The Expo client starts. It has no product screens.
@@ -37,6 +56,9 @@ CI runs that command, then `bash scripts/run-actionlint.sh`, then TypeScript. Th
 | --- | --- |
 | `src/app/` | Expo Router launch screen. |
 | `package.json` | App dependencies and scripts. |
+| `update.cmd` | Fast-forward this clone from Windows cmd. |
+| `build-apk.cmd` | Build a release APK from Windows cmd. |
+| `scripts/apk/` | APK plan, tests, and the Windows toolchain bootstrap. |
 | `.cursor/skills/` | Vendored agent skills. |
 | `.github/` | Issue forms, the pull request template, Dependabot, and CI. |
 | `docs/program-design/` | Program-design notes, the layer reference, sources, and one worked week. |

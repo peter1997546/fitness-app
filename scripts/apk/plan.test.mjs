@@ -1,0 +1,464 @@
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import {
+  assertSafeGitCommands,
+  chooseReleaseApk,
+  chooseSdk,
+  declaredNdkVersion,
+  gitFetchArgs,
+  gradleReleaseArgs,
+  loadPins,
+  localPropertiesText,
+  missingTools,
+  ndkVersionInCatalog,
+  nodeMeetsMinimum,
+  packagesFromInventory,
+  parseAheadBehind,
+  parseJdkMajor,
+  parseNodeVersion,
+  planAbi,
+  planGitUpdate,
+  planNpmCi,
+  planToolchain,
+  quoteCmd,
+  requiredSdkPackages,
+  windowsBatchCommand,
+  shouldFetchBeforeUpdate,
+  windowsSdkmanagerCommand,
+} from "./plan.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, "..", "..");
+const pins = loadPins(fs.readFileSync(path.join(here, "pins.json"), "utf8"));
+const alias = pins.android.platformAlias;
+
+function root(overrides) {
+  return {
+    id: "toolchain",
+    packages: [],
+    writable: true,
+    hasCmdlineTools: false,
+    hasPlatformAlias: false,
+    ...overrides,
+  };
+}
+
+function readyPackages(ndkVersion) {
+  return requiredSdkPackages(pins.android, ndkVersion);
+}
+
+function snapshot(overrides) {
+  return {
+    node: { system: null, bundled: null },
+    jdk: { system: null, bundled: null },
+    sdkRoots: [root()],
+    ndkVersion: null,
+    npm: { nodeModulesMtimeMs: null, lockfileMtimeMs: 10 },
+    ...overrides,
+  };
+}
+
+function gitFacts(overrides) {
+  return {
+    isRepo: true,
+    detached: false,
+    head: "main",
+    branch: "main",
+    upstream: "origin/main",
+    ahead: 0,
+    behind: 0,
+    dirtyPorcelain: "",
+    ...overrides,
+  };
+}
+
+test("pins name the APK path, the default ABI, and platforms;android-37.0", () => {
+  assert.equal(pins.apkRelativePath, "dist/fitness-app.apk");
+  assert.equal(pins.abiDefault, "arm64-v8a");
+  assert.equal(pins.android.platform, "platforms;android-37.0");
+  assert.equal(pins.nodeMajorMin, 22);
+  assert.equal(pins.jdkMajor, 17);
+  assert.equal(pins.toolchainDir, ".toolchain");
+});
+
+test("loadPins rejects the unversioned android-37 package id", () => {
+  const broken = structuredClone(pins);
+  broken.android.platform = "platforms;android-37";
+  assert.throws(() => loadPins(broken), /platforms;android-37\.0/);
+});
+
+test("node 22 and newer is enough, and node 21 is not", () => {
+  assert.equal(nodeMeetsMinimum("v22.0.0", 22), true);
+  assert.equal(nodeMeetsMinimum("22.23.5", 22), true);
+  assert.equal(nodeMeetsMinimum("v24.3.0", 22), true);
+  assert.equal(nodeMeetsMinimum("v21.7.3", 22), false);
+  assert.equal(parseNodeVersion("not-node"), null);
+});
+
+test("JDK major comes from the java version string", () => {
+  assert.equal(parseJdkMajor('openjdk version "17.0.21" 2026-10-20'), 17);
+  assert.equal(parseJdkMajor('java version "1.8.0_402"'), 8);
+  assert.equal(parseJdkMajor('java version "21.0.1" 2023-10-17 LTS'), 21);
+  assert.equal(parseJdkMajor('JAVA_VERSION="17.0.21"'), 17);
+  assert.equal(parseJdkMajor(""), null);
+});
+
+test("the default ABI is arm64-v8a and one override is accepted", () => {
+  assert.equal(planAbi([], pins).abi, "arm64-v8a");
+  assert.deepEqual(gradleReleaseArgs(planAbi([], pins).abi), [
+    "assembleRelease",
+    "-PreactNativeArchitectures=arm64-v8a",
+  ]);
+  for (const abi of ["armeabi-v7a", "x86", "x86_64"]) {
+    const plan = planAbi([abi], pins);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.abi, abi);
+    assert.deepEqual(gradleReleaseArgs(abi), [
+      "assembleRelease",
+      `-PreactNativeArchitectures=${abi}`,
+    ]);
+  }
+});
+
+test("an unknown ABI is rejected and names the default", () => {
+  const plan = planAbi(["armeabi"], pins);
+  assert.equal(plan.ok, false);
+  assert.match(plan.message, /arm64-v8a/);
+  assert.equal(planAbi(["arm64-v8a", "x86"], pins).ok, false);
+});
+
+test("npm ci runs when node_modules is missing or older than the lockfile", () => {
+  assert.equal(planNpmCi({ nodeModulesMtimeMs: null, lockfileMtimeMs: 5 }).run, true);
+  assert.match(planNpmCi({ nodeModulesMtimeMs: null, lockfileMtimeMs: 5 }).reason, /missing/);
+  assert.equal(planNpmCi({ nodeModulesMtimeMs: 4, lockfileMtimeMs: 5 }).run, true);
+  assert.match(
+    planNpmCi({ nodeModulesMtimeMs: 4, lockfileMtimeMs: 5 }).reason,
+    /older than package-lock.json/,
+  );
+  assert.equal(planNpmCi({ nodeModulesMtimeMs: 5, lockfileMtimeMs: 5 }).run, false);
+  assert.equal(planNpmCi({ nodeModulesMtimeMs: 9, lockfileMtimeMs: 5 }).run, false);
+  assert.match(planNpmCi({ nodeModulesMtimeMs: 1, lockfileMtimeMs: null }).error, /package-lock.json/);
+});
+
+test("a fast-forward is the only git mutation, and a dirty or diverged tree stops", () => {
+  const cleanBehind = planGitUpdate(gitFacts({ behind: 3 }));
+  assert.equal(cleanBehind.mayPull, true);
+  assert.deepEqual(cleanBehind.commands, [["merge", "--ff-only", "@{upstream}"]]);
+  assert.equal(shouldFetchBeforeUpdate(cleanBehind), true);
+  assertSafeGitCommands(cleanBehind.commands);
+  assert.match(cleanBehind.message, /Behind 3/);
+
+  const dirty = planGitUpdate(gitFacts({ dirtyPorcelain: " M README.md\n?? notes.txt\n", behind: 2 }));
+  assert.equal(dirty.mayPull, false);
+  assert.deepEqual(dirty.commands, []);
+  assert.equal(shouldFetchBeforeUpdate(dirty), false);
+  assert.match(dirty.message, / M README.md/);
+  assert.match(dirty.message, /\?\? notes.txt/);
+
+  const diverged = planGitUpdate(gitFacts({ ahead: 2, behind: 1 }));
+  assert.equal(diverged.action, "stop");
+  assert.match(diverged.message, /ahead 2, behind 1/);
+  assert.match(diverged.message, /origin\/main/);
+  assert.equal(shouldFetchBeforeUpdate(diverged), false);
+
+  const both = planGitUpdate(gitFacts({
+    dirtyPorcelain: " M src/app/index.tsx",
+    ahead: 1,
+    behind: 4,
+  }));
+  assert.match(both.message, /src\/app\/index.tsx/);
+  assert.match(both.message, /ahead 1, behind 4/);
+  assert.deepEqual(both.commands, []);
+});
+
+test("a current branch, a branch with only local commits, and a missing upstream do not merge", () => {
+  const current = planGitUpdate(gitFacts({}));
+  assert.equal(current.action, "up-to-date");
+  assert.deepEqual(current.commands, []);
+  assert.match(current.message, /up to date with origin\/main/);
+  assert.equal(shouldFetchBeforeUpdate(current), true);
+
+  const ahead = planGitUpdate(gitFacts({ ahead: 2, behind: 0 }));
+  assert.equal(ahead.mayPull, false);
+  assert.match(ahead.message, /ahead of origin\/main by 2/);
+  assert.deepEqual(ahead.commands, []);
+
+  const noUpstream = planGitUpdate(gitFacts({ upstream: null, ahead: null, behind: null }));
+  assert.match(noUpstream.message, /main has no upstream/);
+  assert.equal(shouldFetchBeforeUpdate(noUpstream), false);
+
+  const detached = planGitUpdate(gitFacts({
+    detached: true,
+    branch: null,
+    head: "abc1234",
+    upstream: null,
+    ahead: null,
+    behind: null,
+  }));
+  assert.match(detached.message, /detached HEAD at abc1234/);
+
+  const missingRepo = planGitUpdate({ isRepo: false, detail: "fatal: not a git repository" });
+  assert.match(missingRepo.message, /not a git repository/);
+  assert.deepEqual(missingRepo.commands, []);
+});
+
+test("git update commands cannot reset, clean, or discard", () => {
+  assert.throws(() => assertSafeGitCommands([["reset", "--hard"]]), /Refusing/);
+  assert.throws(() => assertSafeGitCommands([["clean", "-fd"]]), /Refusing/);
+  assert.throws(() => assertSafeGitCommands([["checkout", "--", "."]]), /Refusing/);
+  assert.throws(() => assertSafeGitCommands([["merge", "origin/main"]]), /Refusing/);
+  assert.deepEqual(gitFetchArgs("origin/main"), ["fetch", "origin"]);
+  assert.deepEqual(gitFetchArgs(null), ["fetch"]);
+  assert.deepEqual(parseAheadBehind("2\t5"), { ahead: 2, behind: 5 });
+});
+
+test("a fresh machine downloads node, JDK 17, and the SDK packages, without an NDK yet", () => {
+  const plan = planToolchain(snapshot(), pins);
+  assert.deepEqual(missingTools(plan), [
+    "node",
+    "jdk",
+    "cmdline-tools",
+    "platforms;android-37.0",
+    "build-tools;37.0.0",
+    "platform-tools",
+    "cmake;3.22.1",
+  ]);
+  assert.equal(plan.sdk.rootId, "toolchain");
+  assert.equal(plan.sdk.install.includes("platforms;android-37"), false);
+  assert.equal(plan.npm.run, true);
+});
+
+test("a second run with valid tools downloads nothing", () => {
+  const ndk = "27.1.12297006";
+  const plan = planToolchain(snapshot({
+    node: { system: { version: "22.14.0" }, bundled: { version: "22.23.5" } },
+    jdk: { system: { major: 17 }, bundled: { major: 17 } },
+    ndkVersion: ndk,
+    npm: { nodeModulesMtimeMs: 50, lockfileMtimeMs: 40 },
+    sdkRoots: [
+      root({
+        id: "studio",
+        packages: readyPackages(ndk),
+        writable: true,
+        hasCmdlineTools: true,
+        hasPlatformAlias: true,
+      }),
+      root({ id: "toolchain" }),
+    ],
+  }), pins);
+  assert.deepEqual(missingTools(plan), []);
+  assert.equal(plan.node.use, "system");
+  assert.equal(plan.jdk.use, "system");
+  assert.equal(plan.sdk.rootId, "studio");
+  assert.equal(plan.sdk.ensurePlatformAlias, false);
+  assert.equal(plan.npm.run, false);
+});
+
+test("node 21 and JDK 21 are replaced, and a bundled valid copy is reused", () => {
+  const tooOld = planToolchain(snapshot({
+    node: { system: { version: "21.7.3" }, bundled: null },
+    jdk: { system: { major: 21 }, bundled: null },
+  }), pins);
+  assert.equal(tooOld.node.download, true);
+  assert.equal(tooOld.jdk.download, true);
+
+  const bundled = planToolchain(snapshot({
+    node: { system: { version: "18.20.0" }, bundled: { version: "v22.23.5" } },
+    jdk: { system: { major: 11 }, bundled: { major: 17 } },
+  }), pins);
+  assert.deepEqual(bundled.node, { use: "bundled", download: false });
+  assert.equal(bundled.jdk.use, "bundled");
+  assert.equal(bundled.jdk.download, false);
+});
+
+test("a partial writable SDK installs only what is missing, including the NDK", () => {
+  const ndk = "27.1.12297006";
+  const plan = planToolchain(snapshot({
+    node: { system: { version: "22.23.5" }, bundled: null },
+    jdk: { system: { major: 17 }, bundled: null },
+    ndkVersion: ndk,
+    sdkRoots: [
+      root({
+        id: "studio",
+        packages: ["platforms;android-37.0", "build-tools;37.0.0", "platform-tools"],
+        writable: true,
+        hasCmdlineTools: true,
+        hasPlatformAlias: true,
+      }),
+      root({ id: "toolchain" }),
+    ],
+  }), pins);
+  assert.equal(plan.sdk.rootId, "studio");
+  assert.deepEqual(plan.sdk.install, ["cmake;3.22.1", `ndk;${ndk}`]);
+  assert.equal(plan.sdk.fetchCmdlineTools, false);
+});
+
+test("a read-only partial SDK is left alone and the toolchain receives the packages", () => {
+  const ndk = "27.1.12297006";
+  const plan = planToolchain(snapshot({
+    ndkVersion: ndk,
+    sdkRoots: [
+      root({
+        id: "android-home",
+        packages: ["platform-tools"],
+        writable: false,
+        hasCmdlineTools: true,
+        hasPlatformAlias: false,
+      }),
+      root({ id: "toolchain" }),
+    ],
+  }), pins);
+  assert.equal(plan.sdk.rootId, "toolchain");
+  assert.deepEqual(plan.sdk.install, readyPackages(ndk));
+  assert.equal(plan.sdk.fetchCmdlineTools, true);
+});
+
+test("a complete SDK without the android-37 alias gets a link and no download", () => {
+  const ndk = "27.1.12297006";
+  const plan = planToolchain(snapshot({
+    ndkVersion: ndk,
+    sdkRoots: [
+      root({
+        id: "studio",
+        packages: readyPackages(ndk),
+        writable: true,
+        hasCmdlineTools: true,
+        hasPlatformAlias: false,
+      }),
+    ],
+  }), pins);
+  assert.deepEqual(plan.sdk.install, []);
+  assert.equal(plan.sdk.fetchCmdlineTools, false);
+  assert.equal(plan.sdk.ensurePlatformAlias, true);
+  assert.equal(missingTools(plan).includes("cmdline-tools"), false);
+});
+
+test("there is no install target when every SDK root is read-only and incomplete", () => {
+  const plan = chooseSdk([
+    root({ id: "android-home", writable: false, packages: ["platform-tools"] }),
+  ], readyPackages("27.1.12297006"), alias);
+  assert.match(plan.error, /user-writable/);
+  assert.equal(plan.rootId, null);
+});
+
+test("inventory directories map to package ids, and android-37 alone does not count", () => {
+  const packages = packagesFromInventory({
+    platforms: ["android-37", "android-36"],
+    buildTools: ["37.0.0", "36.0.0"],
+    platformTools: true,
+    cmakes: ["3.22.1"],
+    ndks: ["27.1.12297006"],
+  }, pins.android);
+  assert.deepEqual(packages, [
+    "build-tools;37.0.0",
+    "platform-tools",
+    "cmake;3.22.1",
+    "ndk;27.1.12297006",
+  ]);
+  const withPlatform = packagesFromInventory({
+    platforms: ["android-37.0"],
+    buildTools: [],
+    platformTools: false,
+    cmakes: [],
+    ndks: [],
+  }, pins.android);
+  assert.deepEqual(withPlatform, ["platforms;android-37.0"]);
+});
+
+test("the NDK version comes from the generated project, or from the React Native catalog", () => {
+  const catalog = 'ndkVersion = "27.1.12297006"\n';
+  assert.equal(ndkVersionInCatalog(catalog), "27.1.12297006");
+  const generated = declaredNdkVersion({
+    androidFiles: [{ text: "ndkVersion rootProject.ext.ndkVersion\n" }],
+    versionCatalog: catalog,
+  });
+  assert.equal(generated.version, "27.1.12297006");
+  assert.equal(generated.error, null);
+
+  const literal = declaredNdkVersion({
+    androidFiles: [{ text: 'ndkVersion = "28.2.13676358"\n' }],
+    versionCatalog: catalog,
+  });
+  assert.equal(literal.version, "28.2.13676358");
+
+  const commented = declaredNdkVersion({
+    androidFiles: [{ text: '// ndkVersion = "1.2.3"\nndkVersion rootProject.ext.ndkVersion\n' }],
+    versionCatalog: catalog,
+  });
+  assert.equal(commented.version, "27.1.12297006");
+
+  const conflict = declaredNdkVersion({
+    androidFiles: [
+      { text: 'ndkVersion = "27.1.12297006"\n' },
+      { text: "android.ndkVersion=28.2.13676358\n" },
+    ],
+    versionCatalog: catalog,
+  });
+  assert.equal(conflict.version, null);
+  assert.match(conflict.error, /more than one NDK version/);
+
+  const missing = declaredNdkVersion({ androidFiles: [], versionCatalog: "" });
+  assert.match(missing.error, /does not declare an NDK version/);
+});
+
+test("sdkmanager is fed yes answers and the exact platform package", () => {
+  const command = windowsSdkmanagerCommand(
+    "C:\\Users\\A B\\sdkmanager.bat",
+    "C:\\Users\\A B\\sdk",
+    ["--install", "platforms;android-37.0", "build-tools;37.0.0", "ndk;27.1.12297006"],
+  );
+  assert.match(command, /^\(for \/l %i in \(1,1,200\) do @echo y\) \|/);
+  assert.match(command, /"C:\\Users\\A B\\sdkmanager\.bat"/);
+  assert.match(command, /--sdk_root="C:\\Users\\A B\\sdk"/);
+  assert.match(command, /platforms;android-37\.0/);
+  assert.doesNotMatch(command, /platforms;android-37(?!\.)/);
+  assert.equal(quoteCmd("plain"), "plain");
+  assert.equal(command.startsWith("("), true);
+  const batch = windowsBatchCommand(
+    "C:\\Users\\A B\\gradlew.bat",
+    ["assembleRelease", "-PreactNativeArchitectures=arm64-v8a"],
+  );
+  assert.equal(
+    batch,
+    "\"\"C:\\Users\\A B\\gradlew.bat\" assembleRelease -PreactNativeArchitectures=arm64-v8a\"",
+  );
+});
+
+test("the release APK is copied from app-release.apk and the SDK path uses forward slashes", () => {
+  assert.equal(chooseReleaseApk(["app-release.apk", "output-metadata.json"]), "app-release.apk");
+  assert.equal(chooseReleaseApk(["app-arm64-v8a-release.apk"]), "app-arm64-v8a-release.apk");
+  assert.equal(chooseReleaseApk(["app-arm64-v8a-release.apk", "app-x86_64-release.apk"]), null);
+  assert.equal(
+    localPropertiesText("C:\\Users\\A B\\.toolchain\\android-sdk"),
+    "sdk.dir=C:/Users/A B/.toolchain/android-sdk\n",
+  );
+});
+
+test("the cmd entry points are LF and the gitignore covers the APK and the toolchain", () => {
+  for (const name of ["update.cmd", "build-apk.cmd"]) {
+    const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
+    assert.equal(text.includes("\r"), false);
+    assert.equal(text.endsWith("\n"), true);
+    assert.match(text, /run-with-node\.ps1/);
+    for (const line of text.split("\n")) {
+      assert.equal(line, line.trimEnd());
+    }
+  }
+  const update = fs.readFileSync(path.join(repoRoot, "update.cmd"), "utf8");
+  const build = fs.readFileSync(path.join(repoRoot, "build-apk.cmd"), "utf8");
+  assert.match(update, /update-repo\.mjs/);
+  assert.match(build, /build-apk\.mjs/);
+  const ignore = fs.readFileSync(path.join(repoRoot, ".gitignore"), "utf8");
+  assert.equal(ignore.split("\n").includes("*.apk"), true);
+  assert.equal(ignore.split("\n").includes(".toolchain/"), true);
+  const readme = fs.readFileSync(path.join(repoRoot, "README.md"), "utf8");
+  assert.match(readme, /update\.cmd/);
+  assert.match(readme, /build-apk\.cmd/);
+  assert.match(readme, /dist\/fitness-app\.apk/);
+  assert.match(readme, /arm64-v8a/);
+  assert.match(readme, /MIT License/);
+  assert.match(readme, /CODE_OF_CONDUCT\.md/);
+});

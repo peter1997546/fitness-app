@@ -11,7 +11,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:apk-plan": "node --test scripts/apk/*.test.mjs"
   },
   "dependencies": {
     "expo": "~58.1.1",
