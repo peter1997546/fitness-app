@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { programSource } from "../data/program";
 import {
   loadProgram,
@@ -26,7 +26,7 @@ import {
 } from "../domain/session";
 import { toSnapshot } from "../domain/snapshot";
 import { loadTraining, saveTraining } from "../storage/snapshot";
-import { theme } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 
 const program = loadProgram(programSource);
 
@@ -55,6 +55,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef<AppState | null>(null);
   const savedStateRef = useRef<AppState | null>(null);
   const savedRef = useRef("");
+  const theme = useTheme();
 
   const commit = useCallback((next: AppState) => {
     if (next === stateRef.current) return;
@@ -164,7 +165,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     [commit, save],
   );
 
-  if (!state) return <View style={styles.blank} />;
+  if (!state) return <View style={{ flex: 1, backgroundColor: theme.color.canvas }} />;
 
   const value: Training = {
     program,
@@ -187,10 +188,3 @@ export function useTraining(): Training {
   if (!value) throw new Error("training");
   return value;
 }
-
-const styles = StyleSheet.create({
-  blank: {
-    flex: 1,
-    backgroundColor: theme.background,
-  },
-});

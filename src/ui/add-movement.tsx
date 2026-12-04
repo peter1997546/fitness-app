@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
 import type { CategoryId } from "../domain/program";
 import { useTraining } from "../state/training";
+import { Field } from "./field";
 import { PrimaryButton } from "./screen";
-import { theme } from "./theme";
+import { Stack } from "./stack";
+import { Text } from "./text";
 
 export function AddMovement({ categoryId }: { categoryId: CategoryId }) {
   const { addMovement } = useTraining();
@@ -22,37 +23,10 @@ export function AddMovement({ categoryId }: { categoryId: CategoryId }) {
   }
 
   return (
-    <View style={styles.box}>
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        onSubmitEditing={submit}
-        placeholder="請輸入動作名稱"
-        placeholderTextColor={theme.muted}
-        style={styles.input}
-      />
-      {message ? <Text style={styles.message}>{message}</Text> : null}
+    <Stack gap="sm">
+      <Field value={name} onChangeText={setName} onSubmitEditing={submit} placeholder="請輸入動作名稱" />
+      {message ? <Text role="body">{message}</Text> : null}
       <PrimaryButton label="加入" onPress={submit} />
-    </View>
+    </Stack>
   );
 }
-
-const styles = StyleSheet.create({
-  box: {
-    gap: 8,
-  },
-  input: {
-    minHeight: theme.button,
-    borderWidth: 1,
-    borderColor: theme.line,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: theme.input,
-    color: theme.ink,
-    backgroundColor: theme.background,
-  },
-  message: {
-    color: theme.ink,
-    fontSize: 16,
-  },
-});

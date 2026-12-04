@@ -55,6 +55,7 @@ CI runs that command, then `bash scripts/run-actionlint.sh`, then TypeScript. Th
 | Path | Contents |
 | --- | --- |
 | `src/app/` | Home week, training day, set log, and movement library. |
+| `src/ui/` | Screen, type, and control standard. |
 | `src/domain/` | Program load, session log, and snapshot parse. |
 | `src/state/` | Training state for the screens. |
 | `src/storage/` | Saved training snapshot. |

@@ -2,10 +2,11 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { TrainingProvider } from "../state/training";
+import { ThemeProvider, useTheme } from "../ui/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -15,20 +16,29 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <GestureHandlerRootView style={styles.fill}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="dark" />
-        <TrainingProvider>
-          <Stack screenOptions={{ headerShown: false }} />
-        </TrainingProvider>
+        <ThemeProvider>
+          <ThemedRoot />
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
-const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-    backgroundColor: "#ffffff",
-  },
-});
+function ThemedRoot() {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.color.canvas }}>
+      <StatusBar style={theme.appearance === "dark" ? "light" : "dark"} />
+      <TrainingProvider>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.color.canvas },
+          }}
+        />
+      </TrainingProvider>
+    </View>
+  );
+}

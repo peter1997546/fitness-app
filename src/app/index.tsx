@@ -1,9 +1,11 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { dayCountForWeek, week, weekIdForDayCount, type DayCount } from "../domain/program";
 import { useTraining } from "../state/training";
+import { Choice } from "../ui/choice";
 import { BorderButton, PrimaryButton, Screen } from "../ui/screen";
-import { theme } from "../ui/theme";
+import { Stack } from "../ui/stack";
+import { Surface } from "../ui/surface";
+import { Text } from "../ui/text";
 
 const COUNTS: readonly DayCount[] = [3, 4, 5, 6];
 
@@ -14,94 +16,39 @@ export default function Home() {
 
   return (
     <Screen testID="app-ready">
-      <Text style={styles.title}>課表</Text>
-      <Text style={styles.line}>這週練的是種類。進場再選動作。</Text>
-      <View testID="week-day-count" style={styles.counts}>
+      <Text role="largeTitle">課表</Text>
+      <Text role="body" tone="secondary">
+        這週練的是種類。進場再選動作。
+      </Text>
+      <Stack direction="row" gap="sm" testID="week-day-count">
         {COUNTS.map((count) => {
           const on = count === selected;
           return (
-            <Pressable
+            <Choice
               key={count}
-              accessibilityRole="button"
+              grow
+              label={`${count} 天`}
+              selected={on}
               onPress={() => setWeek(weekIdForDayCount(count))}
-              style={[styles.count, on ? styles.countOn : styles.countOff]}
-            >
-              <Text style={on ? styles.countOnText : styles.countOffText}>{count} 天</Text>
-            </Pressable>
+              accessibilityLabel={`${count} 天`}
+            />
           );
         })}
-      </View>
+      </Stack>
       {weekPlan.days.map((dayPlan) => (
-        <View key={dayPlan.id} style={styles.day}>
-          <Text style={styles.dayLabel}>{dayPlan.label}</Text>
-          <Text style={styles.muted}>{dayPlan.blocks.length} 個種類</Text>
+        <Surface key={dayPlan.id}>
+          <Text role="title">{dayPlan.label}</Text>
+          <Text role="caption" tone="secondary">
+            {dayPlan.blocks.length} 個種類
+          </Text>
           <PrimaryButton
             label="開始"
             testID={`day-link-${dayPlan.id}`}
-            onPress={() =>
-              router.push({ pathname: "/day/[dayId]", params: { dayId: dayPlan.id } })
-            }
+            onPress={() => router.push({ pathname: "/day/[dayId]", params: { dayId: dayPlan.id } })}
           />
-        </View>
+        </Surface>
       ))}
       <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  title: {
-    fontSize: theme.title,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-  line: {
-    fontSize: 16,
-    color: theme.muted,
-  },
-  counts: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  count: {
-    flex: 1,
-    minHeight: theme.button,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  countOn: {
-    backgroundColor: theme.accent,
-  },
-  countOff: {
-    backgroundColor: theme.background,
-    borderWidth: 1,
-    borderColor: theme.line,
-  },
-  countOnText: {
-    color: theme.background,
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  countOffText: {
-    color: theme.ink,
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  day: {
-    gap: 8,
-    borderWidth: 1,
-    borderColor: theme.line,
-    borderRadius: 8,
-    padding: 16,
-  },
-  dayLabel: {
-    fontSize: theme.setIndex,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-  muted: {
-    fontSize: 16,
-    color: theme.muted,
-  },
-});

@@ -67,6 +67,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Check UI tokens
+        run: npm run check:ui
+
   boot:
     name: boot
     runs-on: ubuntu-latest

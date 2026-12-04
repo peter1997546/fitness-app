@@ -1,6 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { formatWeight, type PositionalSet } from "../../../domain/entry";
 import { formatReps, formatRest, formatRir } from "../../../domain/format";
 import { categoryLabel, day, isDayId, isSlotId, slot, type VisitId } from "../../../domain/program";
@@ -8,8 +7,11 @@ import { lastMovementForSlot, peakBefore } from "../../../domain/session";
 import { useTraining } from "../../../state/training";
 import { AddMovement } from "../../../ui/add-movement";
 import { localToday } from "../../../ui/date";
+import { Field } from "../../../ui/field";
 import { BorderButton, PrimaryButton, Screen } from "../../../ui/screen";
-import { theme } from "../../../ui/theme";
+import { Stack } from "../../../ui/stack";
+import { Surface } from "../../../ui/surface";
+import { Text } from "../../../ui/text";
 
 export default function LogScreen() {
   const params = useLocalSearchParams<{ dayId?: string | string[]; slotId?: string | string[] }>();
@@ -47,14 +49,14 @@ export default function LogScreen() {
   if (!dayPlan || !dayId) {
     return (
       <Screen back>
-        <Text style={styles.title}>找不到這一天</Text>
+        <Text role="largeTitle">找不到這一天</Text>
       </Screen>
     );
   }
   if (!block || !programSlot) {
     return (
       <Screen back>
-        <Text style={styles.title}>找不到這個槽位</Text>
+        <Text role="largeTitle">找不到這個槽位</Text>
       </Screen>
     );
   }
@@ -75,24 +77,32 @@ export default function LogScreen() {
     ];
     return (
       <Screen back avoidKeyboard>
-        <Text style={styles.title}>選動作</Text>
-        <Text style={styles.muted}>{categoryLabel(program, { categoryId: programSlot.categoryId })}</Text>
-        {choices.length === 0 ? <Text style={styles.body}>這種類還沒有動作</Text> : null}
+        <Text role="largeTitle">選動作</Text>
+        <Text role="body" tone="secondary">
+          {categoryLabel(program, { categoryId: programSlot.categoryId })}
+        </Text>
+        {choices.length === 0 ? <Text role="body">這種類還沒有動作</Text> : null}
         {choices.map((item) => (
-          <Pressable
+          <Surface
             key={item.id}
             testID={`movement-${item.id}`}
-            accessibilityRole="button"
             onPress={() => {
               chooseMovement({ visitId: visit.id, slotId: programSlot.id, movementId: item.id });
               setPicking(false);
             }}
-            style={styles.choice}
           >
-            <Text style={styles.choiceName}>{item.name}</Text>
-            {item.bias === "shifted" ? <Text style={styles.muted}>偏差</Text> : null}
-            {item.id === lastUsed ? <Text style={styles.used}>上次使用</Text> : null}
-          </Pressable>
+            <Text role="title">{item.name}</Text>
+            {item.bias === "shifted" ? (
+              <Text role="caption" tone="secondary">
+                偏差
+              </Text>
+            ) : null}
+            {item.id === lastUsed ? (
+              <Text role="caption" tone="accent">
+                上次使用
+              </Text>
+            ) : null}
+          </Surface>
         ))}
         <AddMovement categoryId={programSlot.categoryId} />
       </Screen>
@@ -103,41 +113,47 @@ export default function LogScreen() {
 
   return (
     <Screen back avoidKeyboard>
-      <Text style={styles.title}>{movement.name}</Text>
-      <Text style={styles.muted}>{categoryLabel(program, { categoryId: movement.categoryId })}</Text>
-      <Text style={styles.body}>
+      <Text role="largeTitle">{movement.name}</Text>
+      <Text role="body" tone="secondary">
+        {categoryLabel(program, { categoryId: movement.categoryId })}
+      </Text>
+      <Text role="body">
         {formatReps(programSlot.reps)} {formatRir(programSlot.rir)} {formatRest(programSlot.restSec)}
       </Text>
       <BorderButton label="換動作" onPress={() => setPicking(true)} />
       {log.rows.map((row, index) => (
-        <View key={index} style={styles.set}>
-          <Text style={styles.setIndex}>第{index + 1}組</Text>
-          <Text testID={`set-history-${index}`} style={styles.muted}>
+        <Surface key={index}>
+          <Text role="title">第{index + 1}組</Text>
+          <Text testID={`set-history-${index}`} role="caption" tone="secondary">
             {historyLine(peak, index)}
           </Text>
-          <Text style={styles.field}>重量</Text>
-          <TextInput
-            testID={`set-weight-${index}`}
-            value={row.weight}
-            onChangeText={(weight) =>
-              editSet({ visitId: visit.id, slotId: programSlot.id, index, weight, reps: row.reps })
-            }
-            keyboardType="decimal-pad"
-            inputMode="decimal"
-            style={styles.input}
-          />
-          <Text style={styles.field}>次數</Text>
-          <TextInput
-            testID={`set-reps-${index}`}
-            value={row.reps}
-            onChangeText={(reps) =>
-              editSet({ visitId: visit.id, slotId: programSlot.id, index, weight: row.weight, reps })
-            }
-            keyboardType="number-pad"
-            inputMode="numeric"
-            style={styles.input}
-          />
-        </View>
+          <Stack direction="row" gap="sm">
+            <Stack gap="xs" grow>
+              <Text role="caption">重量</Text>
+              <Field
+                testID={`set-weight-${index}`}
+                value={row.weight}
+                onChangeText={(weight) =>
+                  editSet({ visitId: visit.id, slotId: programSlot.id, index, weight, reps: row.reps })
+                }
+                keyboardType="decimal-pad"
+                inputMode="decimal"
+              />
+            </Stack>
+            <Stack gap="xs" grow>
+              <Text role="caption">次數</Text>
+              <Field
+                testID={`set-reps-${index}`}
+                value={row.reps}
+                onChangeText={(reps) =>
+                  editSet({ visitId: visit.id, slotId: programSlot.id, index, weight: row.weight, reps })
+                }
+                keyboardType="number-pad"
+                inputMode="numeric"
+              />
+            </Stack>
+          </Stack>
+        </Surface>
       ))}
       <PrimaryButton testID="save-log" label={clean ? "已儲存" : "儲存"} onPress={() => void save()} />
     </Screen>
@@ -155,58 +171,3 @@ function one(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? "";
   return "";
 }
-
-const styles = StyleSheet.create({
-  title: {
-    fontSize: theme.title,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-  muted: {
-    fontSize: 16,
-    color: theme.muted,
-  },
-  body: {
-    fontSize: 16,
-    color: theme.ink,
-  },
-  choice: {
-    gap: 4,
-    borderWidth: 1,
-    borderColor: theme.line,
-    borderRadius: 8,
-    padding: 16,
-  },
-  choiceName: {
-    fontSize: theme.setIndex,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-  used: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: theme.accent,
-  },
-  set: {
-    gap: 8,
-  },
-  setIndex: {
-    fontSize: theme.setIndex,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-  field: {
-    fontSize: 16,
-    color: theme.ink,
-  },
-  input: {
-    minHeight: theme.button,
-    borderWidth: 1,
-    borderColor: theme.line,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: theme.input,
-    color: theme.ink,
-    backgroundColor: theme.background,
-  },
-});
