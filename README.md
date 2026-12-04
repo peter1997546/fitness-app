@@ -34,7 +34,7 @@ The first run downloads Node, JDK 17, or the Android SDK into `.toolchain` when 
 
 ## Status
 
-The Expo client starts. It has no product screens.
+The home screen is the week of categories. The log screen stores weight and reps for the exercise chosen in the gym against the previous session.
 
 The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene` and `mobile`.
 
@@ -54,7 +54,12 @@ CI runs that command, then `bash scripts/run-actionlint.sh`, then TypeScript. Th
 
 | Path | Contents |
 | --- | --- |
-| `src/app/` | Expo Router launch screen. |
+| `src/app/` | Home week, training day, set log, and movement library. |
+| `src/domain/` | Program load, session log, and snapshot parse. |
+| `src/state/` | Training state for the screens. |
+| `src/storage/` | Saved training snapshot. |
+| `src/data/program.ts` | Generated program source. |
+| `scripts/emit-program.py` | Generates `src/data/program.ts` from the worked week. |
 | `package.json` | App dependencies and scripts. |
 | `update.cmd` | Fast-forward this clone from Windows cmd. |
 | `build-apk.cmd` | Build a release APK from Windows cmd. |
