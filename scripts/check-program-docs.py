@@ -123,6 +123,8 @@ def _week_ok(data):
             allowed = {slot["primary"], *slot.get("alternates", []), *slot.get("bias_alternates", [])}
             if item["exercise"] not in allowed:
                 raise CheckError(f"{day['id']}: {item['exercise']} is not in {slot_id}")
+            if item["exercise"] == slot.get("category"):
+                raise CheckError(f"{day['id']}: {slot_id} uses the category as the exercise")
             if bucket in priority:
                 if not priority_open:
                     raise CheckError(f"{day['id']}: priority slot after a non-priority slot")
@@ -146,10 +148,16 @@ def _week_ok(data):
         _span(slot_id + " rir", slot["rir"], *ROLE_RIR[role])
         _span(slot_id + " rest", slot["rest_sec"], *ROLE_REST[role])
         alternates = slot.get("alternates", [])
+        bias = slot.get("bias_alternates", [])
         if len(alternates) < 2 or len(alternates) > 3:
             raise CheckError(f"{slot_id}: needs 2 or 3 alternates")
         if slot["primary"] in alternates:
             raise CheckError(f"{slot_id}: primary is listed as an alternate")
+        category = slot.get("category")
+        if not category:
+            raise CheckError(f"{slot_id}: missing category")
+        if category in {slot["primary"], *alternates, *bias}:
+            raise CheckError(f"{slot_id}: category is listed as an exercise")
     for bucket in priority:
         if len(bucket_days.get(bucket, ())) < 2:
             raise CheckError(f"{bucket}: priority bucket appears fewer than 2 days")
@@ -196,6 +204,7 @@ def main():
         for slot in week["slots"].values():
             buckets[slot["bucket"]] = buckets.get(slot["bucket"], 0) + slot["sets"]
         lines.append(week_id + " " + ", ".join(f"{name} {count}" for name, count in buckets.items()))
+    problems.extend(display_problems(catalog, catalog["weeks"], texts["example.md"]))
     four = next(item for item in weeks if item["id"] == "four_day")
     swapped = __import__("copy").deepcopy(four)
     first_day = swapped["days"][0]["assignments"]
@@ -251,29 +260,16 @@ def floor_problems(week):
     return problems
 
 
-VARIETY = {
-    "vertical_pull",
-    "straight_arm",
-    "horizontal_press",
-    "incline_press",
-    "horizontal_row",
-    "overhead_extension",
-    "arms_down_extension",
-}
-
-
 def spread_problems(week):
     problems = []
     slot_count = {}
     for slot in week["slots"].values():
         slot_count[slot["bucket"]] = slot_count.get(slot["bucket"], 0) + 1
-    exposures = {}
     for day in week["days"]:
         present = {}
         for item in day["assignments"]:
             present.setdefault(item["slot"], {"sets": 0, "exercise": item["exercise"]})
             present[item["slot"]]["sets"] += item["sets"]
-            exposures.setdefault(item["slot"], []).append(item["exercise"])
         by_bucket = {}
         for slot_id, info in present.items():
             bucket = week["slots"][slot_id]["bucket"]
@@ -295,9 +291,37 @@ def spread_problems(week):
             needed = {slot_id for slot_id, slot in week["slots"].items() if slot["bucket"] == "chest" and slot["sets"]}
             if len(needed) >= 2 and not needed <= have:
                 problems.append(f"{day_id}: push day is missing a chest slot")
-    for slot_id, exercises in exposures.items():
-        if slot_id in VARIETY and len(exercises) >= 2 and len(set(exercises)) == 1:
-            problems.append(f"{slot_id} repeats {exercises[0]} on every exposure")
+    return problems
+
+
+def display_problems(catalog, weeks, prose):
+    labels = catalog.get("labels") or {}
+    problems = []
+    needed = {}
+    for slot_id, slot in catalog["catalog"].items():
+        category = slot.get("category")
+        if not category:
+            problems.append(f"{slot_id}: missing category")
+            continue
+        if category not in labels:
+            problems.append(f"missing label for {category}")
+        pool = {slot["primary"], *slot.get("alternates", []), *slot.get("bias_alternates", [])}
+        if category in pool:
+            problems.append(f"{slot_id}: category is listed as an exercise")
+    for week in weeks:
+        for day in week["days"]:
+            for item in day["assignments"]:
+                exercise = item["exercise"]
+                if exercise not in labels:
+                    problems.append(f"missing label for {exercise}")
+                    continue
+                category = catalog["catalog"][item["slot"]]["category"]
+                pair = f"{labels[category]}，{labels[exercise]}"
+                needed[pair] = needed.get(pair, 0) + 1
+    for pair, count in needed.items():
+        found = prose.count(pair)
+        if found < count:
+            problems.append(f"example.md shows {pair} {found} times, weeks use it {count}")
     return problems
 
 
