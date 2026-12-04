@@ -162,6 +162,14 @@ URL: https://pubmed.ncbi.nlm.nih.gov/35819335/
 
 Supports: 未受過訓練的成人，12 週、單臂過頭與單臂中立位的纜繩肘伸。長頭 +28.5% 對 +19.6%。外側頭加內側頭 +14.6% 對 +10.5%。整條三頭 +19.9% 對 +13.9%。過頭時的絕對負荷低 34% 到 39%。兩個位置都有增長。
 
+## rp2025triceps
+
+RP Strength. Triceps. RP Help Center. Updated August 15, 2025.
+
+URL: https://help.rpstrength.com/hc/en-us/articles/32433338498967-Triceps
+
+Supports: 有經驗者維持三頭大約每週 4 組直接組，中高階要長大多數至少 6 組，兩者都在胸推之外。一週建議 2 到 5 個三頭動作，但能用少種就不要為了換器械而換。每隔幾個週期要讓複合伸、貼身或站姿肘伸、過頭肘伸都出現過。頁面另寫，過頭伸要刺激的長頭可能已被一般背部訓練蓋到。
+
 ## kinoshita2023calf
 
 Kinoshita M 等人. Triceps surae muscle hypertrophy is greater after standing versus seated calf-raise training. Frontiers in Physiology. 2023.

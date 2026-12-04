@@ -191,6 +191,7 @@ def main():
         week_id = week["id"]
         problems.extend(f"{week_id}: {item}" for item in week_problems(week))
         problems.extend(f"{week_id}: {item}" for item in floor_problems(week))
+        problems.extend(f"{week_id}: {item}" for item in spread_problems(week))
         buckets = {}
         for slot in week["slots"].values():
             buckets[slot["bucket"]] = buckets.get(slot["bucket"], 0) + slot["sets"]
@@ -243,6 +244,60 @@ def floor_problems(week):
             problems.append(f"{bucket} is booked")
     if totals.get("chest", 0) < 2 or totals.get("quads", 0) < 2 or totals.get("hamstrings", 0) < 2:
         problems.append("press or hip-extension work is missing, so a closed bucket was not earned")
+    if totals.get("triceps", 0) >= 4:
+        tri_slots = {slot_id for slot_id, slot in week["slots"].items() if slot["bucket"] == "triceps"}
+        if "overhead_extension" not in tri_slots or "arms_down_extension" not in tri_slots:
+            problems.append("triceps has 4 or more sets but only one elbow-extension slot")
+    return problems
+
+
+VARIETY = {
+    "vertical_pull",
+    "straight_arm",
+    "horizontal_press",
+    "incline_press",
+    "horizontal_row",
+    "overhead_extension",
+    "arms_down_extension",
+}
+
+
+def spread_problems(week):
+    problems = []
+    slot_count = {}
+    for slot in week["slots"].values():
+        slot_count[slot["bucket"]] = slot_count.get(slot["bucket"], 0) + 1
+    exposures = {}
+    for day in week["days"]:
+        present = {}
+        for item in day["assignments"]:
+            present.setdefault(item["slot"], {"sets": 0, "exercise": item["exercise"]})
+            present[item["slot"]]["sets"] += item["sets"]
+            exposures.setdefault(item["slot"], []).append(item["exercise"])
+        by_bucket = {}
+        for slot_id, info in present.items():
+            bucket = week["slots"][slot_id]["bucket"]
+            by_bucket.setdefault(bucket, []).append((slot_id, info["sets"]))
+        for bucket, rows in by_bucket.items():
+            if slot_count.get(bucket, 0) < 2:
+                continue
+            ids = {slot_id for slot_id, _sets in rows}
+            for slot_id, sets in rows:
+                if sets >= 5 and len(ids) == 1:
+                    problems.append(f"{day['id']}: {sets} sets of {slot_id} with the other {bucket} slot absent")
+        day_id = day["id"]
+        have = set(present)
+        if day_id.startswith("pull"):
+            needed = {slot_id for slot_id, slot in week["slots"].items() if slot["bucket"] == "lats" and slot["sets"]}
+            if not needed <= have:
+                problems.append(f"{day_id}: pull day is missing a lat slot")
+        if day_id.startswith("push"):
+            needed = {slot_id for slot_id, slot in week["slots"].items() if slot["bucket"] == "chest" and slot["sets"]}
+            if len(needed) >= 2 and not needed <= have:
+                problems.append(f"{day_id}: push day is missing a chest slot")
+    for slot_id, exercises in exposures.items():
+        if slot_id in VARIETY and len(exercises) >= 2 and len(set(exercises)) == 1:
+            problems.append(f"{slot_id} repeats {exercises[0]} on every exposure")
     return problems
 
 
