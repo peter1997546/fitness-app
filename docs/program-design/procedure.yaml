@@ -14,5 +14,8 @@ steps:
       - women-reps
       - anabolic-window
       - rest-48h
+      - full-menu
   - id: place-sets
-    uses: [hamstring-cover, weekly-frequency, schedule]
+    uses: [hamstring-cover, weekly-frequency, schedule, exercise-order]
+  - id: change-sets
+    uses: [set-change, pain-path, prior-sets]

@@ -43,7 +43,7 @@ bands:
     claim: volume-slope
   - goal: hypertrophy
     status: trained
-    muscle: upper-back
+    muscle: front-delts
     low: 6
     high: 18
     edges: practical-default
@@ -51,6 +51,34 @@ bands:
   - goal: hypertrophy
     status: trained
     muscle: side-delts
+    low: 6
+    high: 18
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: trained
+    muscle: rear-delts
+    low: 6
+    high: 18
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: trained
+    muscle: upper-back
+    low: 6
+    high: 18
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: trained
+    muscle: biceps
+    low: 6
+    high: 18
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: trained
+    muscle: triceps
     low: 6
     high: 18
     edges: practical-default
@@ -99,7 +127,7 @@ bands:
     claim: volume-slope
   - goal: hypertrophy
     status: untrained
-    muscle: upper-back
+    muscle: front-delts
     low: 4
     high: 12
     edges: practical-default
@@ -107,6 +135,34 @@ bands:
   - goal: hypertrophy
     status: untrained
     muscle: side-delts
+    low: 4
+    high: 12
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: untrained
+    muscle: rear-delts
+    low: 4
+    high: 12
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: untrained
+    muscle: upper-back
+    low: 4
+    high: 12
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: untrained
+    muscle: biceps
+    low: 4
+    high: 12
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: untrained
+    muscle: triceps
     low: 4
     high: 12
     edges: practical-default

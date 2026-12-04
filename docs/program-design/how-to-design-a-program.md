@@ -1,46 +1,62 @@
 # 設計一週課表
 
-讀 `explanation.md` 看每個 id 為什麼成立。這頁只排步驟。條件寫在步驟前面。
+讀 `explanation.md` 看每個 id 為什麼成立。這頁只排步驟。條件寫在步驟前面。不要先填三天，也不要先填訓練年資。
 
 ## 先收集輸入
 
 `ask-inputs`
 
-1. 這份步驟只排肌肥大。不另排力量專項。
-2. 問 `schedule`。記錄每週能訓練的天數，以及每堂的分鐘數。
-3. 問 `training-status`。近一年是否已有規律阻力訓練。有，用 trained 的組數帶。沒有，用 untrained 的組數帶。
-4. 問 `prior-sets`。有紀錄時，每個要練的肌肉從最近的每週直接組數開始。沒有紀錄時，trained 從 6 到 10 組直接組開始。不要填一個 22 組的星期。
-5. 問 `pain-path`。哪個家族成員會讓關節路徑改變。那個成員先拿掉。家族留著。
+1. 這份步驟只排肌肥大。
+2. 問 `schedule`。記錄每週能訓練的天數，以及每堂的分鐘數。天數是 2 到 6。沒有預設天數。
+3. 問 `training-status`。近一年是否已有規律阻力訓練。有，用 trained 的組數帶。沒有，用 untrained 的組數帶。沒有第三個等級。
+4. 問 `prior-sets`。有紀錄時，每個家族從最近的每週直接組數開始。沒有紀錄時，trained 從 6 到 10 組直接組開始，untrained 從帶的下緣開始。不要填一個 22 組的星期。
+5. 問 `pain-path`。哪個家族成員會讓關節路徑改變。那個成員先拿掉。家族留著，改用另一個成員。
 
 ## 套用不能違反的規則
 
 `apply-rules`
 
 1. 每個欄位寫家族，不寫器材。這是 `prescribe-families`。
-2. 深蹲和臀推不計入腿後肌。這是 `squat-not-hamstrings`。
-3. 被點名的肌肉若沒有家族計入，不要用其他動作充數。這是 `untrained-muscle`。
-4. 組數維持，直到該家族主要動作的次數或負荷不再上升，再考慮加一小步。不要假設每加一組都帶來相同成長。這是 `volume-not-linear`。
-5. 不要把每一組都做到 momentary failure。這是 `require-failure`。組仍要接近 failure，輕負荷更要接近。負荷高低本身不是肌肥大的硬規則。
-6. 不要用痠、pump 或恢復分數加減組數。這是 `soreness-dial`。
-7. 不要讀取 MEV、MAV、MRV 當作組數上限或下限。這是 `mev-names`。
-8. 不要每堂更換家族成員。這是 `muscle-confusion`。
-9. 不要依性別改次數範圍。這是 `women-reps`。
-10. 不要為了課後進食時鐘改動當天的家族或組數。這是 `anabolic-window`。
-11. 不要因為未滿 48 小時就禁止同一塊肌肉。這是 `rest-48h`。
+2. 使用 `full-menu`。完整的一週要有深蹲、髖伸展、膝屈、腿伸、直膝踮腳、水平推、斜推、垂直推、肩外展、肘伸、垂直拉、水平划、後三角、肘屈。
+3. 深蹲和臀推不計入腿後肌。這是 `squat-not-hamstrings`。
+4. 被點名的肌肉若沒有家族計入，不要用其他動作充數。這是 `untrained-muscle`。
+5. 組數先維持。不要假設每加一組都帶來相同成長。這是 `volume-not-linear`。加減組走 `change-sets`。
+6. 不要把每一組都做到 momentary failure。這是 `require-failure`。組仍要接近 failure，輕負荷更要接近。
+7. 不要用痠、pump 或恢復分數加減組數。這是 `soreness-dial`。
+8. 不要讀取 MEV、MAV、MRV。這是 `mev-names`。
+9. 不要每堂更換家族成員。這是 `muscle-confusion`。
+10. 不要依性別改次數範圍。這是 `women-reps`。
+11. 不要為了課後進食時鐘改動當天的家族或組數。這是 `anabolic-window`。
+12. 不要因為未滿 48 小時就禁止同一塊肌肉。這是 `rest-48h`。
 
-## 把家族排進天數
+## 把家族排進使用者的天數
 
 `place-sets`
 
-1. 列出 `coverage.yaml` 裡的肌肉。要覆蓋股四頭、臀、內收肌、腿後肌、小腿、胸、上背、側三角。
-2. 每個肌肉選一個直接計入它的家族。腿後肌用膝屈或髖伸展，二者擇一。這是 `hamstring-cover`。範例選膝屈。
-3. 把每週組數排進 `schedule` 的天數，使每個被覆蓋的肌肉出現的天數符合 `weekly-frequency` 的選項。三天可用的週，範例讓每個肌肉出現三天。
-4. 每一堂同一塊肌肉的直接組數不要超過該目標和訓練狀態的 session cap。這個上限來自分鐘，不是生理斷點。
-5. 次數和 RIR 落在肌肥大的 window 裡。同一家族裡，路徑相同的器材可以互換。
-6. 進階用雙重進階。次數走到該欄位的上緣，再加重，次數回到下緣。
-7. 對照 `examples/three-day-hypertrophy.yaml`。那是 trained、增肌、三天、只計直接組的一週。深蹲、膝屈、水平推、拉各每週 9 組。直膝踮腳和肩外展各每週 6 組。
+1. 用 `schedule` 的天數選 `arrangements.yaml` 裡對應的一週。`two-day-upper-lower`、`three-day-push-pull-legs`、`four-day-upper-lower`、`five-day-push-pull-legs-upper-lower`、`six-day-push-pull-legs`。不要改用三天全身，除非使用者明確要全身，而且接受一堂放進整個菜單。
+2. 腿後肌同時保留膝屈和髖伸展。這是 `hamstring-cover`。
+3. 每個家族的每週直接組數落在該訓練狀態的帶裡。`weekly-frequency` 允許同一塊肌肉一週出現 1 到 3 天。三天的 push-pull-legs 是一週一次。四天的 upper-lower 多半是一週兩次。
+4. 一天之內，先做較大的家族，再做較小的家族。這是 `exercise-order`。推先於側平舉和肘伸。拉先於彎舉和後三角。深蹲或髖伸展先於膝屈、腿伸、小腿。
+5. 一天同一塊肌肉的直接組數不要超過 session cap。這個上限來自分鐘，不是生理斷點。
+6. 次數落在 5 到 30。剩餘次數用 0 到 3 來記錄。同一家族裡，路徑相同的器材可以互換。
+7. 每個家族指定一個記錄成員。只在那個成員上記負荷和次數。
+8. 進階用雙重進階。次數走到該欄位的上緣，再加重，次數回到下緣。
 
-檢查這週是否符合模型。
+`examples/three-day-push-pull-legs.yaml` 和 `examples/four-day-upper-lower.yaml` 是兩個輸入下的說明週。它們不是這個人的預設。
+
+## 每週結束後改組數
+
+`change-sets`
+
+1. 看每個家族的記錄成員。這是 `set-change`。
+2. 這一週次數增加，或負荷增加。下週組數不變。
+3. 連續兩週都做完預定組數，也達到目標剩餘次數，但次數和負荷都沒上升。下週這個家族加 1 組。已經在組數帶上緣就不要加。
+4. 連續兩週在同樣剩餘次數下，次數或負荷下降。下週這個家族減 1 組。
+5. 預定的組沒有做完。下週這個家族減 1 組。
+6. `pain-path` 成立。當天拿掉那個成員。不要等兩週。
+7. 表現還在下降時，組數可以低於帶的下緣。下緣不是地板。
+
+檢查排好的週。
 
 ```
 python3 scripts/check-program-design.py

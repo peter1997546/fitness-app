@@ -12,23 +12,18 @@ tradeoffs:
         costs: Costs time, and several trained studies did not beat a moderate count.
   - id: weekly-frequency
     claim: weekly-frequency
-    practical_default: three
+    practical_default: one-to-three
     binds_example: true
     options:
       - id: once
-        improves: Fewer gym days.
-        costs: The week's sets land in one session.
+        improves: Puts a muscle on one day.
+        costs: That day's sets for the muscle are higher.
         min_days: 1
         max_days: 1
-      - id: twice
-        improves: Splits the week's sets across two days.
-        costs: Needs two days for every covered muscle.
-        min_days: 2
-        max_days: 2
-      - id: three
-        improves: Keeps each session smaller on a three-day week.
-        costs: Needs two or three days for every covered muscle.
-        min_days: 2
+      - id: one-to-three
+        improves: Lets each muscle land on one, two, or three days. The day count is an input.
+        costs: Does not pick a winner among those frequencies.
+        min_days: 1
         max_days: 3
   - id: fractional-sets
     claim: fractional-sets
@@ -109,26 +104,32 @@ tradeoffs:
         costs: Did not grow more muscle, and strength rose less than continuous training.
   - id: split
     claim: split
-    practical_default: full-body
+    practical_default: by-day-count
     binds_example: true
     options:
+      - id: by-day-count
+        improves: Uses the arrangement that matches the days the lifter entered.
+        costs: Does not claim one split grows more muscle.
       - id: full-body
-        improves: Repeats each family on the days the lifter attends.
-        costs: Makes each session cover more families.
-      - id: body-part
-        improves: Shortens the menu on a given day.
-        costs: Needs enough days to still hit the week's sets.
+        improves: Repeats families within the days available.
+        costs: A full menu makes each session very long.
+      - id: upper-lower
+        improves: Splits the menu into upper and lower days.
+        costs: A twice-weekly version wants four days.
+      - id: push-pull-legs
+        improves: Matches the common three-day or six-day hypertrophy week.
+        costs: A three-day version trains each muscle once that week.
   - id: hamstring-cover
     claim: hamstring-cover
-    practical_default: knee-flexion
+    practical_default: both
     binds_example: true
     options:
-      - id: knee-flexion
-        improves: Grew hamstrings in both hip positions, more when the hip was flexed.
-        costs: Does not practice a hip-extension strength test.
-      - id: hip-extension
-        improves: Grew hamstring volume in the 45-degree hip-extension trial.
-        costs: Does not train the quads. The squat still has to cover them.
+      - id: both
+        improves: Keeps knee flexion and hip extension, which bias different hamstring regions.
+        costs: Uses two family slots instead of one.
+      - id: one-family
+        improves: Either family can grow hamstrings.
+        costs: Drops the region the other family biased in the opened trials.
   - id: session-length
     claim: session-length
     practical_default: minutes
@@ -151,3 +152,14 @@ tradeoffs:
       - id: second-member
         improves: Adds a path when a region is the goal.
         costs: Splits practice across two skills.
+  - id: exercise-order
+    claim: exercise-order
+    practical_default: heavy-first
+    binds_example: false
+    options:
+      - id: heavy-first
+        improves: Trains the logged press, pull, squat, or hip extension before the smaller families.
+        costs: Is not a proven way to grow more muscle.
+      - id: small-first
+        improves: Lets a smaller muscle be fresh.
+        costs: Can tire the arms or shoulders before the press or pull.

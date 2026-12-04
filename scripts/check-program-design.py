@@ -54,6 +54,7 @@ LAYOUT = {
     "explanation.md",
     "how-to-design-a-program.md",
     "reference.md",
+    "arrangements.yaml",
     "examples",
 }
 
@@ -1519,6 +1520,72 @@ def _load(path, loader):
     return data, []
 
 
+def arrangement_problems(parts, data):
+    problems = []
+    if not isinstance(data, dict):
+        return ["arrangements.yaml: expected a mapping"]
+    _extra(data, {"arrangements"}, "arrangements.yaml", problems)
+    rows = data.get("arrangements")
+    if not isinstance(rows, list) or not rows:
+        return problems + ["arrangements.yaml: arrangements must be a non-empty list"]
+    family_ids = set()
+    for row in parts["families"].get("families", []):
+        if isinstance(row, dict) and isinstance(row.get("id"), str):
+            family_ids.add(row["id"])
+    required = set()
+    for row in parts["coverage"].get("coverage", []):
+        if isinstance(row, dict) and row.get("goal") == "hypertrophy":
+            for family in row.get("families", []):
+                required.add(family)
+    seen_days = set()
+    for index, row in enumerate(rows):
+        where = f"arrangements[{index}]"
+        if not isinstance(row, dict):
+            problems.append(f"{where}: expected a mapping")
+            continue
+        _missing(row, {"id", "days", "split", "sessions"}, where, problems)
+        _extra(row, {"id", "days", "split", "sessions"}, where, problems)
+        _kebab(row.get("id"), where, problems)
+        days = row.get("days")
+        if days not in {2, 3, 4, 5, 6}:
+            problems.append(f"{where}: days must be 2 to 6")
+        else:
+            seen_days.add(days)
+        if row.get("split") not in {"full-body", "upper-lower", "push-pull-legs"}:
+            problems.append(f"{where}: unknown split")
+        covered = set()
+        sessions = row.get("sessions")
+        if not isinstance(sessions, list) or not sessions:
+            problems.append(f"{where}: sessions must be a non-empty list")
+            continue
+        if isinstance(days, int) and len(sessions) != days:
+            problems.append(f"{where}: session count must match days")
+        for session_index, session in enumerate(sessions):
+            session_where = f"{where}.sessions[{session_index}]"
+            if not isinstance(session, dict):
+                problems.append(f"{session_where}: expected a mapping")
+                continue
+            _missing(session, {"name", "families"}, session_where, problems)
+            _extra(session, {"name", "families"}, session_where, problems)
+            _text(session, "name", session_where, problems)
+            families = session.get("families")
+            if not isinstance(families, list) or not families:
+                problems.append(f"{session_where}: families must be a non-empty list")
+                continue
+            for family in families:
+                if family not in family_ids:
+                    problems.append(f"{session_where}: unknown family {family}")
+                else:
+                    covered.add(family)
+        missing = sorted(required - covered)
+        for family in missing:
+            problems.append(f"{where}: missing {family}")
+    for days in (2, 3, 4, 5, 6):
+        if days not in seen_days:
+            problems.append(f"arrangements.yaml: missing a {days}-day arrangement")
+    return problems
+
+
 def collect_problems(loader):
     problems = []
     if not DESIGN.is_dir():
@@ -1538,6 +1605,7 @@ def collect_problems(loader):
         ("tradeoffs", "tradeoffs.yaml"),
         ("coverage", "coverage.yaml"),
         ("steps", "procedure.yaml"),
+        ("arrangements", "arrangements.yaml"),
     ):
         data, parse_problems = _load(DESIGN / filename, loader)
         problems.extend(parse_problems)
@@ -1564,7 +1632,9 @@ def collect_problems(loader):
         "explanation": (DESIGN / "explanation.md").read_text(encoding="utf-8"),
         "how_to": (DESIGN / "how-to-design-a-program.md").read_text(encoding="utf-8"),
     }
-    return evaluate(parts, examples, docs, False, True)
+    problems.extend(evaluate(parts, examples, docs, False, True))
+    problems.extend(arrangement_problems(parts, parts["arrangements"]))
+    return problems
 
 
 def main():

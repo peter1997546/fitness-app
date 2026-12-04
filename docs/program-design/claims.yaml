@@ -429,7 +429,7 @@ claims:
     measured: MRI hamstring volume.
     number: Seated curls grew whole hamstrings 14.1 percent and prone curls 9.3 percent. Hip extension increased biceps femoris long-head volume more than the Nordic curl and more than control.
     what_else: The larger seated change is the longer muscle length, not a second required family. The measured hip extension is not a conventional deadlift and not a hip thrust.
-    bound: Cover hamstrings with one of the two families. Do not require both. Do not count squat or hip-thrust sets.
+    bound: The full menu keeps both families. One family can still grow hamstrings. Do not count squat or hip-thrust sets.
     falsifier: A trial where squat training matches seated-curl hamstring volume at a similar weekly set count.
     sources:
       - title: Greater hamstrings muscle hypertrophy but similar damage protection after training at long versus short muscle lengths
@@ -465,4 +465,45 @@ claims:
     what_else: Changing the implement inside one path is not the same intervention as adding a new joint action.
     bound: Do not change the member every session. A planned second member is allowed.
     falsifier: Trained lifters grow more whole-muscle size when redundant implements rotate every session than when one member stays for several weeks.
+    sources: []
+  - id: full-menu
+    statement: A complete hypertrophy week includes a direct family for every covered muscle, including elbow flexion, elbow extension, and rear-delt work.
+    grade: product-constraint
+    disposition: hard-rule
+    goal: hypertrophy
+    population: not a single trial
+    comparison: A menu that stops at squat, press, and pull, versus a menu that also trains the arms and rear delts directly.
+    measured: not one outcome
+    number: none
+    what_else: A pulldown can match a curl at one elbow-flexor site in one untrained study. That does not make elbow flexion optional in a complete menu. Presses and rows are not defined as the rear-delt family.
+    bound: Drop a family only when the lifter's goal explicitly excludes that muscle, or when pain removes every member.
+    falsifier: The product decides a complete physique week may omit arms and rear delts.
+    constraint_note: The user required a full movement menu. Biceps, triceps, and rear delts are in that menu by default.
+    sources: []
+  - id: set-change
+    statement: Add or remove sets from the logged member of one family. Hold sets while that member is still adding a rep or load.
+    grade: product-constraint
+    disposition: hard-rule
+    goal: hypertrophy
+    population: not one trial of this exact two-week rule
+    comparison: Fixed plans versus large jumps, and soreness-based changes versus fixed plans.
+    measured: The bounding trials measured muscle size. They did not assign this two-week rule.
+    number: none
+    what_else: Scarpelli found a fixed 22 could be the wrong change versus a lifter's own log. Barsuhn found plus 30 percent and plus 60 percent did not beat keeping the logged sets. Soreness and recovery scores did not beat a fixed plan. The two-week count is a logging rule so one noisy week does not move the sets.
+    bound: Add one set after two stalled weeks, and only while the family is under the high end of its band. Remove one set after two weeks of falling reps or load, or immediately when the planned sets are not completed. Pain that changes the path removes the member now.
+    falsifier: A trial where a larger automatic jump, or a soreness score, beats this small step on imaging.
+    constraint_note: The logged member is the one member of the family whose load and reps are written down. It is not a special barbell lift.
+    sources: []
+  - id: exercise-order
+    statement: Session order does not have a hypertrophy law. Heavier families go before smaller ones so the logged member is done first.
+    grade: preference
+    disposition: tradeoff
+    goal: hypertrophy
+    population: Order reviews were not re-opened for a new effect size.
+    comparison: Multi-joint before single-joint versus the reverse. Hypertrophy pools have been described as null. This file does not treat that as a new measurement.
+    measured: not re-measured here
+    number: none
+    what_else: Putting a lift first can help that lift's strength. This concept does not use order to chase a 1RM.
+    bound: On a push day, press families come before elbow extension and side-delt work. On a pull day, pull families come before elbow flexion and rear-delt work. On a leg day, squat or hip extension comes before knee flexion, leg extension, and calves.
+    falsifier: A trial where this order changes MRI size when sets and effort match.
     sources: []

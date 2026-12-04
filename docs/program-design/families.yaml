@@ -15,6 +15,14 @@ muscles:
     display: Upper back
   - id: side-delts
     display: Side delts
+  - id: front-delts
+    display: Front delts
+  - id: rear-delts
+    display: Rear delts
+  - id: biceps
+    display: Biceps
+  - id: triceps
+    display: Triceps
 
 families:
   - id: squat
@@ -49,10 +57,12 @@ families:
     display: Hip extension
     joint_actions: [hip_extension]
     body_position: knee relatively extended, hip moving
-    primary_muscles: [hamstrings]
+    primary_muscles: [hamstrings, glutes]
     secondary_muscles: []
     counts:
       - muscle: hamstrings
+        share: 1
+      - muscle: glutes
         share: 1
     examples:
       - 45-degree hip extension
@@ -61,18 +71,20 @@ families:
     display: Horizontal press
     joint_actions: [shoulder_horizontal_adduction, elbow_extension]
     body_position: torso level
-    primary_muscles: [chest]
+    primary_muscles: [chest, front-delts]
     secondary_muscles: []
     counts:
       - muscle: chest
         share: 1
+      - muscle: front-delts
+        share: 1
     examples:
       - barbell flat press
       - machine flat press
-  - id: pull
-    display: Pull
-    joint_actions: [shoulder_extension, elbow_flexion]
-    body_position: vertical or horizontal pull
+  - id: vertical-pull
+    display: Vertical pull
+    joint_actions: [shoulder_adduction, elbow_flexion]
+    body_position: arm pulled down or body pulled up
     primary_muscles: [upper-back]
     secondary_muscles: []
     counts:
@@ -80,7 +92,93 @@ families:
         share: 1
     examples:
       - pulldown
+      - pull-up
+  - id: horizontal-row
+    display: Horizontal row
+    joint_actions: [shoulder_extension, elbow_flexion]
+    body_position: torso hinged or chest supported
+    primary_muscles: [upper-back]
+    secondary_muscles: []
+    counts:
+      - muscle: upper-back
+        share: 1
+    examples:
       - chest-supported row
+      - seated row
+  - id: incline-press
+    display: Incline press
+    joint_actions: [shoulder_flexion, elbow_extension]
+    body_position: torso inclined
+    primary_muscles: [chest, front-delts]
+    secondary_muscles: []
+    counts:
+      - muscle: chest
+        share: 1
+      - muscle: front-delts
+        share: 1
+    examples:
+      - incline dumbbell press
+      - incline machine press
+  - id: vertical-press
+    display: Vertical press
+    joint_actions: [shoulder_flexion, elbow_extension]
+    body_position: torso upright
+    primary_muscles: [front-delts]
+    secondary_muscles: []
+    counts:
+      - muscle: front-delts
+        share: 1
+    examples:
+      - seated overhead press
+      - machine shoulder press
+  - id: elbow-extension
+    display: Elbow extension
+    joint_actions: [elbow_extension]
+    body_position: shoulder flexed or shoulder extended
+    primary_muscles: [triceps]
+    secondary_muscles: []
+    counts:
+      - muscle: triceps
+        share: 1
+    examples:
+      - overhead triceps extension
+      - pressdown
+  - id: elbow-flexion
+    display: Elbow flexion
+    joint_actions: [elbow_flexion]
+    body_position: elbow moving against resistance
+    primary_muscles: [biceps]
+    secondary_muscles: []
+    counts:
+      - muscle: biceps
+        share: 1
+    examples:
+      - incline curl
+      - machine curl
+  - id: rear-delt
+    display: Rear delt
+    joint_actions: [shoulder_horizontal_abduction]
+    body_position: arm moving back in the horizontal plane
+    primary_muscles: [rear-delts]
+    secondary_muscles: []
+    counts:
+      - muscle: rear-delts
+        share: 1
+    examples:
+      - rear delt raise
+      - face pull
+  - id: leg-extension
+    display: Leg extension
+    joint_actions: [knee_extension]
+    body_position: hip flexed, knee moving
+    primary_muscles: [quads]
+    secondary_muscles: []
+    counts:
+      - muscle: quads
+        share: 1
+    examples:
+      - seated leg extension
+      - single-leg extension
   - id: plantar-flexion
     display: Straight-knee plantar flexion
     joint_actions: [plantar_flexion]
