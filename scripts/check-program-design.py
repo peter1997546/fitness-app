@@ -1168,6 +1168,16 @@ def link_model(muscles, families, claims, bands, windows, caps, slot_caps, sessi
         missing = sorted(muscles_needed - family.secondary)
         for muscle in missing:
             problems.append(f"{family_id}: missing secondary {muscle}")
+    chest_regions = {"upper-chest", "mid-chest", "lower-chest"}
+    for family in families:
+        if not (family.primary & chest_regions):
+            continue
+        counted = {count.muscle for count in family.counts if count.muscle in chest_regions}
+        missing_regions = sorted(chest_regions - counted)
+        if missing_regions:
+            problems.append(
+                f"{family.id}: chest bias omits {', '.join(missing_regions)}"
+            )
     if require_all_goals:
         missing_goals = [goal for goal in COVERAGE_GOALS if goal not in coverage]
         for goal in missing_goals:
