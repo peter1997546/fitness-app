@@ -10,29 +10,29 @@ choices:
   hamstring-cover: both
 slots:
   - {day: 1, family: horizontal-press, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
-  - {day: 1, family: incline-press, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
-  - {day: 1, family: vertical-press, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
-  - {day: 1, family: shoulder-abduction, sets: 4, reps_low: 10, reps_high: 20, rir: 1}
-  - {day: 1, family: shoulder-flexed-elbow-extension, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
-  - {day: 1, family: shoulder-extended-elbow-extension, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 1, family: incline-press, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
+  - {day: 1, family: vertical-press, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
+  - {day: 1, family: shoulder-abduction, sets: 3, reps_low: 10, reps_high: 20, rir: 1}
+  - {day: 1, family: shoulder-flexed-elbow-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 1, family: shoulder-extended-elbow-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 2, family: vertical-pull, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
-  - {day: 2, family: full-shoulder-extension, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
-  - {day: 2, family: horizontal-row, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
-  - {day: 2, family: rear-delt, sets: 4, reps_low: 10, reps_high: 20, rir: 1}
-  - {day: 2, family: shoulder-extended-elbow-flexion, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
-  - {day: 2, family: shoulder-flexed-elbow-flexion, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 2, family: full-shoulder-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 2, family: horizontal-row, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
+  - {day: 2, family: rear-delt, sets: 3, reps_low: 10, reps_high: 20, rir: 1}
+  - {day: 2, family: shoulder-extended-elbow-flexion, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 2, family: shoulder-flexed-elbow-flexion, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 3, family: squat, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 3, family: hip-extension, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 3, family: knee-flexion, sets: 3, reps_low: 8, reps_high: 12, rir: 1}
-  - {day: 3, family: leg-extension, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
-  - {day: 3, family: plantar-flexion, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 3, family: leg-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 3, family: plantar-flexion, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 4, family: horizontal-press, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
-  - {day: 4, family: partial-shoulder-extension, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 4, family: partial-shoulder-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 4, family: horizontal-row, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 4, family: shoulder-abduction, sets: 3, reps_low: 10, reps_high: 20, rir: 1}
   - {day: 4, family: rear-delt, sets: 3, reps_low: 10, reps_high: 20, rir: 1}
   - {day: 5, family: squat, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 5, family: hip-extension, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 5, family: knee-flexion, sets: 3, reps_low: 8, reps_high: 12, rir: 1}
-  - {day: 5, family: leg-extension, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 5, family: leg-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 5, family: plantar-flexion, sets: 3, reps_low: 8, reps_high: 15, rir: 1}

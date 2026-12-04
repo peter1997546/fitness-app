@@ -255,7 +255,7 @@ claims:
     measured: Ultrasound, CT, MRI, or biopsy of the site.
     number: Slope 0.24 percent per set at a mean of 12.25 fractional sets, interval 0.15 to 0.33. Smallest detectable effect 2.05 percent. Tiers are 4, then 5 to 10, 11 to 18, 19 to 29, 30 to 42, and 43 or more is unclear.
     what_else: The tiers are distances between detectable increments, not personal prescriptions. Trained studies sometimes show 12 to 20 sets matching more than 20 for the quads and biceps. Schoenfeld 2019 still found more thigh and arm thickness at the high end than at 6 to 9 weekly sets.
-    bound: The practical weekly band is 4 to 18 direct sets. With no log, start one family at 3 or 4 sets in a session. A week of 4 or more days gives every family at least 4 sets, and gives knee flexion and hip extension at least 6 each. Do not put 6 sets of that family in one session.
+    bound: The practical weekly band is 4 to 18 direct sets. With no log, the first family of a day may be 4 sets and the others are 3. A week of 4 or more days gives knee flexion and hip extension at least 6 each. Do not put 6 sets of one family in one session, and do not put every family at 4.
     falsifier: A trained-only model whose interval includes zero through 30 fractional sets.
     sources:
       - title: The Resistance Training Dose Response
@@ -550,6 +550,20 @@ claims:
     falsifier: The product decides a 5-day week is complete with only a vertical pull and a horizontal row.
     constraint_note: The user said a 5-day back that is only a vertical pull and a horizontal row leaves out partial shoulder extension, shoulder adduction, and full shoulder extension.
     sources: []
+  - id: session-total
+    statement: A no-log hypertrophy day stays at or below 22 working sets.
+    grade: product-constraint
+    disposition: hard-rule
+    goal: hypertrophy
+    population: Written templates, not a trial that stopped a session at 22 sets.
+    comparison: Six families at 4 sets, versus one family at 4 and the rest at 3.
+    measured: The set counts printed in the templates.
+    number: Nippard labels leg-day volume 20 and one pull day 24. Helms sample upper is 22 sets, with the bench at 4 and the other six movements at 3.
+    what_else: 24 sets appears in an intermediate-advanced pull day that also includes a shrug. It is not the default for the first two days of a week with no log. 22 is the ceiling copied from the Helms sample upper, not a hypertrophy cliff.
+    bound: The first family of the day may be 4 sets. The other families are 3. The day stops at 22. Do not raise every family to 4 to satisfy a weekly floor.
+    falsifier: The product decides a no-log day may schedule 24 working sets.
+    constraint_note: The user said the first two days at 24 sets was the overcorrection after the 2-set week.
+    sources: []
   - id: sets-per-movement
     statement: One family in one session is 3 or 4 sets. A second member of that family on the same day counts toward the same 4.
     grade: product-constraint
@@ -560,7 +574,7 @@ claims:
     measured: not a quality score from a trial
     number: none
     what_else: Krieger 2010 did not find a clear hypertrophy difference between 2 to 3 sets per exercise and 4 to 6. Schoenfeld 2019 had supervised trained men complete 5 sets per exercise. Five sets can be finished. It is not the default for a normal session.
-    bound: Do not schedule 2 sets as the no-log start, and do not schedule more than 4 sets of one family on one day. On a week of 4 or more days, knee flexion and hip extension each reach at least 6 sets by using two days.
+    bound: Do not schedule 2 sets as the no-log start, and do not schedule more than 4 sets of one family on one day. The other families on that day stay at 3. On a week of 4 or more days, knee flexion and hip extension each reach at least 6 sets by using two days.
     falsifier: The product decides a normal session may schedule 6 sets of one movement.
     constraint_note: The user rejected 6 sets of one movement, then rejected a no-log week that started families at 2 sets. A leg day of squat 4 plus a curl 2, and 2 sets of knee flexion in the week, is not the default.
     sources: []

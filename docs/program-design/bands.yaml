@@ -225,3 +225,8 @@ slot_caps:
     min_sets: 3
     edges: practical-default
     claim: sets-per-movement
+session_totals:
+  - goal: hypertrophy
+    max_sets: 22
+    edges: practical-default
+    claim: session-total

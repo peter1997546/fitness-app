@@ -39,7 +39,7 @@ coverage:
       - max_days: 3
         min_sets: 3
       - min_days: 4
-        min_sets: 4
+        min_sets: 3
       - min_days: 4
         families: [knee-flexion, hip-extension]
         min_sets: 6
