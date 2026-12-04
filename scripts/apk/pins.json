@@ -1,0 +1,29 @@
+{
+  "nodeMajorMin": 22,
+  "jdkMajor": 17,
+  "node": {
+    "version": "22.23.5",
+    "winX64ZipUrl": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-win-x64.zip"
+  },
+  "jdk": {
+    "winX64ZipUrl": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip"
+  },
+  "android": {
+    "cmdlineToolsWinZipUrl": "https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip",
+    "platform": "platforms;android-37.0",
+    "platformDir": "android-37.0",
+    "buildTools": "build-tools;37.0.0",
+    "buildToolsDir": "37.0.0",
+    "platformTools": "platform-tools",
+    "cmake": "cmake;3.22.1",
+    "cmakeDir": "3.22.1",
+    "platformAlias": {
+      "name": "android-37",
+      "target": "android-37.0"
+    }
+  },
+  "abiDefault": "arm64-v8a",
+  "abiChoices": ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"],
+  "apkRelativePath": "dist/fitness-app.apk",
+  "toolchainDir": ".toolchain"
+}
