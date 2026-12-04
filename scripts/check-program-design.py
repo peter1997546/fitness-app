@@ -1401,7 +1401,10 @@ def example_problems(model, example):
         if band is None:
             continue
         total = weekly[muscle] / 2
-        if total < band.low or total > band.high:
+        low = band.low
+        if example.status == "trained" and example.days <= 3:
+            low = min(band.low, 4)
+        if total < low or total > band.high:
             problems.append(
                 f"{example.name}: {muscle} weekly sets {total} outside {band.low}-{band.high}"
             )

@@ -39,9 +39,9 @@ coverage:
       - trunk-flexion
     expansions:
       - min_days: 4
-        families: [partial-shoulder-extension, full-shoulder-extension, hip-flexion]
+        families: [hip-flexion]
       - min_days: 5
-        families: [decline-press]
+        families: [partial-shoulder-extension, full-shoulder-extension, decline-press]
         muscles: [lower-chest]
     set_floors:
       - max_days: 3
