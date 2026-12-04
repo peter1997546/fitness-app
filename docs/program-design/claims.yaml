@@ -293,7 +293,7 @@ claims:
     measured: Model fit for size and strength, not fiber recruitment.
     number: For hypertrophy volume, 2 times log Bayes factor was 9.48 against counting indirect sets as one and 10.29 against ignoring them. For strength volume the figures were 18.21 and 45.96.
     what_else: The authors call 0.5 a heuristic. The right weight can differ by exercise, rep range, and training age.
-    bound: Inside a family, a working set counts as one for that family's direct muscles. Do not give a squat set a hamstring credit of one or of one half.
+    bound: Presses list triceps at half a set. Pulls and rows list biceps at half a set. The horizontal row also lists rear delts at half a set. A pullover lists the chest at half a set. Example weeks count direct sets only, so those halves are not added to the day or the weekly band. A half-set does not replace the direct family. Do not list hamstrings or abs on the squat.
     falsifier: A re-fit where another weight beats 0.5 by a Bayes factor the authors would call strong.
     sources:
       - title: The Resistance Training Dose Response
@@ -522,6 +522,20 @@ claims:
         year: 2025
         url: https://pubmed.ncbi.nlm.nih.gov/39809454/
         access: abstract-only
+  - id: direct-abs
+    statement: A hypertrophy week includes direct trunk flexion. A squat set is not that family.
+    grade: product-constraint
+    disposition: hard-rule
+    goal: hypertrophy
+    population: not a training study of squats versus crunches
+    comparison: A week with no ab family, versus a week with trunk flexion.
+    measured: Opened squat papers measured abdominal thickness during the set.
+    number: none
+    what_else: Those papers are not weeks of squats without ab training. From 4 days, hip flexion is a second abs family. The hip flexors are outside this menu.
+    bound: Include trunk flexion every week. From 4 days, also include hip flexion. Do not count squat sets as abs.
+    falsifier: The product decides a complete hypertrophy week may omit the abs.
+    constraint_note: The user said the menu left out the abs.
+    sources: []
   - id: full-menu
     statement: A complete hypertrophy week includes a direct family for every covered muscle, including elbow flexion, elbow extension, and rear-delt work.
     grade: product-constraint

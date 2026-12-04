@@ -98,6 +98,13 @@ bands:
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
+    status: trained
+    muscle: abs
+    low: 4
+    high: 18
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
     status: untrained
     muscle: quads
     low: 4
@@ -191,6 +198,13 @@ bands:
   - goal: hypertrophy
     status: untrained
     muscle: triceps
+    low: 4
+    high: 12
+    edges: practical-default
+    claim: volume-slope
+  - goal: hypertrophy
+    status: untrained
+    muscle: abs
     low: 4
     high: 12
     edges: practical-default

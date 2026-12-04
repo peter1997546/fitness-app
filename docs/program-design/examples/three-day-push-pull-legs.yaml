@@ -25,3 +25,4 @@ slots:
   - {day: 3, family: knee-flexion, sets: 3, reps_low: 8, reps_high: 12, rir: 1}
   - {day: 3, family: leg-extension, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 3, family: plantar-flexion, sets: 4, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 3, family: trunk-flexion, sets: 4, reps_low: 8, reps_high: 15, rir: 1}

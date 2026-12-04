@@ -20,6 +20,7 @@ slots:
   - {day: 2, family: knee-flexion, sets: 3, reps_low: 8, reps_high: 12, rir: 1}
   - {day: 2, family: leg-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 2, family: plantar-flexion, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 2, family: trunk-flexion, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 3, family: incline-press, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 3, family: vertical-press, sets: 3, reps_low: 6, reps_high: 10, rir: 2}
   - {day: 3, family: horizontal-row, sets: 4, reps_low: 6, reps_high: 10, rir: 2}
@@ -32,3 +33,4 @@ slots:
   - {day: 4, family: knee-flexion, sets: 3, reps_low: 8, reps_high: 12, rir: 1}
   - {day: 4, family: leg-extension, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
   - {day: 4, family: plantar-flexion, sets: 3, reps_low: 8, reps_high: 15, rir: 1}
+  - {day: 4, family: hip-flexion, sets: 3, reps_low: 8, reps_high: 15, rir: 1}

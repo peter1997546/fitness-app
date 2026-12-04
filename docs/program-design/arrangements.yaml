@@ -6,7 +6,7 @@ arrangements:
       - name: upper
         families: [horizontal-press, incline-press, vertical-press, vertical-pull, horizontal-row, shoulder-abduction, rear-delt, shoulder-extended-elbow-flexion, shoulder-flexed-elbow-flexion, shoulder-flexed-elbow-extension, shoulder-extended-elbow-extension]
       - name: lower
-        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
+        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion, trunk-flexion]
   - id: three-day-push-pull-legs
     days: 3
     split: push-pull-legs
@@ -16,7 +16,7 @@ arrangements:
       - name: pull
         families: [vertical-pull, horizontal-row, rear-delt, shoulder-extended-elbow-flexion, shoulder-flexed-elbow-flexion]
       - name: legs
-        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
+        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion, trunk-flexion]
   - id: four-day-upper-lower
     days: 4
     split: upper-lower
@@ -24,11 +24,11 @@ arrangements:
       - name: upper-a
         families: [horizontal-press, vertical-pull, partial-shoulder-extension, shoulder-abduction, rear-delt, shoulder-extended-elbow-flexion, shoulder-flexed-elbow-extension]
       - name: lower-a
-        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
+        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion, trunk-flexion]
       - name: upper-b
         families: [incline-press, vertical-press, horizontal-row, full-shoulder-extension, shoulder-flexed-elbow-flexion, shoulder-extended-elbow-extension]
       - name: lower-b
-        families: [hip-extension, squat, knee-flexion, leg-extension, plantar-flexion]
+        families: [hip-extension, squat, knee-flexion, leg-extension, plantar-flexion, hip-flexion]
   - id: five-day-push-pull-legs-upper-lower
     days: 5
     split: push-pull-legs
@@ -38,11 +38,11 @@ arrangements:
       - name: pull
         families: [vertical-pull, full-shoulder-extension, horizontal-row, rear-delt, shoulder-extended-elbow-flexion, shoulder-flexed-elbow-flexion]
       - name: legs
-        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
+        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion, trunk-flexion]
       - name: upper
         families: [horizontal-press, partial-shoulder-extension, horizontal-row, shoulder-abduction, rear-delt]
       - name: lower
-        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
+        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion, hip-flexion]
   - id: six-day-push-pull-legs
     days: 6
     split: push-pull-legs
@@ -52,10 +52,10 @@ arrangements:
       - name: pull-a
         families: [vertical-pull, full-shoulder-extension, rear-delt, shoulder-extended-elbow-flexion]
       - name: legs-a
-        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
+        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion, trunk-flexion]
       - name: push-b
         families: [incline-press, shoulder-abduction, shoulder-extended-elbow-extension]
       - name: pull-b
         families: [horizontal-row, partial-shoulder-extension, rear-delt, shoulder-flexed-elbow-flexion]
       - name: legs-b
-        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion]
+        families: [squat, hip-extension, knee-flexion, leg-extension, plantar-flexion, hip-flexion]

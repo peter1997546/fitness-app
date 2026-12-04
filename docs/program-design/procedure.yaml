@@ -17,6 +17,7 @@ steps:
       - full-menu
       - region-left-behind
       - regional-families
+      - direct-abs
   - id: place-sets
     uses: [hamstring-cover, weekly-frequency, schedule, exercise-order, sets-per-movement, sets-per-exercise, back-functions, session-total]
   - id: change-sets

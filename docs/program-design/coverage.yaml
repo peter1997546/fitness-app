@@ -15,6 +15,7 @@ coverage:
       - mid-back
       - biceps
       - triceps
+      - abs
     families:
       - squat
       - hip-extension
@@ -32,9 +33,10 @@ coverage:
       - rear-delt
       - shoulder-extended-elbow-flexion
       - shoulder-flexed-elbow-flexion
+      - trunk-flexion
     expansions:
       - min_days: 4
-        families: [partial-shoulder-extension, full-shoulder-extension]
+        families: [partial-shoulder-extension, full-shoulder-extension, hip-flexion]
     set_floors:
       - max_days: 3
         min_sets: 3

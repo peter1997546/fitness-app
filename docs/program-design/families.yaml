@@ -27,6 +27,8 @@ muscles:
     display: Biceps
   - id: triceps
     display: Triceps
+  - id: abs
+    display: Abs
 
 families:
   - id: squat
@@ -76,12 +78,15 @@ families:
     joint_actions: [shoulder_horizontal_adduction, elbow_extension]
     body_position: torso level
     primary_muscles: [chest, front-delts]
-    secondary_muscles: []
+    secondary_muscles: [triceps]
     counts:
       - muscle: chest
         share: 1
       - muscle: front-delts
         share: 1
+      - muscle: triceps
+        share: 0.5
+        claim: fractional-sets
     examples:
       - barbell flat press
       - machine flat press
@@ -90,10 +95,13 @@ families:
     joint_actions: [shoulder_adduction, elbow_flexion]
     body_position: arm pulled down or body pulled up
     primary_muscles: [lats]
-    secondary_muscles: []
+    secondary_muscles: [biceps]
     counts:
       - muscle: lats
         share: 1
+      - muscle: biceps
+        share: 0.5
+        claim: fractional-sets
     examples:
       - pulldown
       - pull-up
@@ -102,22 +110,31 @@ families:
     joint_actions: [shoulder_horizontal_extension, elbow_flexion]
     body_position: torso hinged or chest supported, elbows away from the sides
     primary_muscles: [mid-back]
-    secondary_muscles: []
+    secondary_muscles: [biceps, rear-delts]
     counts:
       - muscle: mid-back
         share: 1
+      - muscle: biceps
+        share: 0.5
+        claim: fractional-sets
+      - muscle: rear-delts
+        share: 0.5
+        claim: fractional-sets
     examples:
       - chest-supported row
       - seated row
   - id: partial-shoulder-extension
     display: Partial shoulder extension
-    joint_actions: [shoulder_extension]
+    joint_actions: [shoulder_extension, elbow_flexion]
     body_position: elbow close to the side, shoulder extends only partway
     primary_muscles: [lats]
-    secondary_muscles: []
+    secondary_muscles: [biceps]
     counts:
       - muscle: lats
         share: 1
+      - muscle: biceps
+        share: 0.5
+        claim: fractional-sets
     examples:
       - elbows-in row
       - lat prayer row
@@ -126,10 +143,13 @@ families:
     joint_actions: [shoulder_extension]
     body_position: arm travels from overhead toward the hip, elbow relatively straight
     primary_muscles: [lats]
-    secondary_muscles: []
+    secondary_muscles: [chest]
     counts:
       - muscle: lats
         share: 1
+      - muscle: chest
+        share: 0.5
+        claim: fractional-sets
     examples:
       - straight-arm pulldown
       - pullover
@@ -138,12 +158,15 @@ families:
     joint_actions: [shoulder_flexion, elbow_extension]
     body_position: torso inclined
     primary_muscles: [chest, front-delts]
-    secondary_muscles: []
+    secondary_muscles: [triceps]
     counts:
       - muscle: chest
         share: 1
       - muscle: front-delts
         share: 1
+      - muscle: triceps
+        share: 0.5
+        claim: fractional-sets
     examples:
       - incline dumbbell press
       - incline machine press
@@ -152,10 +175,16 @@ families:
     joint_actions: [shoulder_flexion, elbow_extension]
     body_position: torso upright
     primary_muscles: [front-delts]
-    secondary_muscles: []
+    secondary_muscles: [triceps, side-delts]
     counts:
       - muscle: front-delts
         share: 1
+      - muscle: triceps
+        share: 0.5
+        claim: fractional-sets
+      - muscle: side-delts
+        share: 0.5
+        claim: fractional-sets
     examples:
       - seated overhead press
       - machine shoulder press
@@ -269,3 +298,27 @@ families:
     examples:
       - dumbbell lateral raise
       - cable lateral raise
+  - id: trunk-flexion
+    display: Trunk flexion
+    joint_actions: [trunk_flexion]
+    body_position: rib cage moves toward the pelvis
+    primary_muscles: [abs]
+    secondary_muscles: []
+    counts:
+      - muscle: abs
+        share: 1
+    examples:
+      - crunch
+      - cable crunch
+  - id: hip-flexion
+    display: Hip flexion
+    joint_actions: [hip_flexion]
+    body_position: legs or pelvis lift, trunk held
+    primary_muscles: [abs]
+    secondary_muscles: []
+    counts:
+      - muscle: abs
+        share: 1
+    examples:
+      - hanging leg raise
+      - reverse crunch

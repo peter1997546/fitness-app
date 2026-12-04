@@ -1095,6 +1095,22 @@ def link_model(muscles, families, claims, bands, windows, caps, slot_caps, sessi
             problems.append(f"{family.id}: primary muscles must match direct counts")
         if family.secondary != indirect:
             problems.append(f"{family.id}: secondary muscles must match indirect counts")
+    required_secondary = {
+        "horizontal-press": {"triceps"},
+        "incline-press": {"triceps"},
+        "vertical-press": {"triceps", "side-delts"},
+        "vertical-pull": {"biceps"},
+        "horizontal-row": {"biceps", "rear-delts"},
+        "partial-shoulder-extension": {"biceps"},
+        "full-shoulder-extension": {"chest"},
+    }
+    for family_id, muscles_needed in required_secondary.items():
+        family = family_by_id.get(family_id)
+        if family is None:
+            continue
+        missing = sorted(muscles_needed - family.secondary)
+        for muscle in missing:
+            problems.append(f"{family_id}: missing secondary {muscle}")
     if require_all_goals:
         missing_goals = [goal for goal in COVERAGE_GOALS if goal not in coverage]
         for goal in missing_goals:
