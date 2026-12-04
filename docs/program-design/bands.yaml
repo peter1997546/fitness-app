@@ -2,98 +2,98 @@ bands:
   - goal: hypertrophy
     status: trained
     muscle: quads
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: rectus-femoris
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: glutes
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: adductors
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: hamstrings
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: calves
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: chest
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: front-delts
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: side-delts
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: rear-delts
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: lats
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: mid-back
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: biceps
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
   - goal: hypertrophy
     status: trained
     muscle: triceps
-    low: 6
+    low: 4
     high: 18
     edges: practical-default
     claim: volume-slope
@@ -219,3 +219,8 @@ session_caps:
     max_direct_sets: 10
     edges: practical-default
     claim: session-length
+slot_caps:
+  - goal: hypertrophy
+    max_sets: 4
+    edges: practical-default
+    claim: sets-per-movement

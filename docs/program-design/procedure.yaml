@@ -18,6 +18,6 @@ steps:
       - region-left-behind
       - regional-families
   - id: place-sets
-    uses: [hamstring-cover, weekly-frequency, schedule, exercise-order]
+    uses: [hamstring-cover, weekly-frequency, schedule, exercise-order, sets-per-movement, sets-per-exercise]
   - id: change-sets
-    uses: [set-change, pain-path, prior-sets]
+    uses: [set-change, pain-path, prior-sets, sets-per-movement]

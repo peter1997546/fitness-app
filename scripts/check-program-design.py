@@ -123,6 +123,14 @@ class Cap:
 
 
 @dataclass(frozen=True)
+class SlotCap:
+    goal: str
+    max_sets: int
+    edges: str
+    claim: str
+
+
+@dataclass(frozen=True)
 class Option:
     id: str
     min_days: int | None
@@ -158,6 +166,7 @@ class Model:
     bands: tuple
     windows: tuple
     caps: tuple
+    slot_caps: tuple
     tradeoffs: tuple
     coverage: dict
     steps: tuple
@@ -527,8 +536,8 @@ def parse_bands(data, problems):
     windows = []
     caps = []
     if not _mapping(data, "bands.yaml", problems):
-        return bands, windows, caps
-    _extra(data, {"bands", "windows", "session_caps"}, "bands.yaml", problems)
+        return bands, windows, caps, []
+    _extra(data, {"bands", "windows", "session_caps", "slot_caps"}, "bands.yaml", problems)
     raw_bands = data.get("bands")
     if not isinstance(raw_bands, list) or not raw_bands:
         problems.append("bands.yaml: bands must be a non-empty list")
@@ -621,7 +630,30 @@ def parse_bands(data, problems):
                 problems.append(f"{where}: max_direct_sets must be a positive integer")
             elif claim and goal in COVERAGE_GOALS and status in STATUSES and edges in EDGES:
                 caps.append(Cap(goal, status, amount, edges, claim))
-    return bands, windows, caps
+    raw_slots = data.get("slot_caps")
+    slot_caps = []
+    if not isinstance(raw_slots, list) or not raw_slots:
+        problems.append("bands.yaml: slot_caps must be a non-empty list")
+    else:
+        for index, row in enumerate(raw_slots):
+            where = f"slot_caps[{index}]"
+            if not _mapping(row, where, problems):
+                continue
+            _missing(row, {"goal", "max_sets", "edges", "claim"}, where, problems)
+            _extra(row, {"goal", "max_sets", "edges", "claim"}, where, problems)
+            goal = row.get("goal")
+            edges = row.get("edges")
+            claim = _kebab(row.get("claim"), where, problems)
+            amount = row.get("max_sets")
+            if goal not in COVERAGE_GOALS:
+                problems.append(f"{where}: unknown goal")
+            if edges not in EDGES:
+                problems.append(f"{where}: unknown edges")
+            if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+                problems.append(f"{where}: max_sets must be a positive integer")
+            elif claim and goal in COVERAGE_GOALS and edges in EDGES:
+                slot_caps.append(SlotCap(goal, amount, edges, claim))
+    return bands, windows, caps, slot_caps
 
 
 def parse_tradeoffs(data, problems):
@@ -890,7 +922,7 @@ def _duplicates(ids, label, problems):
         seen.add(item)
 
 
-def link_model(muscles, families, claims, bands, windows, caps, tradeoffs, coverage, steps, problems, require_all_goals):
+def link_model(muscles, families, claims, bands, windows, caps, slot_caps, tradeoffs, coverage, steps, problems, require_all_goals):
     muscle_set = set(muscles)
     _duplicates(muscles, "muscle", problems)
     _duplicates([family.id for family in families], "family", problems)
@@ -956,6 +988,9 @@ def link_model(muscles, families, claims, bands, windows, caps, tradeoffs, cover
             cap_found = [cap for cap in caps if cap.goal == goal and cap.status == status]
             if len(cap_found) != 1:
                 problems.append(f"session cap {goal} {status}: need exactly one")
+        slot_found = [item for item in slot_caps if item.goal == goal]
+        if len(slot_found) != 1:
+            problems.append(f"slot cap {goal}: need exactly one")
         for kind in ("reps", "rir"):
             found = [window for window in windows if window.goal == goal and window.kind == kind]
             if len(found) != 1:
@@ -966,6 +1001,8 @@ def link_model(muscles, families, claims, bands, windows, caps, tradeoffs, cover
         _bound_claim(window.claim, window.edges, window.low, window.high, claim_by_id, f"window {window.kind}", problems)
     for cap in caps:
         _bound_claim(cap.claim, cap.edges, cap.max_direct_sets, cap.max_direct_sets, claim_by_id, "session cap", problems)
+    for slot_cap in slot_caps:
+        _bound_claim(slot_cap.claim, slot_cap.edges, slot_cap.max_sets, slot_cap.max_sets, claim_by_id, "slot cap", problems)
     tradeoff_claims = set()
     for tradeoff in tradeoffs:
         tradeoff_claims.add(tradeoff.claim)
@@ -1000,6 +1037,7 @@ def link_model(muscles, families, claims, bands, windows, caps, tradeoffs, cover
         tuple(bands),
         tuple(windows),
         tuple(caps),
+        tuple(slot_caps),
         tuple(tradeoffs),
         coverage,
         tuple(steps),
@@ -1051,7 +1089,11 @@ def example_problems(model, example):
         problems.append(f"{example.name}: missing session cap")
     direct_days = {muscle: set() for muscle in covered.muscles}
     direct_session = {}
+    family_day = {}
     weekly = {muscle: 0 for muscle in model.muscles}
+    slot_cap = next((item for item in model.slot_caps if item.goal == example.goal), None)
+    if slot_cap is None:
+        problems.append(f"{example.name}: missing slot cap")
     for slot in example.slots:
         family = model.families.get(slot.family)
         if family is None:
@@ -1075,6 +1117,13 @@ def example_problems(model, example):
                 weekly[count.muscle] += slot.sets * 2
             elif example.count_indirect and count.halves == 1:
                 weekly[count.muscle] += slot.sets
+        family_day[(slot.day, slot.family)] = family_day.get((slot.day, slot.family), 0) + slot.sets
+    if slot_cap is not None:
+        for (day, family_id), sets in family_day.items():
+            if sets > slot_cap.max_sets:
+                problems.append(
+                    f"{example.name}: day {day} {family_id} exceeds the slot cap"
+                )
     if cap is not None:
         for (day, muscle), sets in direct_session.items():
             if sets > cap.max_direct_sets:
@@ -1136,7 +1185,7 @@ def evaluate(parts, examples, docs, allow_example_urls, require_all_goals):
     problems = []
     claims = parse_claims(parts["claims"], problems, allow_example_urls)
     muscles, families = parse_families(parts["families"], problems)
-    bands, windows, caps = parse_bands(parts["bands"], problems)
+    bands, windows, caps, slot_caps = parse_bands(parts["bands"], problems)
     tradeoffs = parse_tradeoffs(parts["tradeoffs"], problems)
     coverage = parse_coverage(parts["coverage"], problems)
     steps = parse_steps(parts["steps"], problems)
@@ -1152,6 +1201,7 @@ def evaluate(parts, examples, docs, allow_example_urls, require_all_goals):
         bands,
         windows,
         caps,
+        slot_caps,
         tradeoffs,
         coverage,
         steps,
@@ -1294,6 +1344,14 @@ def _bundle():
                 "claim": "session-quality",
             },
         ],
+        "slot_caps": [
+            {
+                "goal": "hypertrophy",
+                "max_sets": 4,
+                "edges": "practical-default",
+                "claim": "session-quality",
+            }
+        ],
     }
     def option(option_id, improves, costs, min_days=None, max_days=None):
         row = {"id": option_id, "improves": improves, "costs": costs}
@@ -1409,6 +1467,13 @@ def _expect(label, problems, snippet):
 def self_test():
     parts, examples, docs = _bundle()
     assert evaluate(parts, examples, docs, True, False) == []
+    crowded = copy.deepcopy(examples)
+    crowded[0][1]["slots"][0]["sets"] = 5
+    _expect(
+        "slot",
+        evaluate(parts, crowded, docs, True, False),
+        "exceeds the slot cap",
+    )
     missing_source = copy.deepcopy(parts)
     missing_source["claims"]["claims"][1]["sources"] = []
     _expect(

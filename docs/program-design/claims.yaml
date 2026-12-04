@@ -255,7 +255,7 @@ claims:
     measured: Ultrasound, CT, MRI, or biopsy of the site.
     number: Slope 0.24 percent per set at a mean of 12.25 fractional sets, interval 0.15 to 0.33. Smallest detectable effect 2.05 percent. Tiers are 4, then 5 to 10, 11 to 18, 19 to 29, 30 to 42, and 43 or more is unclear.
     what_else: The tiers are distances between detectable increments, not personal prescriptions. Trained studies sometimes show 12 to 20 sets matching more than 20 for the quads and biceps. Schoenfeld 2019 still found more thigh and arm thickness at the high end than at 6 to 9 weekly sets.
-    bound: The practical band for a trained lifter with no log starts near 6 to 10 direct sets and stays inside 6 to 18. It does not start at 30.
+    bound: The practical weekly band is 4 to 18 direct sets. With no log, start one family at 2 to 4 sets in a session. Do not put 6 sets of that family in one session to chase a higher weekly count.
     falsifier: A trained-only model whose interval includes zero through 30 fractional sets.
     sources:
       - title: The Resistance Training Dose Response
@@ -536,6 +536,41 @@ claims:
     falsifier: The product decides a complete physique week may omit arms and rear delts.
     constraint_note: The user required a full movement menu. One label per muscle is not the menu. Arms, quads, hamstrings, and the back each keep the families that load different regions.
     sources: []
+  - id: sets-per-movement
+    statement: One family stays at or below 4 sets in one session. A second member of that family on the same day does not reset the count.
+    grade: product-constraint
+    disposition: hard-rule
+    goal: hypertrophy
+    population: not one trial of a 4-set cap
+    comparison: Six sets of one movement in one session, versus 2 to 4 sets and another day when the week needs more.
+    measured: not a quality score from a trial
+    number: none
+    what_else: Krieger 2010 did not find a clear hypertrophy difference between 2 to 3 sets per exercise and 4 to 6. Schoenfeld 2019 had supervised trained men complete 5 sets per exercise. Five sets can be finished. It is not the default for a normal session.
+    bound: Do not schedule more than 4 sets of one family on one day. Weekly sets above 4 come from another day or from another family.
+    falsifier: The product decides a normal session may schedule 6 sets of one movement.
+    constraint_note: The user said a normal person does not keep 6 high-quality sets of one movement. The previous examples put 6 sets on one family, and the next program copied that.
+    sources: []
+  - id: sets-per-exercise
+    statement: Two or three sets per exercise were the step up from one set. Four to six sets did not clearly beat two or three.
+    grade: experimental
+    disposition: tradeoff
+    goal: hypertrophy
+    population: Krieger 2010 used 8 studies. Schoenfeld 2019 finished with 34 trained men, mean training age about 4 years.
+    comparison: Sets per exercise, not weekly sets per muscle. Schoenfeld compared 1, 3, and 5 sets of each of seven exercises, taken to momentary concentric failure.
+    measured: Hypertrophy effect sizes in the meta-analysis. Ultrasound thickness in the 2019 trial.
+    number: Four to six sets versus two to three differed by 0.10, interval -0.09 to 0.30, p = 0.29. Multiple sets versus one set differed by 0.10, interval 0.02 to 0.19, p = 0.016.
+    what_else: The 2019 high group trained about 68 minutes. The three-set group trained about 40 minutes. Thickness favored the higher volumes over one set at the elbow flexors, mid-thigh, and lateral thigh. Five versus three was not a uniform significant result. The trial did not score set 6.
+    bound: The default slot is 2 to 4 sets. Five sets remains a studied condition for supervised trained men. It is not the number a normal week copies onto every movement.
+    falsifier: A trial where sets 5 and 6 of the same movement match the reps and load of sets 1 to 3 and grow more muscle than stopping at 4 and adding a day.
+    sources:
+      - title: Single vs. multiple sets of resistance exercise for muscle hypertrophy
+        year: 2010
+        url: https://pubmed.ncbi.nlm.nih.gov/20300012/
+        access: abstract-only
+      - title: Resistance training volume enhances muscle hypertrophy but not strength in trained men
+        year: 2019
+        url: https://vuir.vu.edu.au/42280/1/Resistance%20Training%20Volume%20Enhances%20Muscle%20Hypertrophy%20but%20Not%20Strength%20in%20Trained%20Men.pdf
+        access: full-text
   - id: set-change
     statement: Add or remove sets from the logged member of one family. Hold sets while that member is still adding a rep or load.
     grade: product-constraint
@@ -546,7 +581,7 @@ claims:
     measured: The bounding trials measured muscle size. They did not assign this two-week rule.
     number: none
     what_else: Scarpelli found a fixed 22 could be the wrong change versus a lifter's own log. Barsuhn found plus 30 percent and plus 60 percent did not beat keeping the logged sets. Soreness and recovery scores did not beat a fixed plan. The two-week count is a logging rule so one noisy week does not move the sets.
-    bound: Add one set after two stalled weeks, and only while the family is under the high end of its band. Remove one set after two weeks of falling reps or load, or immediately when the planned sets are not completed. Pain that changes the path removes the member now.
+    bound: Add one set after two stalled weeks, and only while that family is under 4 sets on that day and under the high end of its weekly band. When the day is already at 4, add the set on another day, or hold if no day is left. Remove one set after two weeks of falling reps or load, or immediately when the planned sets are not completed. Pain that changes the path removes the member now.
     falsifier: A trial where a larger automatic jump, or a soreness score, beats this small step on imaging.
     constraint_note: The logged member is the one member of the family whose load and reps are written down. It is not a special barbell lift.
     sources: []
