@@ -85,13 +85,18 @@ families:
     display: Horizontal press
     joint_actions: [shoulder_horizontal_adduction, elbow_extension]
     body_position: torso level
-    primary_muscles: [mid-chest, front-delts]
-    secondary_muscles: [triceps-lateral]
+    primary_muscles: [mid-chest, upper-chest, front-delts]
+    secondary_muscles: [lower-chest, triceps-lateral]
     counts:
       - muscle: mid-chest
         share: 1
+      - muscle: upper-chest
+        share: 1
       - muscle: front-delts
         share: 1
+      - muscle: lower-chest
+        share: 0.5
+        claim: fractional-sets
       - muscle: triceps-lateral
         share: 0.5
         claim: fractional-sets
@@ -168,12 +173,18 @@ families:
     joint_actions: [shoulder_flexion, elbow_extension]
     body_position: torso inclined
     primary_muscles: [upper-chest, front-delts]
-    secondary_muscles: [triceps-lateral]
+    secondary_muscles: [mid-chest, lower-chest, triceps-lateral]
     counts:
       - muscle: upper-chest
         share: 1
       - muscle: front-delts
         share: 1
+      - muscle: mid-chest
+        share: 0.5
+        claim: fractional-sets
+      - muscle: lower-chest
+        share: 0.5
+        claim: fractional-sets
       - muscle: triceps-lateral
         share: 0.5
         claim: fractional-sets
@@ -313,10 +324,16 @@ families:
     joint_actions: [shoulder_horizontal_adduction, elbow_extension]
     body_position: torso declined
     primary_muscles: [lower-chest]
-    secondary_muscles: [front-delts, triceps-lateral]
+    secondary_muscles: [mid-chest, upper-chest, front-delts, triceps-lateral]
     counts:
       - muscle: lower-chest
         share: 1
+      - muscle: mid-chest
+        share: 0.5
+        claim: fractional-sets
+      - muscle: upper-chest
+        share: 0.5
+        claim: fractional-sets
       - muscle: front-delts
         share: 0.5
         claim: fractional-sets

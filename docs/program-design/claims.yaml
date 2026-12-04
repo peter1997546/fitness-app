@@ -293,7 +293,7 @@ claims:
     measured: Model fit for size and strength, not fiber recruitment.
     number: For hypertrophy volume, 2 times log Bayes factor was 9.48 against counting indirect sets as one and 10.29 against ignoring them. For strength volume the figures were 18.21 and 45.96.
     what_else: The authors call 0.5 a heuristic. The right weight can differ by exercise, rep range, and training age.
-    bound: Example weeks count the half-set. A press adds half a set to the lateral triceps head. A pull or row adds half a set to the biceps. A horizontal row adds half a set to the rear delts and a full set to both mid-back and upper-back. A half-set does not replace a direct family. Do not list hamstrings, abs, or spinal erectors on the squat. Those are stabilizers here, not a hypertrophy target.
+    bound: Example weeks count the half-set. A flat press counts a full set for the mid chest and the upper chest, and half a set for the lower chest. An incline press counts a full set for the upper chest and half a set for the mid and lower chest. A decline press counts a full set for the lower chest and half a set for the mid and upper chest. A press also adds half a set to the lateral triceps head. A pull or row adds half a set to the biceps. A horizontal row adds half a set to the rear delts and a full set to both mid-back and upper-back. A half-set does not replace a direct family. Do not list hamstrings, abs, or spinal erectors on the squat. Those are stabilizers here, not a hypertrophy target.
     falsifier: A re-fit where another weight beats 0.5 by a Bayes factor the authors would call strong.
     sources:
       - title: The Resistance Training Dose Response
@@ -531,7 +531,7 @@ claims:
     comparison: Satisfying the latest single number, versus filling every budget the blocks deposit into.
     measured: The example weeks after primary and secondary deposits.
     number: none
-    what_else: Chest is upper and mid in every week, and lower only when the push day still has room inside 22 sets. Triceps are the long head and the lateral head. The medial head is not a separate budget. One horizontal row fills both mid-back and upper-back because a second row does not fit the day.
+    what_else: A press angle biases one chest region and still counts the other two. The chest group counts each of those sets once, because adding the three region totals would count the same press again. Decline is a direct lower-chest family from 5 days, not the only lower-chest sets. Triceps are the long head and the lateral head. The medial head is not a separate budget. One horizontal row fills both mid-back and upper-back because a second row does not fit the day.
     bound: Count primary and secondary deposits together. Check the subdivision, the group, the day total, and the day muscle total in the same week. Do not drop a budget because another number was set last.
     falsifier: The product decides a week can pass on the day total alone.
     constraint_note: The user said the muscle groups, their subdivisions, the weekly capacities, the day totals, and the primary and secondary muscles all exist at the same time.

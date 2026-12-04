@@ -132,6 +132,7 @@ class GroupBand:
     high: int
     edges: str
     claim: str
+    account: str = "sum"
 
 
 @dataclass(frozen=True)
@@ -733,7 +734,7 @@ def parse_bands(data, problems):
             if not _mapping(row, where, problems):
                 continue
             _missing(row, {"goal", "status", "group", "muscles", "low", "high", "edges", "claim"}, where, problems)
-            _extra(row, {"goal", "status", "group", "muscles", "low", "high", "edges", "claim"}, where, problems)
+            _extra(row, {"goal", "status", "group", "muscles", "low", "high", "edges", "claim", "account"}, where, problems)
             goal = row.get("goal")
             status = row.get("status")
             edges = row.get("edges")
@@ -755,8 +756,12 @@ def parse_bands(data, problems):
                 problems.append(f"{where}: unknown status")
             if edges not in EDGES:
                 problems.append(f"{where}: unknown edges")
-            if bounds and claim and group and muscle_ids and goal in COVERAGE_GOALS and status in STATUSES and edges in EDGES:
-                group_bands.append(GroupBand(goal, status, group, tuple(muscle_ids), bounds[0], bounds[1], edges, claim))
+            account = row.get("account", "sum")
+            if account not in {"sum", "once"}:
+                problems.append(f"{where}: account must be sum or once")
+                account = ""
+            if bounds and claim and group and muscle_ids and account and goal in COVERAGE_GOALS and status in STATUSES and edges in EDGES:
+                group_bands.append(GroupBand(goal, status, group, tuple(muscle_ids), bounds[0], bounds[1], edges, claim, account))
     return bands, windows, caps, slot_caps, session_totals, group_bands
 
 
@@ -1287,6 +1292,28 @@ def _bound_claim(claim_id, edges, low, high, claim_by_id, where, problems):
             problems.append(f"{where}: claim number does not contain the bounds")
 
 
+def _group_sets(group, example, model, members, weekly):
+    if group.account != "once":
+        return sum(weekly[muscle] / 2 for muscle in members)
+    member_set = set(members)
+    total = 0
+    for slot in example.slots:
+        family = model.families.get(slot.family)
+        if family is None:
+            continue
+        shares = []
+        for count in family.counts:
+            if count.muscle not in member_set:
+                continue
+            if count.halves == 2:
+                shares.append(1)
+            elif example.count_indirect and count.halves == 1:
+                shares.append(0.5)
+        if shares:
+            total += slot.sets * max(shares)
+    return total
+
+
 def example_problems(model, example):
     problems = []
     covered = model.coverage.get(example.goal)
@@ -1424,7 +1451,7 @@ def example_problems(model, example):
         members = [muscle for muscle in group.muscles if muscle in applicable]
         if not members:
             continue
-        total = sum(weekly[muscle] / 2 for muscle in members)
+        total = _group_sets(group, example, model, members, weekly)
         if total < group.low or total > group.high:
             problems.append(
                 f"{example.name}: {group.group} weekly sets {total} outside {group.low}-{group.high}"
