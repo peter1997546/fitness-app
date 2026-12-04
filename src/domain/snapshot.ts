@@ -266,7 +266,7 @@ function parsePlan(value: unknown, program: Program): Plan | null {
   });
   if (!made.ok) return null;
   const week = parseStoredWeek(value.week, program);
-  if (!week) return null;
+  if (!week || week.dayCount !== made.brief.dayCount) return null;
   return { brief: made.brief, week };
 }
 

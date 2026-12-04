@@ -233,6 +233,17 @@ test("version 1 with an unknown week uses the example 4-day plan", () => {
   );
 });
 
+test("a stored week whose day count disagrees with the brief drops the plan", () => {
+  const state = adoptPlan(initialState(program), planFor(4));
+  const raw = jsonOf(state);
+  const plan = raw.plan;
+  if (!isRecord(plan)) throw new Error("plan");
+  plan.dayCount = 3;
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.plan, null);
+  assert.deepEqual(parsed.movements, state.movements);
+});
+
 test("an invalid stored week drops the plan and keeps movements", () => {
   const state = adoptPlan(initialState(program), planFor(4));
   const raw = jsonOf(state);
