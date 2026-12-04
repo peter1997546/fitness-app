@@ -13,7 +13,7 @@ slots:
   vertical_pull:
     bucket: lats
     role: compound
-    sets: 8
+    sets: 6
     reps: [6, 10]
     rir: [2, 3]
     rest_sec: [120, 180]
@@ -24,7 +24,7 @@ slots:
   straight_arm:
     bucket: lats
     role: isolation
-    sets: 2
+    sets: 4
     reps: [10, 15]
     rir: [1, 2]
     rest_sec: [60, 90]
@@ -150,7 +150,7 @@ days:
   - id: upper_a
     assignments:
       - slot: vertical_pull
-        sets: 4
+        sets: 3
         exercise: lat_pulldown
       - slot: straight_arm
         sets: 2
@@ -190,8 +190,11 @@ days:
   - id: upper_b
     assignments:
       - slot: vertical_pull
-        sets: 4
+        sets: 3
         exercise: lat_pulldown
+      - slot: straight_arm
+        sets: 2
+        exercise: straight_arm_pulldown
       - slot: lateral_raise
         sets: 4
         exercise: dumbbell_lateral_raise

@@ -169,3 +169,43 @@ Kinoshita M 等人. Triceps surae muscle hypertrophy is greater after standing v
 URL: https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1272106/full
 
 Supports: 未受過訓練的成人，12 週、一腿站姿提踵、另一腿坐姿提踵。外側腓腸 +12.4% 對 +1.7%。內側腓腸 +9.2% 對 +0.6%。比目魚肌 +2.1% 對 +2.9%，沒有差異。坐姿提踵的腓腸肌沒有顯著增長。
+
+## difonza2026lat
+
+Di Fonza and colleagues. Electromyographic Analysis of Latissimus Dorsi Activation During Common Resistance Training Exercises: A Narrative Review. Journal of Functional Morphology and Kinesiology. The review's search closed on 10 March 2026.
+
+URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC13510307/
+
+Supports: 23 篇肌電研究。下拉的握距對背闊振幅不一致。坐姿划船較窄的握、以及較低的肩外展角，各自對應較高的背闊振幅。較高的外展角對應斜方肌與後三角振幅較高。回顧寫明沒有縱向的肥大結果。
+
+## nct07360236
+
+ClinicalTrials.gov NCT07360236. Determining the Effect of Shoulder Flexion Angle on Latissimus Dorsi and Forearm Flexor Hypertrophy. University of British Columbia. The registry page listed the study as not yet recruiting and posted no results.
+
+URL: https://clinicaltrials.gov/study/NCT07360236
+
+Supports: 沒有結果。登記的假設是下拉有較多下段背闊肥大，划船有較多上段背闊肥大。
+
+## posteriordeltemg
+
+Analysis of anterior, middle and posterior deltoid activation during single and multijoint exercises. PubMed 24947920.
+
+URL: https://pubmed.ncbi.nlm.nih.gov/24947920/
+
+Supports: 12 名至少訓練 1 年的男性。反向飛鳥機的後三角激活高於坐姿划船與斜向高位下拉，P = 0.001。中束在反向飛鳥與坐姿划船都高於斜向高位下拉。這是表面肌電。
+
+## botton2013delt
+
+Botton CE, Wilhelm EN, Ughini CC, Pinto RS, Lima CS. Electromyographical analysis of the deltoid between different strength training exercises. Medicina Sportiva. 2013;17(2):67-71.
+
+URL: https://medicinasportiva.pl/new/pliki/ms_2013_02_03_Botton.pdf
+
+Supports: 8 名有訓練經驗的男性，10RM。後三角振幅在反向飛鳥、斜向高位下拉、坐姿划船大約是最大自主收縮的 90%、58% 與 54%。摘要寫這三個之間 P > 0.05。反向飛鳥高於其餘受測動作。
+
+## israetel2024rear
+
+Renaissance Periodization. Complete Rear Delt Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/rear-delt-hypertrophy-training-tips
+
+Supports: 訓練約 3 到 7 年的人，後三角 MV 0 到 4、MEV 0 到 4、MAV 4 到 12、MRV 12 到 20。MV 可以是 0，因為背部訓練已經提供刺激，尤其是較窄的握與較深的伸展。纜繩面拉列在主要後三角動作。頁面沒有把每一組划船加成 0.5。
