@@ -7,12 +7,18 @@ import {
   assertSafeGitCommands,
   chooseReleaseApk,
   chooseSdk,
+  claimBuildRoot,
   declaredNdkVersion,
+  emittedNativeObject,
+  fittingNativeRoots,
   gitFetchArgs,
   gradleReleaseArgs,
   loadPins,
   localPropertiesText,
   missingTools,
+  nativeBuildReport,
+  nativeFixtures,
+  nativeObjectPaths,
   ndkVersionInCatalog,
   nodeMeetsMinimum,
   packagesFromInventory,
@@ -27,6 +33,7 @@ import {
   requiredSdkPackages,
   windowsBatchCommand,
   windowsCmdLaunch,
+  withDiskFilenames,
   shouldFetchBeforeUpdate,
   sdkmanagerInvocation,
 } from "./plan.mjs";
@@ -83,6 +90,7 @@ test("pins name the APK path, the default ABI, and platforms;android-37.0", () =
   assert.equal(pins.nodeMajorMin, 22);
   assert.equal(pins.jdkMajor, 17);
   assert.equal(pins.toolchainDir, ".toolchain");
+  assert.equal(pins.android.cmakeObjectPathMax, 250);
 });
 
 test("loadPins rejects the unversioned android-37 package id", () => {
@@ -109,17 +117,19 @@ test("JDK major comes from the java version string", () => {
 
 test("the default ABI is arm64-v8a and one override is accepted", () => {
   assert.equal(planAbi([], pins).abi, "arm64-v8a");
-  assert.deepEqual(gradleReleaseArgs(planAbi([], pins).abi), [
+  assert.deepEqual(gradleReleaseArgs(planAbi([], pins).abi, pins.android), [
     "assembleRelease",
     "-PreactNativeArchitectures=arm64-v8a",
+    "-Pexpo.android.cmakeObjectPathMax=250",
   ]);
   for (const abi of ["armeabi-v7a", "x86", "x86_64"]) {
     const plan = planAbi([abi], pins);
     assert.equal(plan.ok, true);
     assert.equal(plan.abi, abi);
-    assert.deepEqual(gradleReleaseArgs(abi), [
+    assert.deepEqual(gradleReleaseArgs(abi, pins.android), [
       "assembleRelease",
       `-PreactNativeArchitectures=${abi}`,
+      "-Pexpo.android.cmakeObjectPathMax=250",
     ]);
   }
 });
@@ -429,11 +439,11 @@ test("sdkmanager receives y on the JVM stdin and the exact platform package", ()
   assert.equal(quoteCmd("plain"), "plain");
   const batch = windowsBatchCommand(
     "C:\\Users\\A B\\gradlew.bat",
-    ["assembleRelease", "-PreactNativeArchitectures=arm64-v8a"],
+    gradleReleaseArgs("arm64-v8a", pins.android),
   );
   assert.equal(
     batch,
-    "\"\"C:\\Users\\A B\\gradlew.bat\" assembleRelease -PreactNativeArchitectures=arm64-v8a\"",
+    "\"\"C:\\Users\\A B\\gradlew.bat\" assembleRelease -PreactNativeArchitectures=arm64-v8a -Pexpo.android.cmakeObjectPathMax=250\"",
   );
 });
 
@@ -528,11 +538,11 @@ test("cmd executes the batch file and its arguments", () => {
   assert.equal(npm, `${reportedNpm} ci`);
   const gradle = commandSeenByCmd(windowsCmdLaunch(windowsBatchCommand(
     String.raw`C:\Users\A B\gradlew.bat`,
-    ["assembleRelease", "-PreactNativeArchitectures=arm64-v8a"],
+    gradleReleaseArgs("arm64-v8a", pins.android),
   )));
   assert.equal(
     gradle,
-    String.raw`"C:\Users\A B\gradlew.bat" assembleRelease -PreactNativeArchitectures=arm64-v8a`,
+    String.raw`"C:\Users\A B\gradlew.bat" assembleRelease -PreactNativeArchitectures=arm64-v8a -Pexpo.android.cmakeObjectPathMax=250`,
   );
 });
 
@@ -541,6 +551,9 @@ test("batch launches pass the cmd line through windowsCmdLaunch", () => {
   assert.equal(build.includes('spawnSync("cmd.exe"'), false);
   assert.match(build, /windowsCmdLaunch\(/);
   assert.match(build, /windowsVerbatimArguments: launch\.windowsVerbatimArguments/);
+  assert.match(build, /fittingNativeRoots\(/);
+  assert.match(build, /gradleReleaseArgs\(abiPlan\.abi, pins\.android\)/);
+  assert.match(build, /syncBuildTree\(checkout, claimed\)/);
   const fetchText = fs.readFileSync(path.join(here, "fetch.mjs"), "utf8");
   assert.equal(fetchText.includes('spawnSync("cmd.exe"'), false);
   assert.equal(fetchText.includes("windowsCmdLaunch("), false);
@@ -558,4 +571,71 @@ test("a double-clicked cmd window stays open until a keypress", () => {
     assert.ok(powershell >= 0 && save > powershell);
     assert.ok(detect > save && pause > detect && exit > pause);
   }
+});
+
+const reportedCheckout = String.raw`C:\Users\user\Downloads\github-fitness-app\fitness-app`;
+
+test("the reported worklets directory is longer than Ninja can create", () => {
+  const worklets = nativeFixtures().find((fixture) => fixture.id === "worklets-library");
+  const paths = nativeObjectPaths(reportedCheckout, "arm64-v8a", worklets);
+  const marker = String.raw`C_\Users\user\Downloads\github-fitness-app\fitness-app\node_modules\react-native-worklets\Common\cpp`;
+  const at = paths.plain.lastIndexOf(marker);
+  assert.ok(at > 0);
+  const mkdirDir = paths.plain.slice(0, at + marker.length);
+  assert.ok(mkdirDir.length > 259);
+  assert.equal(emittedNativeObject(paths.plain, paths.hashed, 1024), paths.plain);
+  const kept = nativeBuildReport(reportedCheckout, "arm64-v8a", 1024);
+  assert.equal(kept.fits, false);
+});
+
+test("object path max 250 at the checkout still cannot build gesture handler", () => {
+  const kept = nativeBuildReport(reportedCheckout, "arm64-v8a", 250);
+  assert.equal(kept.fits, false);
+  assert.equal(kept.longest.id, "gesture-autolink");
+  const shortenedOnly = fittingNativeRoots({
+    checkout: reportedCheckout,
+    abi: "arm64-v8a",
+    objectPathMax: 1024,
+    candidates: [String.raw`C:\fa`],
+  });
+  assert.deepEqual(shortenedOnly, []);
+});
+
+test("the release build moves a long checkout to a short root and keeps object paths under 259", () => {
+  const roots = fittingNativeRoots({
+    checkout: reportedCheckout,
+    abi: "arm64-v8a",
+    objectPathMax: pins.android.cmakeObjectPathMax,
+  });
+  assert.equal(roots[0], String.raw`C:\fa`);
+  const report = nativeBuildReport(roots[0], "arm64-v8a", 250);
+  assert.equal(report.fits, true);
+  for (const row of report.rows) {
+    assert.ok(row.depLength <= 259, `${row.id} ${row.depLength}`);
+  }
+  const gesture = report.rows.find((row) => row.id === "gesture-autolink");
+  assert.ok(gesture.plain.length > 250);
+  assert.equal(gesture.emitted, gesture.hashed);
+  assert.equal(nativeBuildReport(roots[0], "armeabi-v7a", 250).fits, true);
+  const claimed = claimBuildRoot(reportedCheckout, roots, (dir) => (
+    path.win32.normalize(dir).toLowerCase() === String.raw`c:\fa` ? "other" : "missing"
+  ));
+  assert.equal(claimed, String.raw`C:\fb`);
+  assert.equal(
+    claimBuildRoot(reportedCheckout, [reportedCheckout], () => "other"),
+    reportedCheckout,
+  );
+});
+
+test("a longer source filename replaces the fixture used for the path check", () => {
+  const fixtures = nativeFixtures();
+  const next = withDiskFilenames(fixtures, {
+    "react-native-gesture-handler": [
+      "shared/shadowNodes/react/renderer/components/rngesturehandler_codegen/RNGestureHandlerDetectorShadowNodeAndExtraCharacters.cpp",
+    ],
+  });
+  const gesture = next.find((fixture) => fixture.id === "gesture-autolink");
+  assert.match(gesture.source.at(-1), /ExtraCharacters\.cpp$/);
+  const report = nativeBuildReport(String.raw`C:\fa`, "arm64-v8a", 250, next);
+  assert.equal(report.fits, true);
 });

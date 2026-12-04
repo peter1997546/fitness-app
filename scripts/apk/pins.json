@@ -17,6 +17,7 @@
     "platformTools": "platform-tools",
     "cmake": "cmake;3.22.1",
     "cmakeDir": "3.22.1",
+    "cmakeObjectPathMax": 250,
     "platformAlias": {
       "name": "android-37",
       "target": "android-37.0"

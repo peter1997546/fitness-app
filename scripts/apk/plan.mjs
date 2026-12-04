@@ -30,6 +30,7 @@ export function loadPins(raw) {
     "platformTools",
     "cmake",
     "cmakeDir",
+    "cmakeObjectPathMax",
     "platformAlias",
   ];
   for (const key of androidKeys) {
@@ -42,6 +43,10 @@ export function loadPins(raw) {
   }
   if (pins.android.platformAlias.name === pins.android.platformAlias.target) {
     throw new Error("The platform alias must point at a different directory.");
+  }
+  const objectPathMax = pins.android.cmakeObjectPathMax;
+  if (!Number.isInteger(objectPathMax) || objectPathMax < 128) {
+    throw new Error("android.cmakeObjectPathMax must be an integer of at least 128.");
   }
   return pins;
 }
@@ -360,8 +365,15 @@ export function missingTools(plan) {
   return missing;
 }
 
-export function gradleReleaseArgs(abi) {
-  return ["assembleRelease", `-PreactNativeArchitectures=${abi}`];
+export function gradleReleaseArgs(abi, android) {
+  if (android == null || !Number.isInteger(android.cmakeObjectPathMax)) {
+    throw new Error("Gradle release args need android.cmakeObjectPathMax.");
+  }
+  return [
+    "assembleRelease",
+    `-PreactNativeArchitectures=${abi}`,
+    `-Pexpo.android.cmakeObjectPathMax=${android.cmakeObjectPathMax}`,
+  ];
 }
 
 export function chooseReleaseApk(names) {
@@ -417,4 +429,201 @@ export function sdkmanagerInvocation({ sdkmanager, javaExe, sdkRoot, extraArgs }
     ],
     input: `${"y\n".repeat(200)}`,
   };
+}
+
+const CXX_VARIANT = "RelWithDebInfo";
+const CXX_HASH = "283a4s12";
+const OBJECT_HASH = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+export const WINDOWS_PATH_LIMIT = 259;
+
+const NATIVE_FIXTURES = [
+  {
+    id: "worklets-library",
+    packageName: "react-native-worklets",
+    cxx: ["node_modules", "react-native-worklets", "android"],
+    autolink: null,
+    target: "worklets",
+    source: [
+      "node_modules",
+      "react-native-worklets",
+      "Common",
+      "cpp",
+      "worklets",
+      "NativeModules",
+      "WorkletsModuleProxyInitializer.cpp",
+    ],
+  },
+  {
+    id: "reanimated-autolink",
+    packageName: "react-native-reanimated",
+    cxx: ["android", "app"],
+    autolink: "rnreanimated",
+    target: "react_codegen_rnreanimated",
+    source: [
+      "node_modules",
+      "react-native-reanimated",
+      "Common",
+      "NativeView",
+      "react",
+      "renderer",
+      "components",
+      "rnreanimated",
+      "REASharedTransitionBoundaryShadowNode.cpp",
+    ],
+  },
+  {
+    id: "gesture-autolink",
+    packageName: "react-native-gesture-handler",
+    cxx: ["android", "app"],
+    autolink: "rngesturehandler_codegen",
+    target: "react_codegen_rngesturehandler_codegen",
+    source: [
+      "node_modules",
+      "react-native-gesture-handler",
+      "shared",
+      "shadowNodes",
+      "react",
+      "renderer",
+      "components",
+      "rngesturehandler_codegen",
+      "RNGestureHandlerDetectorShadowNode.cpp",
+    ],
+  },
+  {
+    id: "screens-autolink",
+    packageName: "react-native-screens",
+    cxx: ["android", "app"],
+    autolink: "rnscreens",
+    target: "react_codegen_rnscreens",
+    source: [
+      "node_modules",
+      "react-native-screens",
+      "common",
+      "cpp",
+      "react",
+      "renderer",
+      "components",
+      "rnscreens",
+      "RNSScreenStackHeaderSubviewShadowNode.cpp",
+    ],
+  },
+  {
+    id: "safe-area-autolink",
+    packageName: "react-native-safe-area-context",
+    cxx: ["android", "app"],
+    autolink: "safeareacontext",
+    target: "react_codegen_safeareacontext",
+    source: [
+      "node_modules",
+      "react-native-safe-area-context",
+      "common",
+      "cpp",
+      "react",
+      "renderer",
+      "components",
+      "safeareacontext",
+      "RNCSafeAreaViewShadowNode.cpp",
+    ],
+  },
+];
+
+function winJoin(...parts) {
+  return path.win32.join(...parts);
+}
+
+function normalizeWin(file) {
+  return path.win32.normalize(file);
+}
+
+export function nativeFixtures() {
+  return NATIVE_FIXTURES.map((fixture) => ({
+    ...fixture,
+    cxx: fixture.cxx.slice(),
+    source: fixture.source.slice(),
+  }));
+}
+
+export function nativeObjectPaths(root, abi, fixture) {
+  const checkout = normalizeWin(root);
+  const cxxParts = [checkout, ...fixture.cxx, ".cxx", CXX_VARIANT, CXX_HASH, abi];
+  if (fixture.autolink) cxxParts.push(`${fixture.autolink}_autolinked_build`);
+  const cxx = winJoin(...cxxParts);
+  const source = winJoin(checkout, ...fixture.source);
+  const mirrored = `${source[0]}_${source.slice(2)}`;
+  const plain = `${winJoin(cxx, "CMakeFiles", `${fixture.target}.dir`, mirrored)}.o`;
+  const filename = fixture.source[fixture.source.length - 1];
+  const hashed = `${winJoin(cxx, "CMakeFiles", `${fixture.target}.dir`, OBJECT_HASH, filename)}.o`;
+  return { id: fixture.id, plain, hashed };
+}
+
+export function emittedNativeObject(plain, hashed, objectPathMax) {
+  if (plain.length <= objectPathMax) return plain;
+  if (hashed.length <= objectPathMax) return hashed;
+  return plain;
+}
+
+export function nativeBuildReport(root, abi, objectPathMax, fixtures = NATIVE_FIXTURES) {
+  const rows = fixtures.map((fixture) => {
+    const paths = nativeObjectPaths(root, abi, fixture);
+    const emitted = emittedNativeObject(paths.plain, paths.hashed, objectPathMax);
+    return {
+      id: paths.id,
+      plain: paths.plain,
+      hashed: paths.hashed,
+      emitted,
+      depLength: emitted.length + 2,
+    };
+  });
+  const longest = rows.reduce((best, row) => (row.depLength > best.depLength ? row : best));
+  return {
+    fits: rows.every((row) => row.depLength <= WINDOWS_PATH_LIMIT),
+    longest,
+    rows,
+  };
+}
+
+export function shortBuildRoots(checkout) {
+  const root = path.win32.parse(normalizeWin(checkout)).root.replace(/\\$/, "");
+  if (!/^[A-Za-z]:$/.test(root)) return [];
+  return ["fa", "fb", "fc", "fd"].map((name) => `${root}\\${name}`);
+}
+
+export function fittingNativeRoots({ checkout, abi, objectPathMax, candidates, fixtures }) {
+  const extras = candidates || shortBuildRoots(checkout);
+  const roots = [normalizeWin(checkout)];
+  for (const candidate of extras) {
+    const normalized = normalizeWin(candidate);
+    if (!roots.some((root) => root.toLowerCase() === normalized.toLowerCase())) {
+      roots.push(normalized);
+    }
+  }
+  return roots.filter((root) => nativeBuildReport(root, abi, objectPathMax, fixtures).fits);
+}
+
+export function claimBuildRoot(checkout, roots, inspect) {
+  const home = normalizeWin(checkout).toLowerCase();
+  for (const root of roots) {
+    if (normalizeWin(root).toLowerCase() === home) return normalizeWin(root);
+    const state = inspect(root);
+    if (state === "missing" || state === "ours") return normalizeWin(root);
+  }
+  return null;
+}
+
+export function withDiskFilenames(fixtures, filesByPackage) {
+  return fixtures.map((fixture) => {
+    const files = filesByPackage[fixture.packageName] || [];
+    let source = fixture.source;
+    let best = source[source.length - 1].length;
+    for (const rel of files) {
+      const parts = String(rel).split(/[\\/]/).filter(Boolean);
+      const base = parts[parts.length - 1];
+      if (!base || base.length <= best) continue;
+      if (!base.endsWith(".cpp") && !base.endsWith(".cc") && !base.endsWith(".cxx")) continue;
+      best = base.length;
+      source = ["node_modules", fixture.packageName, ...parts];
+    }
+    return { ...fixture, cxx: fixture.cxx.slice(), source };
+  });
 }
