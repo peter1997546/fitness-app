@@ -43,7 +43,7 @@
 8. 每個家族指定一個記錄成員。只在那個成員上記負荷和次數。
 9. 進階用雙重進階。次數走到該欄位的上緣，再加重，次數回到下緣。
 
-`examples/three-day-push-pull-legs.yaml` 和 `examples/four-day-upper-lower.yaml` 是兩個輸入下的說明週。它們不是這個人的預設。
+`examples/three-day-push-pull-legs.yaml`、`examples/four-day-upper-lower.yaml` 和 `examples/five-day-push-pull-legs-upper-lower.yaml` 是三個輸入下的說明週。它們不是這個人的預設。五天那週的輸入是 trained、沒有各家族的近期組數、沒有會改變路徑的疼痛、每堂 60 分鐘。
 
 ## 每週結束後改組數
 

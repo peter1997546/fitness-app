@@ -11,7 +11,7 @@
 | `bands.yaml` | 每個目標、訓練狀態、肌肉的實務組數帶，以及一個家族在同一天的組數上限。`edges` 為 `practical-default` 的邊界不是試驗的硬切點。 |
 | `tradeoffs.yaml` | 沒有單一勝者的選項，以及範例採用哪一個。 |
 | `procedure.yaml` | 步驟 id，以及每個步驟用到的主張 id。 |
-| `examples/three-day-hypertrophy.yaml` | 一週範例。欄位是家族，不是器材。 |
+| `examples/` | 說明週。欄位是家族，不是器材。三天、四天、五天各一週。 |
 
 等級只有這些值。
 
