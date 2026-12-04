@@ -1,10 +1,23 @@
 # fitness-app
 
-This repository will contain the fitness app. Application code is not in the repository yet.
+Mobile training app. The client is Expo, and the same project runs on iOS, Android, and the web.
+
+## Run the app
+
+From the repository root:
+
+```
+npm install
+npm run web
+```
+
+`npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm test` checks the week-length rules. `npm run typecheck` runs TypeScript.
 
 ## Status
 
-The repository has editor defaults, contributor files, and a CI check. It has no package manifest.
+The shell asks how many days are trained each week and keeps that number on the device. It does not schedule exercises yet.
+
+The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene` and `mobile`.
 
 ## Check the repository
 
@@ -16,12 +29,15 @@ python3 scripts/check-repo.py
 
 The command reads `.editorconfig` and checks the contributor files, the editor defaults, and the CI files. It parses the YAML under `.github`.
 
-CI runs that command, then `bash scripts/run-actionlint.sh`. The job name is `hygiene`.
+CI runs that command, then `bash scripts/run-actionlint.sh`, then the mobile tests and TypeScript. The job names are `hygiene` and `mobile`.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
+| `src/app/` | Expo Router screens. |
+| `src/plan/` | Week-length rules and the saved day count. |
+| `package.json` | App dependencies and scripts. |
 | `.cursor/skills/` | Vendored agent skills. |
 | `.github/` | Issue forms, the pull request template, Dependabot, and CI. |
 | `scripts/check-repo.py` | Checks the contributor files, editor defaults, and CI files. |
@@ -33,7 +49,7 @@ CI runs that command, then `bash scripts/run-actionlint.sh`. The job name is `hy
 
 ## GitHub settings
 
-Branch protection, merge buttons, and security toggles are repository settings. They are not files in this repository. CI only runs the `hygiene` job.
+Branch protection, merge buttons, and security toggles are repository settings. They are not files in this repository.
 
 ## License
 

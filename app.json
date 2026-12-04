@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "訓練",
+    "slug": "fitness-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "fitness",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.peter1997546.fitness",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.peter1997546.fitness",
+      "adaptiveIcon": {
+        "backgroundColor": "#1F6B4A",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F4F0E6",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
