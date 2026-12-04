@@ -26,6 +26,7 @@ import {
   quoteCmd,
   requiredSdkPackages,
   windowsBatchCommand,
+  windowsCmdLaunch,
   shouldFetchBeforeUpdate,
   windowsSdkmanagerCommand,
 } from "./plan.mjs";
@@ -461,4 +462,96 @@ test("the cmd entry points are LF and the gitignore covers the APK and the toolc
   assert.match(readme, /arm64-v8a/);
   assert.match(readme, /MIT License/);
   assert.match(readme, /CODE_OF_CONDUCT\.md/);
+});
+
+function quoteCmdArg(source) {
+  if (source.length === 0) return '""';
+  if (!/[ \t"]/.test(source)) return source;
+  if (!/["\\]/.test(source)) return `"${source}"`;
+  const chars = [];
+  let quoteHit = true;
+  for (let i = source.length; i > 0; i -= 1) {
+    const ch = source[i - 1];
+    chars.push(ch);
+    if (quoteHit && ch === "\\") chars.push("\\");
+    else if (ch === '"') {
+      quoteHit = true;
+      chars.push("\\");
+    } else quoteHit = false;
+  }
+  chars.reverse();
+  return `"${chars.join("")}"`;
+}
+
+function commandSeenByCmd(launch) {
+  const argv = [launch.file, ...launch.args];
+  const commandLine = launch.windowsVerbatimArguments
+    ? argv.join(" ")
+    : argv.map(quoteCmdArg).join(" ");
+  const marker = " /c ";
+  const at = commandLine.toLowerCase().indexOf(marker);
+  const rest = commandLine.slice(at + marker.length);
+  if (!rest.startsWith('"')) return rest;
+  const last = rest.lastIndexOf('"');
+  return rest.slice(1, last) + rest.slice(last + 1);
+}
+
+const reportedNpm = String.raw`C:\Users\user\Downloads\github-fitness-app\fitness-app\.toolchain\node\npm.cmd`;
+
+test("libuv quoting reproduces the reported npm.cmd error", () => {
+  assert.equal(quoteCmdArg('hello"world'), '"hello\\"world"');
+  assert.equal(quoteCmdArg('hello""world'), '"hello\\"\\"world"');
+  assert.equal(quoteCmdArg("hello\\world"), "hello\\world");
+  assert.equal(quoteCmdArg("hello\\\\world"), "hello\\\\world");
+  assert.equal(quoteCmdArg('hello\\"world'), '"hello\\\\\\"world"');
+  assert.equal(quoteCmdArg('hello\\\\"world'), '"hello\\\\\\\\\\"world"');
+  assert.equal(quoteCmdArg("hello world\\"), '"hello world\\\\"');
+  const seen = commandSeenByCmd({
+    file: "cmd.exe",
+    args: ["/d", "/s", "/c", windowsBatchCommand(reportedNpm, ["ci"])],
+    windowsVerbatimArguments: false,
+  });
+  assert.equal(seen, `\\"${reportedNpm} ci\\"`);
+});
+
+test("cmd executes the batch file and its arguments", () => {
+  const npm = commandSeenByCmd(windowsCmdLaunch(windowsBatchCommand(reportedNpm, ["ci"])));
+  assert.equal(npm, `${reportedNpm} ci`);
+  const gradle = commandSeenByCmd(windowsCmdLaunch(windowsBatchCommand(
+    String.raw`C:\Users\A B\gradlew.bat`,
+    ["assembleRelease", "-PreactNativeArchitectures=arm64-v8a"],
+  )));
+  assert.equal(
+    gradle,
+    String.raw`"C:\Users\A B\gradlew.bat" assembleRelease -PreactNativeArchitectures=arm64-v8a`,
+  );
+  const sdk = commandSeenByCmd(windowsCmdLaunch(windowsSdkmanagerCommand(
+    String.raw`C:\Users\A B\sdkmanager.bat`,
+    String.raw`C:\Users\A B\sdk`,
+    ["--install", "platforms;android-37.0"],
+  )));
+  assert.match(sdk, /\| "C:\\Users\\A B\\sdkmanager\.bat" --sdk_root="C:\\Users\\A B\\sdk"/);
+  assert.doesNotMatch(sdk, /\\"/);
+});
+
+test("batch launches pass the cmd line through windowsCmdLaunch", () => {
+  for (const name of ["build-apk.mjs", "fetch.mjs"]) {
+    const text = fs.readFileSync(path.join(here, name), "utf8");
+    assert.equal(text.includes('spawnSync("cmd.exe"'), false);
+    assert.match(text, /windowsCmdLaunch\(/);
+    assert.match(text, /windowsVerbatimArguments: launch\.windowsVerbatimArguments/);
+  }
+});
+
+test("a double-clicked cmd window stays open until a keypress", () => {
+  for (const name of ["update.cmd", "build-apk.cmd"]) {
+    const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
+    const powershell = text.indexOf("powershell.exe");
+    const save = text.indexOf("set EXITCODE=%ERRORLEVEL%");
+    const detect = text.indexOf('findstr /I /C:"%~nx0"');
+    const pause = text.indexOf("if not errorlevel 1 pause");
+    const exit = text.indexOf("exit /b %EXITCODE%");
+    assert.ok(powershell >= 0 && save > powershell);
+    assert.ok(detect > save && pause > detect && exit > pause);
+  }
 });
