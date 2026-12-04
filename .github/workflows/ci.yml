@@ -30,6 +30,9 @@ jobs:
       - name: Check repository files
         run: python3 scripts/check-repo.py
 
+      - name: Check program-design documents
+        run: python3 scripts/check-program-docs.py
+
       - name: Lint workflows
         run: bash scripts/run-actionlint.sh
 
