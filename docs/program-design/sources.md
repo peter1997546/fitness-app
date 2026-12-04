@@ -16,7 +16,7 @@ Schoenfeld BJ, Ogborn D, Krieger JW. Dose-response relationship between weekly r
 
 URL: https://pubmed.ncbi.nlm.nih.gov/27433992/
 
-Supports: 每週每多 1 組，效果量增加 0.023，約等於增幅多 0.37%。組數分成少於 5、5 到 9、10 以上時，檢定是趨勢（P = 0.074）。結論是組數與肌肥大呈等級劑量反應。
+Supports: 每週每多 1 組，效果量增加 0.023，摘要寫成對應增幅多 0.37%。組數分成少於 5、5 到 9、10 以上時，檢定是趨勢（P = 0.074）。結論是組數與肌肥大呈等級劑量反應。
 
 ## pelland2025
 
