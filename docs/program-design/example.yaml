@@ -46,7 +46,7 @@ slots:
   horizontal_press:
     bucket: chest
     role: compound
-    sets: 6
+    sets: 3
     reps: [6, 10]
     rir: [2, 3]
     rest_sec: [120, 180]
@@ -54,6 +54,17 @@ slots:
     alternates:
       - dumbbell_bench
       - machine_chest_press
+  incline_press:
+    bucket: chest
+    role: compound
+    sets: 3
+    reps: [6, 10]
+    rir: [2, 3]
+    rest_sec: [120, 180]
+    primary: incline_barbell_press
+    alternates:
+      - incline_dumbbell_press
+      - incline_machine_press
   horizontal_row:
     bucket: mid_back
     role: compound
@@ -146,6 +157,17 @@ slots:
       - donkey_calf_raise
     bias_alternates:
       - seated_calf_raise
+  hip_abduction:
+    bucket: glute_med
+    role: isolation
+    sets: 8
+    reps: [12, 20]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+    primary: machine_hip_abduction
+    alternates:
+      - cable_hip_abduction
+      - side_lying_hip_abduction
 days:
   - id: upper_a
     assignments:
@@ -187,6 +209,9 @@ days:
       - slot: standing_calf
         sets: 2
         exercise: standing_calf_raise
+      - slot: hip_abduction
+        sets: 4
+        exercise: machine_hip_abduction
   - id: upper_b
     assignments:
       - slot: vertical_pull
@@ -198,9 +223,9 @@ days:
       - slot: lateral_raise
         sets: 4
         exercise: dumbbell_lateral_raise
-      - slot: horizontal_press
+      - slot: incline_press
         sets: 3
-        exercise: barbell_bench
+        exercise: incline_barbell_press
       - slot: horizontal_row
         sets: 3
         exercise: chest_supported_row
@@ -224,3 +249,6 @@ days:
       - slot: standing_calf
         sets: 2
         exercise: standing_calf_raise
+      - slot: hip_abduction
+        sets: 4
+        exercise: machine_hip_abduction
