@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "訓練",
+    "name": "fitness-app",
     "slug": "fitness-app",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -28,7 +28,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F4F0E6",
+          "backgroundColor": "#ffffff",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }

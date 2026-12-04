@@ -11,11 +11,11 @@ npm install
 npm run web
 ```
 
-`npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm test` checks the week-length rules. `npm run typecheck` runs TypeScript.
+`npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm run typecheck` runs TypeScript.
 
 ## Status
 
-The shell asks how many days are trained each week and keeps that number on the device. It does not schedule exercises yet.
+The Expo client starts. It has no product screens.
 
 The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene` and `mobile`.
 
@@ -29,14 +29,13 @@ python3 scripts/check-repo.py
 
 The command reads `.editorconfig` and checks the contributor files, the editor defaults, and the CI files. It parses the YAML under `.github`.
 
-CI runs that command, then `bash scripts/run-actionlint.sh`, then the mobile tests and TypeScript. The job names are `hygiene` and `mobile`.
+CI runs that command, then `bash scripts/run-actionlint.sh`, then TypeScript. The job names are `hygiene` and `mobile`.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `src/app/` | Expo Router screens. |
-| `src/plan/` | Week-length rules and the saved day count. |
+| `src/app/` | Expo Router launch screen. |
 | `package.json` | App dependencies and scripts. |
 | `.cursor/skills/` | Vendored agent skills. |
 | `.github/` | Issue forms, the pull request template, Dependabot, and CI. |
