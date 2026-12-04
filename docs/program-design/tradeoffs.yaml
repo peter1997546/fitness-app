@@ -165,11 +165,11 @@ tradeoffs:
         costs: Skips the small-to-moderate bias the other position showed.
   - id: sets-per-exercise
     claim: sets-per-exercise
-    practical_default: two-to-four
+    practical_default: three-to-four
     binds_example: false
     options:
-      - id: two-to-four
-        improves: Stays inside the multiple-set benefit and inside the 4-set session cap.
+      - id: three-to-four
+        improves: Starts at the multiple-set dose and stops at the 4-set session cap.
         costs: A once-weekly family stops at 4 direct sets that week.
       - id: five-sets
         improves: Matches the supervised high-volume condition that grew more than one set.

@@ -255,7 +255,7 @@ claims:
     measured: Ultrasound, CT, MRI, or biopsy of the site.
     number: Slope 0.24 percent per set at a mean of 12.25 fractional sets, interval 0.15 to 0.33. Smallest detectable effect 2.05 percent. Tiers are 4, then 5 to 10, 11 to 18, 19 to 29, 30 to 42, and 43 or more is unclear.
     what_else: The tiers are distances between detectable increments, not personal prescriptions. Trained studies sometimes show 12 to 20 sets matching more than 20 for the quads and biceps. Schoenfeld 2019 still found more thigh and arm thickness at the high end than at 6 to 9 weekly sets.
-    bound: The practical weekly band is 4 to 18 direct sets. With no log, start one family at 2 to 4 sets in a session. Do not put 6 sets of that family in one session to chase a higher weekly count.
+    bound: The practical weekly band is 4 to 18 direct sets. With no log, start one family at 3 or 4 sets in a session. A week of 4 or more days gives every family at least 4 sets, and gives knee flexion and hip extension at least 6 each. Do not put 6 sets of that family in one session.
     falsifier: A trained-only model whose interval includes zero through 30 fractional sets.
     sources:
       - title: The Resistance Training Dose Response
@@ -536,8 +536,22 @@ claims:
     falsifier: The product decides a complete physique week may omit arms and rear delts.
     constraint_note: The user required a full movement menu. One label per muscle is not the menu. Arms, quads, hamstrings, and the back each keep the families that load different regions.
     sources: []
+  - id: back-functions
+    statement: From 4 days upward, the week keeps shoulder adduction, partial shoulder extension, full shoulder extension, and a mid-back horizontal pull as separate families.
+    grade: product-constraint
+    disposition: hard-rule
+    goal: hypertrophy
+    population: not one hypertrophy trial of these four patterns
+    comparison: A week that only names a vertical pull and a horizontal row, versus a week that also names a partial shoulder extension and a full shoulder extension.
+    measured: Opened work is EMG and leverage, not a finished MRI comparison of the four patterns.
+    number: none
+    what_else: A narrative EMG review found the pullover often lit the pectoralis more than the lat, and lat EMG changed with shoulder angle. A registered trial comparing lat pulldown with a lat row is not yet recruiting. The four names are joint functions a long week can actually place. They are not four proven hypertrophy regions.
+    bound: A 2-day or 3-day week may compress the back to a vertical pull and a horizontal row. A week of 4 or more days also includes partial shoulder extension and full shoulder extension. The horizontal pull is the mid-back family. It is not a chest fly.
+    falsifier: The product decides a 5-day week is complete with only a vertical pull and a horizontal row.
+    constraint_note: The user said a 5-day back that is only a vertical pull and a horizontal row leaves out partial shoulder extension, shoulder adduction, and full shoulder extension.
+    sources: []
   - id: sets-per-movement
-    statement: One family stays at or below 4 sets in one session. A second member of that family on the same day does not reset the count.
+    statement: One family in one session is 3 or 4 sets. A second member of that family on the same day counts toward the same 4.
     grade: product-constraint
     disposition: hard-rule
     goal: hypertrophy
@@ -546,9 +560,9 @@ claims:
     measured: not a quality score from a trial
     number: none
     what_else: Krieger 2010 did not find a clear hypertrophy difference between 2 to 3 sets per exercise and 4 to 6. Schoenfeld 2019 had supervised trained men complete 5 sets per exercise. Five sets can be finished. It is not the default for a normal session.
-    bound: Do not schedule more than 4 sets of one family on one day. Weekly sets above 4 come from another day or from another family.
+    bound: Do not schedule 2 sets as the no-log start, and do not schedule more than 4 sets of one family on one day. On a week of 4 or more days, knee flexion and hip extension each reach at least 6 sets by using two days.
     falsifier: The product decides a normal session may schedule 6 sets of one movement.
-    constraint_note: The user said a normal person does not keep 6 high-quality sets of one movement. The previous examples put 6 sets on one family, and the next program copied that.
+    constraint_note: The user rejected 6 sets of one movement, then rejected a no-log week that started families at 2 sets. A leg day of squat 4 plus a curl 2, and 2 sets of knee flexion in the week, is not the default.
     sources: []
   - id: sets-per-exercise
     statement: Two or three sets per exercise were the step up from one set. Four to six sets did not clearly beat two or three.
@@ -560,7 +574,7 @@ claims:
     measured: Hypertrophy effect sizes in the meta-analysis. Ultrasound thickness in the 2019 trial.
     number: Four to six sets versus two to three differed by 0.10, interval -0.09 to 0.30, p = 0.29. Multiple sets versus one set differed by 0.10, interval 0.02 to 0.19, p = 0.016.
     what_else: The 2019 high group trained about 68 minutes. The three-set group trained about 40 minutes. Thickness favored the higher volumes over one set at the elbow flexors, mid-thigh, and lateral thigh. Five versus three was not a uniform significant result. The trial did not score set 6.
-    bound: The default slot is 2 to 4 sets. Five sets remains a studied condition for supervised trained men. It is not the number a normal week copies onto every movement.
+    bound: The default slot is 3 or 4 sets. Five sets remains a studied condition for supervised trained men. It is not the number a normal week copies onto every movement.
     falsifier: A trial where sets 5 and 6 of the same movement match the reps and load of sets 1 to 3 and grow more muscle than stopping at 4 and adding a day.
     sources:
       - title: Single vs. multiple sets of resistance exercise for muscle hypertrophy

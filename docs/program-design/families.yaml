@@ -99,8 +99,8 @@ families:
       - pull-up
   - id: horizontal-row
     display: Horizontal row
-    joint_actions: [shoulder_extension, elbow_flexion]
-    body_position: torso hinged or chest supported
+    joint_actions: [shoulder_horizontal_extension, elbow_flexion]
+    body_position: torso hinged or chest supported, elbows away from the sides
     primary_muscles: [mid-back]
     secondary_muscles: []
     counts:
@@ -109,6 +109,30 @@ families:
     examples:
       - chest-supported row
       - seated row
+  - id: partial-shoulder-extension
+    display: Partial shoulder extension
+    joint_actions: [shoulder_extension]
+    body_position: elbow close to the side, shoulder extends only partway
+    primary_muscles: [lats]
+    secondary_muscles: []
+    counts:
+      - muscle: lats
+        share: 1
+    examples:
+      - elbows-in row
+      - lat prayer row
+  - id: full-shoulder-extension
+    display: Full shoulder extension
+    joint_actions: [shoulder_extension]
+    body_position: arm travels from overhead toward the hip, elbow relatively straight
+    primary_muscles: [lats]
+    secondary_muscles: []
+    counts:
+      - muscle: lats
+        share: 1
+    examples:
+      - straight-arm pulldown
+      - pullover
   - id: incline-press
     display: Incline press
     joint_actions: [shoulder_flexion, elbow_extension]

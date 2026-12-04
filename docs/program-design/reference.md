@@ -6,12 +6,12 @@
 | --- | --- |
 | `claims.yaml` | 每一條主張的等級、處置、測量對象和來源。 |
 | `families.yaml` | 肌肉、家族、直接計入的肌肉、兩個以上的成員例子。 |
-| `coverage.yaml` | 肌肥大必須覆蓋的肌肉和家族。 |
+| `coverage.yaml` | 肌肥大必須覆蓋的肌肉和家族。4 天以上另加的家族，以及每週組數下限，也在這裡。 |
 | `arrangements.yaml` | 2 到 6 天各自怎麼把家族分日。沒有預設天數。 |
 | `bands.yaml` | 每個目標、訓練狀態、肌肉的實務組數帶，以及一個家族在同一天的組數上限。`edges` 為 `practical-default` 的邊界不是試驗的硬切點。 |
 | `tradeoffs.yaml` | 沒有單一勝者的選項，以及範例採用哪一個。 |
 | `procedure.yaml` | 步驟 id，以及每個步驟用到的主張 id。 |
-| `examples/three-day-hypertrophy.yaml` | 一週範例。欄位是家族，不是器材。 |
+| `examples/` | 3 天、4 天、5 天的說明週。欄位是家族，不是器材。 |
 
 等級只有這些值。
 
@@ -33,4 +33,4 @@
 | `tradeoff` | 列出選項的好處和代價。`practical_default` 是預設，不是定律。 |
 | `input` | 向使用者問的事實。 |
 
-`scripts/check-program-design.py` 會拒絕沒有來源的硬規則、身份裡帶有器材名稱的家族、以及漏掉必備肌肉的範例週。範例也必須落在 `practical-default` 的組數帶裡。那是在檢查範例有沒有跟著這份預設走。
+`scripts/check-program-design.py` 會拒絕沒有來源的硬規則、身份裡帶有器材名稱的家族、以及漏掉必備家族的範例週。範例的每個家族在同一天要落在 3 到 4 組，也必須落在 `practical-default` 的每週組數帶裡。4 天以上的週還要有半肩伸和全肩伸，膝屈和髖伸展各自至少 6 組。

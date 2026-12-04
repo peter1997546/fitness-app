@@ -32,3 +32,14 @@ coverage:
       - rear-delt
       - shoulder-extended-elbow-flexion
       - shoulder-flexed-elbow-flexion
+    expansions:
+      - min_days: 4
+        families: [partial-shoulder-extension, full-shoulder-extension]
+    set_floors:
+      - max_days: 3
+        min_sets: 3
+      - min_days: 4
+        min_sets: 4
+      - min_days: 4
+        families: [knee-flexion, hip-extension]
+        min_sets: 6

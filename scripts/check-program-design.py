@@ -126,8 +126,23 @@ class Cap:
 class SlotCap:
     goal: str
     max_sets: int
+    min_sets: int
     edges: str
     claim: str
+
+
+@dataclass(frozen=True)
+class Expansion:
+    min_days: int
+    families: tuple
+
+
+@dataclass(frozen=True)
+class SetFloor:
+    min_days: int
+    max_days: int
+    min_sets: int
+    families: tuple
 
 
 @dataclass(frozen=True)
@@ -150,6 +165,8 @@ class Tradeoff:
 class Coverage:
     muscles: tuple
     families: tuple
+    expansions: tuple
+    floors: tuple
 
 
 @dataclass(frozen=True)
@@ -640,7 +657,7 @@ def parse_bands(data, problems):
             if not _mapping(row, where, problems):
                 continue
             _missing(row, {"goal", "max_sets", "edges", "claim"}, where, problems)
-            _extra(row, {"goal", "max_sets", "edges", "claim"}, where, problems)
+            _extra(row, {"goal", "max_sets", "min_sets", "edges", "claim"}, where, problems)
             goal = row.get("goal")
             edges = row.get("edges")
             claim = _kebab(row.get("claim"), where, problems)
@@ -649,10 +666,17 @@ def parse_bands(data, problems):
                 problems.append(f"{where}: unknown goal")
             if edges not in EDGES:
                 problems.append(f"{where}: unknown edges")
+            minimum = row.get("min_sets", 1)
             if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
                 problems.append(f"{where}: max_sets must be a positive integer")
-            elif claim and goal in COVERAGE_GOALS and edges in EDGES:
-                slot_caps.append(SlotCap(goal, amount, edges, claim))
+                amount = None
+            if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1:
+                problems.append(f"{where}: min_sets must be a positive integer")
+                minimum = None
+            elif amount is not None and minimum > amount:
+                problems.append(f"{where}: min_sets is above max_sets")
+            if claim and goal in COVERAGE_GOALS and edges in EDGES and amount and minimum:
+                slot_caps.append(SlotCap(goal, amount, minimum, edges, claim))
     return bands, windows, caps, slot_caps
 
 
@@ -732,6 +756,87 @@ def parse_tradeoffs(data, problems):
     return tradeoffs
 
 
+def _family_floor(floors, days, family_id):
+    matched = [
+        floor.min_sets
+        for floor in floors
+        if floor.min_days <= days <= floor.max_days
+        and (not floor.families or family_id in floor.families)
+    ]
+    if not matched:
+        return 0
+    return max(matched)
+
+
+def _expansions(rows, where, problems):
+    found = []
+    if rows is None:
+        return found
+    if not isinstance(rows, list):
+        problems.append(f"{where}: expansions must be a list")
+        return found
+    for index, row in enumerate(rows):
+        item_where = f"{where}.expansions[{index}]"
+        if not _mapping(row, item_where, problems):
+            continue
+        _missing(row, {"min_days", "families"}, item_where, problems)
+        _extra(row, {"min_days", "families"}, item_where, problems)
+        min_days = row.get("min_days")
+        families = row.get("families")
+        if isinstance(min_days, bool) or not isinstance(min_days, int) or min_days < 1:
+            problems.append(f"{item_where}: min_days must be a positive integer")
+            continue
+        if not isinstance(families, list) or not families:
+            problems.append(f"{item_where}: families must be a non-empty list")
+            continue
+        family_ids = []
+        for family in families:
+            family_id = _kebab(family, item_where, problems)
+            if family_id:
+                family_ids.append(family_id)
+        if family_ids:
+            found.append(Expansion(min_days, tuple(family_ids)))
+    return found
+
+
+def _set_floors(rows, where, problems):
+    found = []
+    if rows is None:
+        return found
+    if not isinstance(rows, list):
+        problems.append(f"{where}: set_floors must be a list")
+        return found
+    for index, row in enumerate(rows):
+        item_where = f"{where}.set_floors[{index}]"
+        if not _mapping(row, item_where, problems):
+            continue
+        _missing(row, {"min_sets"}, item_where, problems)
+        _extra(row, {"min_days", "max_days", "min_sets", "families"}, item_where, problems)
+        min_days = row.get("min_days", 1)
+        max_days = row.get("max_days", 6)
+        min_sets = row.get("min_sets")
+        if isinstance(min_days, bool) or not isinstance(min_days, int) or min_days < 1:
+            problems.append(f"{item_where}: min_days must be a positive integer")
+            continue
+        if isinstance(max_days, bool) or not isinstance(max_days, int) or max_days < min_days:
+            problems.append(f"{item_where}: max_days must be at least min_days")
+            continue
+        if isinstance(min_sets, bool) or not isinstance(min_sets, int) or min_sets < 1:
+            problems.append(f"{item_where}: min_sets must be a positive integer")
+            continue
+        family_ids = []
+        families = row.get("families", [])
+        if not isinstance(families, list):
+            problems.append(f"{item_where}: families must be a list")
+            continue
+        for family in families:
+            family_id = _kebab(family, item_where, problems)
+            if family_id:
+                family_ids.append(family_id)
+        found.append(SetFloor(min_days, max_days, min_sets, tuple(family_ids)))
+    return found
+
+
 def parse_coverage(data, problems):
     coverage = {}
     if not _mapping(data, "coverage.yaml", problems):
@@ -746,7 +851,7 @@ def parse_coverage(data, problems):
         if not _mapping(row, where, problems):
             continue
         _missing(row, {"goal", "muscles", "families"}, where, problems)
-        _extra(row, {"goal", "muscles", "families"}, where, problems)
+        _extra(row, {"goal", "muscles", "families", "expansions", "set_floors"}, where, problems)
         goal = row.get("goal")
         if goal not in COVERAGE_GOALS:
             problems.append(f"{where}: unknown goal")
@@ -769,7 +874,9 @@ def parse_coverage(data, problems):
             family_id = _kebab(family, where, problems)
             if family_id:
                 family_ids.append(family_id)
-        coverage[goal] = Coverage(tuple(muscle_ids), tuple(family_ids))
+        expansions = _expansions(row.get("expansions", []), where, problems)
+        floors = _set_floors(row.get("set_floors", []), where, problems)
+        coverage[goal] = Coverage(tuple(muscle_ids), tuple(family_ids), tuple(expansions), tuple(floors))
     return coverage
 
 
@@ -1124,6 +1231,10 @@ def example_problems(model, example):
                 problems.append(
                     f"{example.name}: day {day} {family_id} exceeds the slot cap"
                 )
+            if sets < slot_cap.min_sets:
+                problems.append(
+                    f"{example.name}: day {day} {family_id} is below the slot floor"
+                )
     if cap is not None:
         for (day, muscle), sets in direct_session.items():
             if sets > cap.max_direct_sets:
@@ -1161,9 +1272,22 @@ def example_problems(model, example):
             problems.append(
                 f"{example.name}: {muscle} weekly sets {total} outside {band.low}-{band.high}"
             )
-    for family_id in covered.families:
-        if not any(slot.family == family_id for slot in example.slots):
+    required = set(covered.families)
+    for expansion in covered.expansions:
+        if example.days >= expansion.min_days:
+            required.update(expansion.families)
+    for family_id in sorted(required):
+        total = sum(
+            sets for (_day, slot_family), sets in family_day.items() if slot_family == family_id
+        )
+        if total == 0:
             problems.append(f"{example.name}: missing required family {family_id}")
+            continue
+        floor = _family_floor(covered.floors, example.days, family_id)
+        if floor and total < floor:
+            problems.append(
+                f"{example.name}: {family_id} weekly sets {total} below {floor}"
+            )
     return problems
 
 
@@ -1474,6 +1598,15 @@ def self_test():
         evaluate(parts, crowded, docs, True, False),
         "exceeds the slot cap",
     )
+    floored = copy.deepcopy(parts)
+    floored["bands"]["slot_caps"][0]["min_sets"] = 3
+    thin = copy.deepcopy(examples)
+    thin[0][1]["slots"][0]["sets"] = 2
+    _expect(
+        "slot-floor",
+        evaluate(floored, thin, docs, True, False),
+        "below the slot floor",
+    )
     missing_source = copy.deepcopy(parts)
     missing_source["claims"]["claims"][1]["sources"] = []
     _expect(
@@ -1642,7 +1775,19 @@ def arrangement_problems(parts, data):
                     problems.append(f"{session_where}: unknown family {family}")
                 else:
                     covered.add(family)
-        missing = sorted(required - covered)
+        needed = set(required)
+        if isinstance(days, int):
+            for row in parts["coverage"].get("coverage", []):
+                if not isinstance(row, dict) or row.get("goal") != "hypertrophy":
+                    continue
+                for expansion in row.get("expansions", []) or []:
+                    if not isinstance(expansion, dict):
+                        continue
+                    min_days = expansion.get("min_days")
+                    if isinstance(min_days, int) and days >= min_days:
+                        for family in expansion.get("families", []) or []:
+                            needed.add(family)
+        missing = sorted(needed - covered)
         for family in missing:
             problems.append(f"{where}: missing {family}")
     for days in (2, 3, 4, 5, 6):
