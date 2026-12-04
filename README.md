@@ -24,7 +24,7 @@ build-apk.cmd
 
 `update.cmd` fast-forwards this clone. When the working tree is dirty, or the branch has diverged from its upstream, the command stops and prints the git fact that blocked the update. It does not reset, clean, or discard files.
 
-`build-apk.cmd` builds the current tree. It does not pull. It writes `dist/fitness-app.apk`. The default CPU architecture is `arm64-v8a`. Pass one of `armeabi-v7a`, `x86`, or `x86_64` to build that architecture instead.
+`build-apk.cmd` builds the current tree. It does not pull. It writes `dist/fitness-app.apk`. The default CPU architecture is `arm64-v8a`. Pass one of `armeabi-v7a`, `x86`, or `x86_64` to build that architecture instead. When the checkout path is too long for Ninja, the native build runs in `<drive>:\fa` (then `fb`, `fc`, or `fd` on that drive), with that directory's own `node_modules`, and the APK is still copied to `dist/fitness-app.apk`.
 
 ```
 build-apk.cmd x86_64

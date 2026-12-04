@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { restoreFiles, snapshotFiles } from "./build-apk.mjs";
+import { restoreFiles, snapshotFiles, syncBuildTree } from "./build-apk.mjs";
 
 test("prebuild edits to package files are restored, and a new file is removed", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apk-preserve-"));
@@ -23,4 +23,28 @@ test("prebuild edits to package files are restored, and a new file is removed", 
   assert.equal(fs.readFileSync(lock, "utf8"), "{\"lock\":1}\n");
   assert.equal(fs.existsSync(created), false);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("the short build tree copies source files and leaves node_modules in place", () => {
+  const checkout = fs.mkdtempSync(path.join(os.tmpdir(), "apk-src-"));
+  const buildRoot = fs.mkdtempSync(path.join(os.tmpdir(), "apk-build-"));
+  fs.mkdirSync(path.join(checkout, "src"));
+  fs.writeFileSync(path.join(checkout, "src", "app.txt"), "one\n");
+  fs.mkdirSync(path.join(checkout, "node_modules", "expo"), { recursive: true });
+  fs.writeFileSync(path.join(checkout, "node_modules", "expo", "index.js"), "skip\n");
+  fs.mkdirSync(path.join(buildRoot, "node_modules", "expo"), { recursive: true });
+  fs.writeFileSync(path.join(buildRoot, "node_modules", "expo", "index.js"), "keep\n");
+  try {
+    syncBuildTree(checkout, buildRoot);
+    assert.equal(fs.readFileSync(path.join(buildRoot, "src", "app.txt"), "utf8"), "one\n");
+    assert.equal(fs.existsSync(path.join(buildRoot, "node_modules", "expo", "index.js")), true);
+    assert.equal(fs.readFileSync(path.join(buildRoot, "node_modules", "expo", "index.js"), "utf8"), "keep\n");
+    fs.rmSync(path.join(checkout, "src", "app.txt"));
+    syncBuildTree(checkout, buildRoot);
+    assert.equal(fs.existsSync(path.join(buildRoot, "src", "app.txt")), false);
+    assert.equal(fs.readFileSync(path.join(buildRoot, "node_modules", "expo", "index.js"), "utf8"), "keep\n");
+  } finally {
+    fs.rmSync(checkout, { recursive: true, force: true });
+    fs.rmSync(buildRoot, { recursive: true, force: true });
+  }
 });
