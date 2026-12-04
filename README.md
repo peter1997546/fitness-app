@@ -1,10 +1,23 @@
 # fitness-app
 
-This repository will contain the fitness app. Application code is not in the repository yet.
+Mobile training app. The client is Expo, and the same project runs on iOS, Android, and the web.
+
+## Run the app
+
+From the repository root:
+
+```
+npm install
+npm run web
+```
+
+`npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm run typecheck` runs TypeScript.
 
 ## Status
 
-The repository has editor defaults, contributor files, and a CI check. It has no package manifest.
+The Expo client starts. It has no product screens.
+
+The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene` and `mobile`.
 
 ## Check the repository
 
@@ -16,12 +29,14 @@ python3 scripts/check-repo.py
 
 The command reads `.editorconfig` and checks the contributor files, the editor defaults, and the CI files. It parses the YAML under `.github`.
 
-CI runs that command, then `bash scripts/run-actionlint.sh`. The job name is `hygiene`.
+CI runs that command, then `bash scripts/run-actionlint.sh`, then TypeScript. The job names are `hygiene` and `mobile`.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
+| `src/app/` | Expo Router launch screen. |
+| `package.json` | App dependencies and scripts. |
 | `.cursor/skills/` | Vendored agent skills. |
 | `.github/` | Issue forms, the pull request template, Dependabot, and CI. |
 | `docs/program-design/` | Program-design notes, the layer reference, sources, and one worked week. |
@@ -35,7 +50,7 @@ CI runs that command, then `bash scripts/run-actionlint.sh`. The job name is `hy
 
 ## GitHub settings
 
-Branch protection, merge buttons, and security toggles are repository settings. They are not files in this repository. CI only runs the `hygiene` job.
+Branch protection, merge buttons, and security toggles are repository settings. They are not files in this repository.
 
 ## License
 
