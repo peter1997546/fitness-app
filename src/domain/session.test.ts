@@ -1,18 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
-import {
-  isCategoryId,
-  loadProgram,
-  week,
-  type Day,
-  type Program,
-  type Slot,
-  type VisitId,
-  type WeekId,
-} from "./program";
+import { designProgram, makeBrief } from "./design";
+import { isCategoryId, loadProgram, type Day, type DayCount, type Program, type Slot, type VisitId } from "./program";
 import {
   addMovement,
+  adoptPlan,
   chooseMovement,
   editSet,
   initialState,
@@ -23,14 +16,30 @@ import {
   openVisit,
   peakBefore,
   removeMovement,
-  setWeek,
   type AppState,
   type Movement,
   type OpenVisitResult,
+  type Plan,
   type SetRow,
 } from "./session";
 
 const program = loadProgram(programSource);
+
+const EXAMPLE_PRIORITY = ["lats", "side_delts"] as const;
+const EXAMPLE_MAINTAIN = ["calves"] as const;
+
+function planFor(dayCount: DayCount): Plan {
+  const made = makeBrief({
+    dayCount,
+    recovery: dayCount === 5 || dayCount === 6 ? "good" : "ordinary",
+    priority: EXAMPLE_PRIORITY,
+    maintain: EXAMPLE_MAINTAIN,
+  });
+  if (!made.ok) throw new Error("invalid_brief");
+  const designed = designProgram(made.brief);
+  if (!designed.ok) throw new Error("needs_good_recovery");
+  return { brief: made.brief, week: designed.week };
+}
 
 function movementNamed(state: AppState, name: string): Movement {
   const found = state.movements.find((item) => item.name === name);
@@ -44,8 +53,8 @@ function slotNamed(source: Program, id: string): Slot {
   return found;
 }
 
-function dayLabeled(source: Program, weekId: WeekId, label: string): Day {
-  const found = week(source, { weekId }).days.find((item) => item.label === label);
+function dayLabeled(dayCount: DayCount, label: string): Day {
+  const found = planFor(dayCount).week.days.find((item) => item.label === label);
   if (!found) throw new Error(label);
   return found;
 }
@@ -62,19 +71,60 @@ function rowsOf(state: AppState, visitId: VisitId, slotId: Slot["id"]): readonly
   return log.rows;
 }
 
+test("fresh state has no plan", () => {
+  const state = initialState(program);
+  assert.equal(state.plan, null);
+  assert.deepEqual(state.visits, []);
+  assert.deepEqual(
+    state.movements.map((item) => item.id),
+    program.seedMovements.map((item) => item.id),
+  );
+});
+
+test("opening a day without a plan fails", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  assert.deepEqual(
+    openVisit(initialState(program), {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+    { ok: false, reason: "unknown_day" },
+  );
+});
+
+test("adopting the example 4-day plan then opening 上肢 A logs a set", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  const pull = slotNamed(program, "vertical_pull");
+  const opened = mustOpen(
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const lat = movementNamed(opened.state, "高位下拉");
+  let state = chooseMovement(program, opened.state, {
+    visitId: opened.visitId,
+    slotId: pull.id,
+    movementId: lat.id,
+  });
+  state = editSet(state, { visitId: opened.visitId, slotId: pull.id, index: 0, weight: "80", reps: "8" });
+  assert.equal(state.visits[0]?.weekId, "four_day");
+  assert.deepEqual(rowsOf(state, opened.visitId, pull.id)[0], { weight: "80", reps: "8" });
+});
+
 test("openVisit reuses the same day and date", () => {
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const upper = dayLabeled(4, "上肢 A");
   const first = mustOpen(
-    openVisit(program, initialState(program), {
-      weekId: "four_day",
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
       dayId: upper.id,
       today: "2026-12-04",
       now: "2026-12-04T08:00:00.000Z",
     }),
   );
   const second = mustOpen(
-    openVisit(program, first.state, {
-      weekId: "four_day",
+    openVisit(first.state, {
       dayId: upper.id,
       today: "2026-12-04",
       now: "2026-12-04T09:00:00.000Z",
@@ -84,8 +134,7 @@ test("openVisit reuses the same day and date", () => {
   assert.equal(second.visitId, first.visitId);
   assert.equal(second.state.visits.length, 1);
   const third = mustOpen(
-    openVisit(program, second.state, {
-      weekId: "four_day",
+    openVisit(second.state, {
       dayId: upper.id,
       today: "2026-12-05",
       now: "2026-12-05T08:00:00.000Z",
@@ -102,9 +151,8 @@ test("openVisit reuses the same day and date", () => {
 });
 
 test("openVisit rejects a day from another week", () => {
-  const full = dayLabeled(program, "three_day", "全身 A");
-  const result = openVisit(program, initialState(program), {
-    weekId: "four_day",
+  const full = dayLabeled(3, "全身 A");
+  const result = openVisit(adoptPlan(initialState(program), planFor(4)), {
     dayId: full.id,
     today: "2026-12-04",
     now: "2026-12-04T08:00:00.000Z",
@@ -112,24 +160,23 @@ test("openVisit rejects a day from another week", () => {
   assert.deepEqual(result, { ok: false, reason: "unknown_day" });
 });
 
-test("a two-set prescription seeds only indexes 0 and 1 from a four-set peak", () => {
-  let state = initialState(program);
-  const curl = movementNamed(state, "啞鈴彎舉");
-  const curlSlot = slotNamed(program, "curl");
-  const pullDay = dayLabeled(program, "five_day", "拉");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+test("a three-set prescription seeds only indexes 0, 1, and 2 from a four-set peak", () => {
+  let state = adoptPlan(initialState(program), planFor(3));
+  const lat = movementNamed(state, "高位下拉");
+  const pull = slotNamed(program, "vertical_pull");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
   const first = mustOpen(
-    openVisit(program, state, {
-      weekId: "five_day",
-      dayId: pullDay.id,
+    openVisit(state, {
+      dayId: full.id,
       today: "2026-12-01",
       now: "2026-12-01T08:00:00.000Z",
     }),
   );
   state = chooseMovement(program, first.state, {
     visitId: first.visitId,
-    slotId: curlSlot.id,
-    movementId: curl.id,
+    slotId: pull.id,
+    movementId: lat.id,
   });
   for (const [index, weight] of [
     [0, "40"],
@@ -137,11 +184,11 @@ test("a two-set prescription seeds only indexes 0 and 1 from a four-set peak", (
     [2, "30"],
     [3, "25"],
   ] as const) {
-    state = editSet(state, { visitId: first.visitId, slotId: curlSlot.id, index, weight, reps: "10" });
+    state = editSet(state, { visitId: first.visitId, slotId: pull.id, index, weight, reps: "10" });
   }
+  state = adoptPlan(state, planFor(4));
   const second = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(state, {
       dayId: upper.id,
       today: "2026-12-02",
       now: "2026-12-02T08:00:00.000Z",
@@ -149,24 +196,24 @@ test("a two-set prescription seeds only indexes 0 and 1 from a four-set peak", (
   );
   state = chooseMovement(program, second.state, {
     visitId: second.visitId,
-    slotId: curlSlot.id,
-    movementId: curl.id,
+    slotId: pull.id,
+    movementId: lat.id,
   });
-  assert.deepEqual(rowsOf(state, second.visitId, curlSlot.id), [
+  assert.deepEqual(rowsOf(state, second.visitId, pull.id), [
     { weight: "40", reps: "10" },
     { weight: "35", reps: "10" },
+    { weight: "30", reps: "10" },
   ]);
 });
 
 test("a gap in the peak stays empty in the new prescription", () => {
-  let state = initialState(program);
+  let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const pull = slotNamed(program, "vertical_pull");
-  const full = dayLabeled(program, "three_day", "全身 A");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
   const first = mustOpen(
-    openVisit(program, state, {
-      weekId: "three_day",
+    openVisit(state, {
       dayId: full.id,
       today: "2026-12-01",
       now: "2026-12-01T08:00:00.000Z",
@@ -175,9 +222,9 @@ test("a gap in the peak stays empty in the new prescription", () => {
   state = chooseMovement(program, first.state, { visitId: first.visitId, slotId: pull.id, movementId: lat.id });
   state = editSet(state, { visitId: first.visitId, slotId: pull.id, index: 0, weight: "80", reps: "8" });
   state = editSet(state, { visitId: first.visitId, slotId: pull.id, index: 2, weight: "70", reps: "6" });
+  state = adoptPlan(state, planFor(4));
   const second = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(state, {
       dayId: upper.id,
       today: "2026-12-02",
       now: "2026-12-02T08:00:00.000Z",
@@ -192,15 +239,14 @@ test("a gap in the peak stays empty in the new prescription", () => {
 });
 
 test("chooseMovement seeds from the other visit, not the one being edited", () => {
-  let state = initialState(program);
+  let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const pullup = movementNamed(state, "引體向上");
   const pull = slotNamed(program, "vertical_pull");
-  const full = dayLabeled(program, "three_day", "全身 A");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
   const first = mustOpen(
-    openVisit(program, state, {
-      weekId: "three_day",
+    openVisit(state, {
       dayId: full.id,
       today: "2026-12-01",
       now: "2026-12-01T08:00:00.000Z",
@@ -208,9 +254,9 @@ test("chooseMovement seeds from the other visit, not the one being edited", () =
   );
   state = chooseMovement(program, first.state, { visitId: first.visitId, slotId: pull.id, movementId: lat.id });
   state = editSet(state, { visitId: first.visitId, slotId: pull.id, index: 0, weight: "80", reps: "8" });
+  state = adoptPlan(state, planFor(4));
   const second = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(state, {
       dayId: upper.id,
       today: "2026-12-02",
       now: "2026-12-02T08:00:00.000Z",
@@ -227,14 +273,13 @@ test("chooseMovement seeds from the other visit, not the one being edited", () =
 });
 
 test("editSet on the current visit does not change peakBefore", () => {
-  let state = initialState(program);
+  let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const pull = slotNamed(program, "vertical_pull");
-  const full = dayLabeled(program, "three_day", "全身 A");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
   const first = mustOpen(
-    openVisit(program, state, {
-      weekId: "three_day",
+    openVisit(state, {
       dayId: full.id,
       today: "2026-12-01",
       now: "2026-12-01T08:00:00.000Z",
@@ -242,9 +287,9 @@ test("editSet on the current visit does not change peakBefore", () => {
   );
   state = chooseMovement(program, first.state, { visitId: first.visitId, slotId: pull.id, movementId: lat.id });
   state = editSet(state, { visitId: first.visitId, slotId: pull.id, index: 0, weight: "80", reps: "8" });
+  state = adoptPlan(state, planFor(4));
   const second = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(state, {
       dayId: upper.id,
       today: "2026-12-02",
       now: "2026-12-02T08:00:00.000Z",
@@ -261,13 +306,12 @@ test("editSet on the current visit does not change peakBefore", () => {
 });
 
 test("an empty row does not create a peak", () => {
-  let state = initialState(program);
+  let state = adoptPlan(initialState(program), planFor(4));
   const lat = movementNamed(state, "高位下拉");
   const pull = slotNamed(program, "vertical_pull");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(state, {
       dayId: upper.id,
       today: "2026-12-03",
       now: "2026-12-03T08:00:00.000Z",
@@ -285,14 +329,13 @@ test("an empty row does not create a peak", () => {
 });
 
 test("a later empty visit does not hide an earlier peak", () => {
-  let state = initialState(program);
+  let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const pull = slotNamed(program, "vertical_pull");
-  const full = dayLabeled(program, "three_day", "全身 A");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
   const first = mustOpen(
-    openVisit(program, state, {
-      weekId: "three_day",
+    openVisit(state, {
       dayId: full.id,
       today: "2026-12-01",
       now: "2026-12-01T08:00:00.000Z",
@@ -300,9 +343,9 @@ test("a later empty visit does not hide an earlier peak", () => {
   );
   state = chooseMovement(program, first.state, { visitId: first.visitId, slotId: pull.id, movementId: lat.id });
   state = editSet(state, { visitId: first.visitId, slotId: pull.id, index: 0, weight: "80", reps: "8" });
+  state = adoptPlan(state, planFor(4));
   const second = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(state, {
       dayId: upper.id,
       today: "2026-12-02",
       now: "2026-12-02T08:00:00.000Z",
@@ -317,41 +360,41 @@ test("a later empty visit does not hide an earlier peak", () => {
 });
 
 test("the same timestamp keeps the later visit", () => {
-  let state = initialState(program);
+  let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const pull = slotNamed(program, "vertical_pull");
-  const full = dayLabeled(program, "three_day", "全身 A");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
   const now = "2026-12-04T08:00:00.000Z";
-  const first = mustOpen(openVisit(program, state, { weekId: "three_day", dayId: full.id, today: "2026-12-01", now }));
+  const first = mustOpen(openVisit(state, { dayId: full.id, today: "2026-12-01", now }));
   state = chooseMovement(program, first.state, { visitId: first.visitId, slotId: pull.id, movementId: lat.id });
   state = editSet(state, { visitId: first.visitId, slotId: pull.id, index: 0, weight: "80", reps: "8" });
-  const second = mustOpen(openVisit(program, state, { weekId: "four_day", dayId: upper.id, today: "2026-12-02", now }));
+  state = adoptPlan(state, planFor(4));
+  const second = mustOpen(openVisit(state, { dayId: upper.id, today: "2026-12-02", now }));
   state = chooseMovement(program, second.state, { visitId: second.visitId, slotId: pull.id, movementId: lat.id });
   state = editSet(state, { visitId: second.visitId, slotId: pull.id, index: 0, weight: "90", reps: "6" });
   assert.deepEqual(latestPeak(state, lat.id), [{ index: 0, weight: 90, reps: 6 }]);
 });
 
 test("lastMovementForSlot follows the latest other visit", () => {
-  let state = initialState(program);
+  let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const pullup = movementNamed(state, "引體向上");
   const pull = slotNamed(program, "vertical_pull");
-  const full = dayLabeled(program, "three_day", "全身 A");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
-  const lower = dayLabeled(program, "four_day", "上肢 B");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
+  const lower = dayLabeled(4, "上肢 B");
   const first = mustOpen(
-    openVisit(program, state, {
-      weekId: "three_day",
+    openVisit(state, {
       dayId: full.id,
       today: "2026-12-01",
       now: "2026-12-01T08:00:00.000Z",
     }),
   );
   state = chooseMovement(program, first.state, { visitId: first.visitId, slotId: pull.id, movementId: lat.id });
+  state = adoptPlan(state, planFor(4));
   const second = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(state, {
       dayId: upper.id,
       today: "2026-12-02",
       now: "2026-12-02T08:00:00.000Z",
@@ -360,8 +403,7 @@ test("lastMovementForSlot follows the latest other visit", () => {
   assert.equal(lastMovementForSlot(second.state, { slotId: pull.id, excludingVisitId: second.visitId }), lat.id);
   state = chooseMovement(program, second.state, { visitId: second.visitId, slotId: pull.id, movementId: pullup.id });
   const third = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(state, {
       dayId: lower.id,
       today: "2026-12-03",
       now: "2026-12-03T08:00:00.000Z",
@@ -370,20 +412,48 @@ test("lastMovementForSlot follows the latest other visit", () => {
   assert.equal(lastMovementForSlot(third.state, { slotId: pull.id, excludingVisitId: third.visitId }), pullup.id);
 });
 
-test("setWeek keeps movements and visits", () => {
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+test("adopting another plan keeps the visits already stored", () => {
+  const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
-    openVisit(program, initialState(program), {
-      weekId: "four_day",
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
       dayId: upper.id,
       today: "2026-12-04",
       now: "2026-12-04T08:00:00.000Z",
     }),
   );
-  const next = setWeek(opened.state, "six_day");
-  assert.equal(next.weekId, "six_day");
+  const next = adoptPlan(opened.state, planFor(6));
+  assert.equal(next.plan?.week.id, "six_day");
   assert.deepEqual(next.movements, opened.state.movements);
   assert.deepEqual(next.visits, opened.state.visits);
+  assert.equal(adoptPlan(next, planFor(6)), next);
+});
+
+test("chooseMovement leaves a visit from another week alone", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  const pull = slotNamed(program, "vertical_pull");
+  const opened = mustOpen(
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const lat = movementNamed(opened.state, "高位下拉");
+  const pullup = movementNamed(opened.state, "引體向上");
+  let state = chooseMovement(program, opened.state, {
+    visitId: opened.visitId,
+    slotId: pull.id,
+    movementId: lat.id,
+  });
+  state = editSet(state, { visitId: opened.visitId, slotId: pull.id, index: 0, weight: "80", reps: "8" });
+  const switched = adoptPlan(state, planFor(3));
+  const kept = chooseMovement(program, switched, {
+    visitId: opened.visitId,
+    slotId: pull.id,
+    movementId: pullup.id,
+  });
+  assert.equal(kept, switched);
+  assert.equal(rowsOf(kept, opened.visitId, pull.id)[0]?.weight, "80");
 });
 
 test("addMovement stays on that category", () => {
@@ -433,11 +503,10 @@ test("removeMovement fails once a visit references it", () => {
     false,
   );
   assert.deepEqual(removeMovement(removed.state, { movementId: added.movementId }), { ok: false, reason: "unknown" });
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const upper = dayLabeled(4, "上肢 A");
   const pull = slotNamed(program, "vertical_pull");
   const opened = mustOpen(
-    openVisit(program, added.state, {
-      weekId: "four_day",
+    openVisit(adoptPlan(added.state, planFor(4)), {
       dayId: upper.id,
       today: "2026-12-04",
       now: "2026-12-04T08:00:00.000Z",
@@ -454,19 +523,17 @@ test("removeMovement fails once a visit references it", () => {
 test("the session whose sets changed on save becomes the peak", () => {
   const lat = movementNamed(initialState(program), "高位下拉");
   const pull = slotNamed(program, "vertical_pull");
-  const fullA = dayLabeled(program, "three_day", "全身 A");
-  const fullB = dayLabeled(program, "three_day", "全身 B");
+  const fullA = dayLabeled(3, "全身 A");
+  const fullB = dayLabeled(3, "全身 B");
   const openedA = mustOpen(
-    openVisit(program, initialState(program), {
-      weekId: "three_day",
+    openVisit(adoptPlan(initialState(program), planFor(3)), {
       dayId: fullA.id,
       today: "2026-12-04",
       now: "2026-12-04T01:00:00.000Z",
     }),
   );
   const openedB = mustOpen(
-    openVisit(program, openedA.state, {
-      weekId: "three_day",
+    openVisit(openedA.state, {
       dayId: fullB.id,
       today: "2026-12-04",
       now: "2026-12-04T02:00:00.000Z",
@@ -493,10 +560,9 @@ test("the session whose sets changed on save becomes the peak", () => {
 });
 
 test("a movement from another category is ignored", () => {
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
-    openVisit(program, initialState(program), {
-      weekId: "four_day",
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
       dayId: upper.id,
       today: "2026-12-04",
       now: "2026-12-04T08:00:00.000Z",

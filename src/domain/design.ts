@@ -46,6 +46,12 @@ const BUCKETS = [
   "glute_med",
 ] as const satisfies readonly SchedulableBucket[];
 
+export const schedulableBuckets = BUCKETS;
+
+export function maintainBuckets(brief: Brief): readonly SchedulableBucket[] {
+  return BUCKETS.filter((bucket) => brief.emphasis[bucket] === "maintain");
+}
+
 const DAY_BUCKET_CAP = 10;
 
 type DoseRow = {
