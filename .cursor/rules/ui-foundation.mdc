@@ -1,0 +1,11 @@
+---
+description: Shared phone screen standard
+alwaysApply: true
+---
+
+- A screen is `Screen`. It owns the safe area, the canvas, the inset, and the scroll.
+- Copy is `Text`. Cards are `Surface`. A primary action is `PrimaryButton`. A secondary action is `BorderButton`. A single-choice toggle is `Choice`. A text field is `Field`. Vertical space is `Stack`.
+- Literals for color, type, space, radius, and shadow stay in `src/ui/tokens.ts`.
+- Follow the system appearance.
+- Do not add a tab bar until two destinations exist. Do not put a control on screen that has no effect.
+- After a UI edit, run `npm run check:ui`.
