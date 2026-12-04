@@ -14,7 +14,13 @@ Before you push, run the repository check from the root. It needs PyYAML.
 python3 scripts/check-repo.py
 ```
 
-CI runs that command, then `bash scripts/run-actionlint.sh`. The job name is `hygiene`.
+For the mobile app, also run:
+
+```
+npm run typecheck
+```
+
+CI runs the repository check, actionlint, and TypeScript. The job names are `hygiene` and `mobile`.
 
 ## Report a vulnerability
 

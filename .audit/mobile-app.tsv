@@ -1,0 +1,4 @@
+ts	phase	decision	why	evidence	result
+2026-12-04T11:25:36Z	platform	Initialized the client as Expo SDK 58	The repository had no application, and the request was to make it a mobile app first.	package.json app.json	one client for iOS, Android, and web
+2026-12-04T11:25:36Z	place	Put the Expo app at the repository root	This repository is the app. A nested mobile package would add a workspace before a second client exists.	src/app package.json	npm scripts run from the root
+2026-12-04T12:00:00Z	scope	Removed the day-count screens	Those screens were not requested. Initialization is the Expo client only.	src/app/index.tsx	one launch screen
