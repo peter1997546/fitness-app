@@ -1,0 +1,942 @@
+#!/usr/bin/env node
+import { spawn, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(scriptDir, "../../../..");
+const snapshotKey = "fitness-app.snapshot.v1";
+const readyMs = Number(process.env.FITNESS_VERIFY_READY_MS || 240000);
+const actionMs = 15000;
+
+function fail(message) {
+  const error = new Error(message);
+  error.fitnessVerify = true;
+  throw error;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function stripAnsi(value) {
+  return value.replace(/\u001b\[[0-9;]*m/g, "");
+}
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+function writeJson(file, value) {
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function assertScratch(home) {
+  const resolved = path.resolve(home);
+  const root = path.resolve("/tmp");
+  if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
+    fail(`FITNESS_VERIFY_HOME must stay under /tmp. Refusing ${resolved}`);
+  }
+  if (!path.basename(resolved).startsWith("fitness-verify")) {
+    fail(`FITNESS_VERIFY_HOME basename must start with fitness-verify. Refusing ${resolved}`);
+  }
+  return resolved;
+}
+
+function requireHome() {
+  const home = process.env.FITNESS_VERIFY_HOME;
+  if (!home) fail("Set FITNESS_VERIFY_HOME to a new directory under /tmp whose name starts with fitness-verify.");
+  return assertScratch(home);
+}
+
+function sessionPath(home) {
+  return path.join(home, "session.json");
+}
+
+function readSession(home) {
+  const file = sessionPath(home);
+  if (!fs.existsSync(file)) fail(`No session at ${file}. Run launch first.`);
+  return readJson(file);
+}
+
+function alive(pid) {
+  if (!pid || pid <= 1) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function tail(file, lines = 80) {
+  if (!fs.existsSync(file)) return "";
+  const text = stripAnsi(fs.readFileSync(file, "utf8"));
+  return text.split("\n").slice(-lines).join("\n");
+}
+
+function gitSha() {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
+
+function expoVersion() {
+  const file = path.join(repoRoot, "node_modules/expo/package.json");
+  if (!fs.existsSync(file)) fail("expo is not installed. From the repository root run npm ci.");
+  return readJson(file).version;
+}
+
+function processTree(rootPid) {
+  const result = spawnSync("ps", ["-eo", "pid=,ppid="], { encoding: "utf8" });
+  const children = new Map();
+  if (result.status === 0) {
+    for (const line of result.stdout.split("\n")) {
+      const [pidText, parentText] = line.trim().split(/\s+/);
+      const pid = Number(pidText);
+      const parent = Number(parentText);
+      if (!pid || !parent) continue;
+      const list = children.get(parent) ?? [];
+      list.push(pid);
+      children.set(parent, list);
+    }
+  }
+  const seen = new Set([rootPid]);
+  const stack = [rootPid];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    for (const child of children.get(current) ?? []) {
+      if (seen.has(child)) continue;
+      seen.add(child);
+      stack.push(child);
+    }
+  }
+  return seen;
+}
+
+function listeningPids(port) {
+  const suffix = `:${port.toString(16).toUpperCase().padStart(4, "0")}`;
+  const inodes = new Set();
+  for (const file of ["/proc/net/tcp", "/proc/net/tcp6"]) {
+    if (!fs.existsSync(file)) continue;
+    for (const line of fs.readFileSync(file, "utf8").split("\n").slice(1)) {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length < 10 || parts[3] !== "0A" || !parts[1].endsWith(suffix)) continue;
+      inodes.add(parts[9]);
+    }
+  }
+  const pids = new Set();
+  if (inodes.size === 0) return pids;
+  for (const entry of fs.readdirSync("/proc")) {
+    if (!/^\d+$/.test(entry)) continue;
+    let fds;
+    try {
+      fds = fs.readdirSync(`/proc/${entry}/fd`);
+    } catch {
+      continue;
+    }
+    for (const fd of fds) {
+      let link = "";
+      try {
+        link = fs.readlinkSync(`/proc/${entry}/fd/${fd}`);
+      } catch {
+        continue;
+      }
+      const match = link.match(/^socket:\[(\d+)\]$/);
+      if (match && inodes.has(match[1])) pids.add(Number(entry));
+    }
+  }
+  return pids;
+}
+
+function pidsWithArg(needle) {
+  const pids = [];
+  for (const entry of fs.readdirSync("/proc")) {
+    if (!/^\d+$/.test(entry)) continue;
+    let cmdline = "";
+    try {
+      cmdline = fs.readFileSync(`/proc/${entry}/cmdline`);
+    } catch {
+      continue;
+    }
+    if (cmdline.includes(needle)) pids.push(Number(entry));
+  }
+  return pids;
+}
+
+function portFree(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once("error", () => resolve(false));
+    server.listen(port, "127.0.0.1", () => {
+      server.close(() => resolve(true));
+    });
+  });
+}
+
+function killPid(pid) {
+  if (!alive(pid)) return;
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      return;
+    }
+  }
+}
+
+async function waitForExit(pid) {
+  const start = Date.now();
+  while (alive(pid) && Date.now() - start < 5000) await sleep(200);
+  if (!alive(pid)) return;
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      return;
+    }
+  }
+}
+
+async function withLock(home, fn) {
+  const lockPath = path.join(home, "drive.lock");
+  const start = Date.now();
+  let fd;
+  while (true) {
+    try {
+      fd = fs.openSync(lockPath, "wx");
+      break;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (Date.now() - start > 120000) fail(`Timed out waiting for ${lockPath}. Another drive is still running.`);
+      await sleep(200);
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    fs.closeSync(fd);
+    fs.rmSync(lockPath, { force: true });
+  }
+}
+
+function chromeExecutable() {
+  if (process.env.FITNESS_VERIFY_CHROME) return process.env.FITNESS_VERIFY_CHROME;
+  for (const candidate of [
+    "/usr/local/bin/google-chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ]) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+function contextOptions(executablePath) {
+  return {
+    headless: true,
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    locale: "zh-TW",
+    colorScheme: "light",
+    executablePath,
+    args: [
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+    ],
+  };
+}
+
+async function loadPlaywright() {
+  try {
+    return await import("playwright");
+  } catch {
+    fail(
+      "Playwright is not installed. Run: npm install --prefix .cursor/skills/verify-fitness-app/scripts",
+    );
+  }
+}
+
+async function openContext(chromium, profile) {
+  const chrome = chromeExecutable();
+  try {
+    return await chromium.launchPersistentContext(profile, contextOptions(chrome));
+  } catch (error) {
+    if (!chrome) throw error;
+    console.error(`System Chrome at ${chrome} did not start (${error.message}). Trying Playwright Chromium.`);
+    return chromium.launchPersistentContext(profile, contextOptions(undefined));
+  }
+}
+
+function pickPage(context, session) {
+  return (
+    context.pages().find((page) => page.url().startsWith(session.url)) ??
+    context.pages()[0] ??
+    null
+  );
+}
+
+async function waitForPaint(page) {
+  await page.waitForFunction(
+    () => {
+      const text = document.body?.innerText ?? "";
+      return (
+        text.includes("課表") ||
+        text.includes("返回") ||
+        text.includes("每週幾天") ||
+        text.includes("動作庫") ||
+        text.includes("健身房") ||
+        text.includes("已存課表") ||
+        text.includes("選動作") ||
+        text.includes("找不到")
+      );
+    },
+    undefined,
+    { timeout: readyMs },
+  );
+}
+
+async function ensurePage(context, session, mode) {
+  let page = pickPage(context, session);
+  if (!page) page = await context.newPage();
+  const target = mode === "home" ? session.url : session.lastUrl || session.url;
+  if (mode === "home" || !page.url().startsWith(session.url)) {
+    await page.goto(target, { waitUntil: "domcontentloaded" });
+  }
+  if (mode === "home") {
+    await page.getByTestId("app-ready").waitFor({ timeout: readyMs });
+  } else {
+    await waitForPaint(page);
+  }
+  return page;
+}
+
+async function dumpPage(page) {
+  const text = await page.locator("body").innerText().catch(() => "");
+  const buttons = await page
+    .getByRole("button")
+    .evaluateAll((elements) =>
+      elements
+        .map((element) => (element.getAttribute("aria-label") || element.innerText || "").replace(/\s+/g, " ").trim())
+        .filter(Boolean)
+        .slice(0, 40),
+    )
+    .catch(() => []);
+  const testids = await page
+    .locator("[data-testid]")
+    .evaluateAll((elements) => elements.map((element) => element.getAttribute("data-testid")).filter(Boolean).slice(0, 40))
+    .catch(() => []);
+  console.error(`url: ${page.url()}`);
+  console.error(`testids: ${testids.join(" | ")}`);
+  console.error(`buttons: ${buttons.join(" | ")}`);
+  console.error(text.slice(0, 1200));
+}
+
+function parseArgs(argv) {
+  const positional = [];
+  const flags = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (!arg.startsWith("--")) {
+      positional.push(arg);
+      continue;
+    }
+    const key = arg.slice(2);
+    const next = argv[index + 1];
+    if (next === undefined || next.startsWith("--")) {
+      flags[key] = true;
+    } else {
+      flags[key] = next;
+      index += 1;
+    }
+  }
+  return { positional, flags };
+}
+
+function evidencePath(file) {
+  const resolved = path.resolve(file);
+  const home = process.env.FITNESS_VERIFY_HOME ? path.resolve(process.env.FITNESS_VERIFY_HOME) : "";
+  if (home && (resolved === home || resolved.startsWith(`${home}${path.sep}`))) {
+    fail(`Refusing to write proof into the scratch home ${resolved}. Use FITNESS_VERIFY_EVIDENCE.`);
+  }
+  fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  return resolved;
+}
+
+async function clickLocator(page, flags) {
+  if (flags.testid) {
+    const locator = page.getByTestId(flags.testid);
+    if ((await locator.count()) !== 1) fail(`Expected one testid ${flags.testid}, found ${await locator.count()}.`);
+    return locator;
+  }
+  const role = flags.role || "button";
+  const name = flags.name;
+  if (!name || typeof name !== "string") fail("click requires --name or --testid.");
+  const exact = !flags.contains;
+  if (flags["within-text"]) {
+    return buttonWithinText(page, flags["within-text"], role, name);
+  }
+  if (flags["in-button"]) {
+    const anchor = page.getByRole("button", { name: flags["in-button"], exact: true });
+    if ((await anchor.count()) !== 1) {
+      await dumpPage(page);
+      fail(`Expected one button named ${flags["in-button"]}, found ${await anchor.count()}.`);
+    }
+    const locator = anchor.locator("xpath=..").getByRole(role, { name, exact: true });
+    if ((await locator.count()) !== 1) {
+      await dumpPage(page);
+      fail(`Expected one ${role} named ${name} inside ${flags["in-button"]}, found ${await locator.count()}.`);
+    }
+    return locator;
+  }
+  const locator = page.getByRole(role, { name, exact });
+  if ((await locator.count()) !== 1) {
+    await dumpPage(page);
+    fail(`Expected one ${role} named ${name}, found ${await locator.count()}.`);
+  }
+  return locator;
+}
+
+async function buttonWithinText(page, within, role, name) {
+  const texts = page.getByText(within, { exact: false });
+  const count = await texts.count();
+  let bestLength = Infinity;
+  const candidates = [];
+  for (let index = 0; index < count; index += 1) {
+    const text = texts.nth(index);
+    if (!(await text.isVisible().catch(() => false))) continue;
+    const content = (await text.innerText()).trim();
+    const scoped = text
+      .locator(`xpath=ancestor-or-self::*[.//*[@role="${role}"]][1]`)
+      .getByRole(role, { name, exact: true });
+    if ((await scoped.count()) !== 1) continue;
+    const box = await scoped.boundingBox();
+    const key = box ? `${Math.round(box.x)}:${Math.round(box.y)}:${Math.round(box.width)}:${Math.round(box.height)}` : content;
+    if (content.length < bestLength) {
+      bestLength = content.length;
+      candidates.length = 0;
+      candidates.push({ locator: scoped, key });
+    } else if (content.length === bestLength && !candidates.some((item) => item.key === key)) {
+      candidates.push({ locator: scoped, key });
+    }
+  }
+  if (candidates.length !== 1) {
+    await dumpPage(page);
+    fail(`within-text ${within} matched ${candidates.length} ${role} controls named ${name}.`);
+  }
+  return candidates[0].locator;
+}
+
+async function fieldLocator(page, flags) {
+  if (flags.testid) {
+    const locator = page.getByTestId(flags.testid);
+    if ((await locator.count()) !== 1) fail(`Expected one testid ${flags.testid}, found ${await locator.count()}.`);
+    return locator;
+  }
+  if (flags.placeholder && typeof flags.placeholder === "string") {
+    const locator = page.getByPlaceholder(flags.placeholder, { exact: true });
+    if ((await locator.count()) !== 1) {
+      await dumpPage(page);
+      fail(`Expected one field with placeholder ${flags.placeholder}, found ${await locator.count()}.`);
+    }
+    return locator;
+  }
+  fail("fill and value require --testid or --placeholder.");
+}
+
+async function textVisible(page, text, exact) {
+  const locator = page.getByText(text, { exact });
+  const count = await locator.count();
+  for (let index = 0; index < count; index += 1) {
+    if (await locator.nth(index).isVisible().catch(() => false)) return true;
+  }
+  return false;
+}
+
+async function textState(page, text, exact, visible) {
+  const start = Date.now();
+  while (Date.now() - start < actionMs) {
+    if ((await textVisible(page, text, exact)) === visible) return;
+    await sleep(100);
+  }
+  await dumpPage(page);
+  fail(visible ? `Text not visible: ${text}` : `Text still visible: ${text}`);
+}
+
+async function readSnapshot(page, expectText) {
+  const start = Date.now();
+  let raw = null;
+  while (Date.now() - start < 10000) {
+    raw = await page.evaluate((key) => window.localStorage.getItem(key), snapshotKey);
+    if (raw && (!expectText || raw.includes(expectText))) return raw;
+    if (!expectText) return raw;
+    await sleep(200);
+  }
+  return raw;
+}
+
+function driverPid(home) {
+  const file = path.join(home, "driver.pid");
+  if (!fs.existsSync(file)) return 0;
+  return Number(fs.readFileSync(file, "utf8"));
+}
+
+function rpc(home, message, timeoutMs = readyMs) {
+  const socketPath = path.join(home, "driver.sock");
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(socketPath);
+    let data = "";
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(value);
+    };
+    const timer = setTimeout(() => {
+      socket.destroy();
+      finish(new Error("browser driver timed out"));
+    }, timeoutMs);
+    socket.on("data", (chunk) => {
+      data += chunk;
+    });
+    socket.on("error", (error) => finish(error));
+    socket.on("end", () => {
+      try {
+        finish(null, JSON.parse(data));
+      } catch (error) {
+        finish(error);
+      }
+    });
+    socket.end(JSON.stringify(message));
+  });
+}
+
+function startDriver(home) {
+  const logFd = fs.openSync(path.join(home, "driver.log"), "a");
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "driver"], {
+    cwd: repoRoot,
+    detached: true,
+    stdio: ["ignore", logFd, logFd],
+    env: { ...process.env, FITNESS_VERIFY_HOME: home },
+  });
+  child.unref();
+  fs.closeSync(logFd);
+  fs.writeFileSync(path.join(home, "driver.pid"), String(child.pid));
+}
+
+async function waitForDriver(home) {
+  const started = Date.now();
+  while (Date.now() - started < readyMs) {
+    if (!alive(driverPid(home))) {
+      fail(`The browser driver exited.\n${tail(path.join(home, "driver.log"))}`);
+    }
+    try {
+      const response = await rpc(home, { action: "ping" }, 1000);
+      if (response.ok) return;
+    } catch {
+      await sleep(200);
+    }
+  }
+  fail(`The browser driver did not open the app.\n${tail(path.join(home, "driver.log"))}`);
+}
+
+async function ensureDriver(home) {
+  if (alive(driverPid(home))) {
+    try {
+      const response = await rpc(home, { action: "ping" }, 2000);
+      if (response.ok) return;
+    } catch {
+      killPid(driverPid(home));
+      await waitForExit(driverPid(home));
+    }
+  }
+  fs.rmSync(path.join(home, "driver.sock"), { force: true });
+  startDriver(home);
+  await waitForDriver(home);
+}
+
+async function capture(fn) {
+  const lines = [];
+  const originalLog = console.log;
+  const originalError = console.error;
+  console.log = (...args) => lines.push(args.join(" "));
+  console.error = (...args) => lines.push(args.join(" "));
+  try {
+    await fn();
+    return { ok: true, output: lines.join("\n") };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, error: [message, ...lines].filter(Boolean).join("\n") };
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+  }
+}
+
+async function runDriver() {
+  const home = requireHome();
+  const session = readSession(home);
+  const { chromium } = await loadPlaywright();
+  fs.mkdirSync(session.profile, { recursive: true });
+  const context = await openContext(chromium, session.profile);
+  context.setDefaultNavigationTimeout(readyMs);
+  context.setDefaultTimeout(actionMs);
+  let page = await ensurePage(context, session, "home");
+  let chain = Promise.resolve();
+  const socketPath = path.join(home, "driver.sock");
+  fs.rmSync(socketPath, { force: true });
+  const server = net.createServer({ allowHalfOpen: true }, (socket) => {
+    socket.on("error", () => {});
+    let data = "";
+    socket.on("data", (chunk) => {
+      data += chunk;
+    });
+    socket.on("end", () => {
+      chain = chain.then(async () => {
+        const response = await capture(async () => {
+          const message = JSON.parse(data || "{}");
+          if (message.action === "ping") {
+            console.log("pong");
+            return;
+          }
+          if (message.action === "ready") {
+            const extra = await context.newPage();
+            try {
+              await extra.goto(session.url, { waitUntil: "domcontentloaded" });
+              await extra.getByTestId("app-ready").waitFor({ timeout: readyMs });
+              console.log("appReady=true");
+            } finally {
+              await extra.close();
+            }
+            return;
+          }
+          if (!page || page.isClosed()) page = await ensurePage(context, session, "keep");
+          if (message.action === "open") page = await ensurePage(context, session, "home");
+          if (message.action === "storage") {
+            await printStorage(page, message.flags ?? {});
+          } else {
+            await runBrowserAction(page, message.action, message.flags ?? {});
+          }
+          session.lastUrl = page.url();
+          writeJson(sessionPath(home), session);
+        });
+        socket.end(JSON.stringify(response));
+      });
+    });
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(socketPath, resolve);
+  });
+  const shutdown = () => {
+    server.close();
+    context.close().finally(() => process.exit(0));
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+}
+
+async function commandLaunch() {
+  const home = requireHome();
+  const portText = process.env.FITNESS_VERIFY_PORT;
+  const port = Number(portText);
+  if (!portText || !Number.isInteger(port) || port < 1024 || port > 65535) {
+    fail("Set FITNESS_VERIFY_PORT to an integer from 1024 through 65535.");
+  }
+  if (fs.existsSync(sessionPath(home)) || fs.existsSync(path.join(home, "expo.pid"))) {
+    fail(`Refusing to launch into ${home}. Run cleanup, or choose a new FITNESS_VERIFY_HOME.`);
+  }
+  if (!(await portFree(port))) fail(`Port ${port} is already in use. Choose another FITNESS_VERIFY_PORT.`);
+  fs.mkdirSync(home, { recursive: true });
+  const logPath = path.join(home, "expo.log");
+  const profile = path.join(home, "chrome-profile");
+  fs.mkdirSync(profile, { recursive: true });
+  const logFd = fs.openSync(logPath, "a");
+  const child = spawn(
+    process.execPath,
+    ["node_modules/expo/bin/cli", "start", "--web", "--localhost", "--port", String(port)],
+    {
+      cwd: repoRoot,
+      detached: true,
+      stdio: ["ignore", logFd, logFd],
+      env: {
+        ...process.env,
+        CI: "1",
+        BROWSER: "none",
+        EXPO_NO_TELEMETRY: "1",
+        EXPO_NO_DEPENDENCY_VALIDATION: "1",
+      },
+    },
+  );
+  child.unref();
+  fs.closeSync(logFd);
+  fs.writeFileSync(path.join(home, "expo.pid"), String(child.pid));
+  let url = "";
+  const start = Date.now();
+  try {
+    while (Date.now() - start < readyMs) {
+      if (!alive(child.pid)) fail(`Expo exited before it was ready.\n${tail(logPath)}`);
+      const text = stripAnsi(fs.readFileSync(logPath, "utf8"));
+      const match = text.match(/Waiting on\s+(https?:\/\/\S+)/);
+      if (match) {
+        url = match[1].replace(/[)\].,]+$/, "");
+        break;
+      }
+      await sleep(400);
+    }
+    if (!url) fail(`Timed out waiting for Expo.\n${tail(logPath)}`);
+    const session = {
+      pid: child.pid,
+      port,
+      url,
+      home,
+      profile,
+      log: logPath,
+      expoVersion: expoVersion(),
+      git: gitSha(),
+      lastUrl: url,
+    };
+    writeJson(sessionPath(home), session);
+    await ensureDriver(home);
+  } catch (error) {
+    const detail = `${tail(logPath)}\n${tail(path.join(home, "driver.log"))}`;
+    await stopHome(home);
+    fs.rmSync(home, { recursive: true, force: true });
+    if (error instanceof Error && detail.trim()) error.message = `${error.message}\n${detail}`;
+    throw error;
+  }
+  await commandDoctor();
+}
+
+async function commandDoctor() {
+  const home = requireHome();
+  const session = readSession(home);
+  const lines = [];
+  let ok = true;
+  function mark(name, value) {
+    if (value === false || value === "missing") ok = false;
+    lines.push(`${name}=${value}`);
+  }
+  mark("url", session.url);
+  mark("pid", session.pid);
+  mark("port", session.port);
+  mark("home", session.home);
+  mark("expo", session.expoVersion);
+  mark("git", session.git || "missing");
+  const processUp = alive(session.pid);
+  mark("processUp", processUp);
+  const installed = (() => {
+    try {
+      return expoVersion();
+    } catch {
+      return "missing";
+    }
+  })();
+  mark("expoInstalled", installed);
+  if (installed !== session.expoVersion) ok = false;
+  const sha = gitSha();
+  mark("gitNow", sha || "missing");
+  if (session.git && sha !== session.git) ok = false;
+  const listeners = processUp ? listeningPids(session.port) : new Set();
+  const tree = processUp ? processTree(session.pid) : new Set();
+  const owned = [...listeners].some((pid) => tree.has(pid));
+  mark("portOwned", owned);
+  if (!owned) ok = false;
+  let httpStatus = "down";
+  try {
+    const response = await fetch(session.url);
+    httpStatus = String(response.status);
+  } catch {
+    httpStatus = "down";
+  }
+  mark("http", httpStatus);
+  if (httpStatus !== "200") ok = false;
+  let appReady = false;
+  if (processUp && httpStatus === "200") {
+    try {
+      await ensureDriver(home);
+      const response = await rpc(home, { action: "ready" });
+      appReady = response.ok === true;
+      if (!response.ok) console.error(response.error || "app-ready failed");
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      appReady = false;
+    }
+  }
+  mark("appReady", appReady);
+  mark("ok", ok);
+  console.log(lines.join("\n"));
+  if (!ok) process.exit(1);
+}
+
+async function stopHome(home) {
+  const pids = [];
+  const sessionFile = sessionPath(home);
+  if (fs.existsSync(sessionFile)) {
+    try {
+      pids.push(readJson(sessionFile).pid);
+    } catch {
+      pids.push(0);
+    }
+  }
+  for (const name of ["expo.pid", "driver.pid", "chrome.pid"]) {
+    const file = path.join(home, name);
+    if (fs.existsSync(file)) pids.push(Number(fs.readFileSync(file, "utf8")));
+  }
+  if (fs.existsSync(home)) pids.push(...pidsWithArg(path.join(home, "chrome-profile")));
+  for (const pid of pids) killPid(pid);
+  for (const pid of pids) await waitForExit(pid);
+}
+
+async function commandCleanup() {
+  const home = requireHome();
+  const evidence = process.env.FITNESS_VERIFY_EVIDENCE || "";
+  await stopHome(home);
+  fs.rmSync(home, { recursive: true, force: true });
+  console.log(`removed=${home}`);
+  if (evidence) console.log(`evidenceKept=${path.resolve(evidence)}`);
+}
+
+async function runBrowserAction(page, action, flags) {
+  try {
+    if (action === "open") {
+      console.log(`url=${page.url()}`);
+      return;
+    }
+    if (action === "click") {
+          const locator = await clickLocator(page, flags);
+          await locator.click();
+          console.log("clicked");
+          return;
+        }
+        if (action === "fill") {
+          if (typeof flags.value !== "string") fail("fill requires --value.");
+          const locator = await fieldLocator(page, flags);
+          await locator.fill(flags.value);
+          console.log("filled");
+          return;
+        }
+        if (action === "value") {
+          const locator = await fieldLocator(page, flags);
+          const value = await locator.inputValue();
+          console.log(value);
+          if (typeof flags.expect === "string" && value !== flags.expect) {
+            fail(`Value was ${value}, expected ${flags.expect}.`);
+          }
+          return;
+        }
+        if (action === "selected") {
+          const locator = await clickLocator(page, flags);
+          const selected = await locator.getAttribute("aria-selected");
+          console.log(selected === "true" ? "true" : "false");
+          if (flags.expect === "true" && selected !== "true") fail(`aria-selected was ${selected}.`);
+          if (flags.expect === "false" && selected === "true") fail("aria-selected was true.");
+          return;
+        }
+        if (action === "see" || action === "absent") {
+          if (typeof flags.text !== "string") fail(`${action} requires --text.`);
+          await textState(page, flags.text, Boolean(flags.exact), action === "see");
+          console.log(`${action}=${flags.text}`);
+          return;
+        }
+        if (action === "reload") {
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await waitForPaint(page);
+          console.log(`url=${page.url()}`);
+          return;
+        }
+        if (action === "url") {
+          console.log(page.url());
+          return;
+        }
+        if (action === "snapshot") {
+          if (typeof flags.path !== "string") fail("snapshot requires --path.");
+          const target = evidencePath(flags.path);
+          const body = page.locator("body");
+          const snapshot =
+            typeof body.ariaSnapshot === "function"
+              ? await body.ariaSnapshot()
+              : JSON.stringify(await page.accessibility.snapshot(), null, 2);
+          fs.writeFileSync(target, snapshot);
+          console.log(`wrote=${target}`);
+          return;
+        }
+        if (action === "screenshot") {
+          if (typeof flags.path !== "string") fail("screenshot requires --path.");
+          const target = evidencePath(flags.path);
+          await page.screenshot({ path: target, fullPage: true });
+          console.log(`wrote=${target}`);
+          return;
+        }
+    fail(`Unknown browser action ${action}.`);
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith("Text ")) await dumpPage(page).catch(() => {});
+    throw error;
+  }
+}
+
+async function printStorage(page, flags) {
+  const expectText = typeof flags.expect === "string" ? flags.expect : "";
+  const raw = await readSnapshot(page, expectText);
+  if (!raw) {
+    console.log("null");
+    if (expectText) fail(`localStorage ${snapshotKey} did not contain ${expectText}.`);
+    return;
+  }
+  console.log(raw);
+  if (expectText && !raw.includes(expectText)) fail(`Snapshot did not contain ${expectText}.`);
+}
+
+async function driverCall(message) {
+  const home = requireHome();
+  const session = readSession(home);
+  if (!alive(session.pid)) fail(`Expo pid ${session.pid} is not running. Run doctor, then launch a new home if it is dead.`);
+  await ensureDriver(home);
+  const response = await rpc(home, message);
+  if (!response.ok) fail(response.error || "browser driver failed");
+  if (response.output) console.log(response.output);
+}
+
+async function browserCommand(action, flags) {
+  await driverCall({ action, flags });
+}
+
+async function commandStorage(flags) {
+  await driverCall({ action: "storage", flags });
+}
+
+const parsed = parseArgs(process.argv.slice(2));
+const [group, action] = parsed.positional;
+
+try {
+  if (group === "driver" && !action) await runDriver();
+  else if (group === "launch" && !action) await commandLaunch();
+  else if (group === "doctor" && !action) await commandDoctor();
+  else if (group === "cleanup" && !action) await commandCleanup();
+  else if (group === "storage" && !action) await commandStorage(parsed.flags);
+  else if (group === "browser" && action) await browserCommand(action, parsed.flags);
+  else {
+    fail(
+      "Usage: fitness-verify.mjs launch|doctor|cleanup|storage|browser <open|click|fill|value|selected|see|absent|reload|url|snapshot|screenshot>",
+    );
+  }
+} catch (error) {
+  if (error instanceof Error && error.fitnessVerify) console.error(error.message);
+  else console.error(error instanceof Error ? error.stack || error.message : String(error));
+  process.exit(1);
+}

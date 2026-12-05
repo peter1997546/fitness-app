@@ -12,7 +12,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "check:ui": "node --test scripts/check-ui-tokens.test.mjs",
+    "check:ui": "node --test scripts/check-ui-*.test.mjs",
     "test": "node --import tsx --test src/domain/*.test.ts src/ui/*.test.ts",
     "verify:training-save": "node --import tsx .cursor/skills/verify-training-save/scripts/check.ts",
     "test:apk-plan": "node --test scripts/apk/*.test.mjs"

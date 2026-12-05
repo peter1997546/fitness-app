@@ -64,11 +64,7 @@ export default function GymScreen() {
     : [];
 
   return (
-    <Screen
-      back
-      avoidKeyboard
-      dock={prior ? <BorderButton label="上一步" onPress={() => setStep(prior)} /> : undefined}
-    >
+    <Screen back={prior ? () => setStep(prior) : true} avoidKeyboard>
       <Text role="largeTitle">{current.name}</Text>
       {step.kind === "region" ? (
         <>

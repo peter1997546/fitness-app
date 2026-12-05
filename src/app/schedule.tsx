@@ -61,13 +61,9 @@ export default function Schedule() {
   const choosingPriority = step.kind === "priority_upper" || step.kind === "priority_lower";
   const choosingMaintain = step.kind === "maintain_upper" || step.kind === "maintain_lower";
   const dock = scheduleDock({
-    prior,
     forward,
     review: step.kind === "review",
     needsOverwrite,
-    onBack: () => {
-      if (prior) setStep(prior);
-    },
     onForward: () => {
       const next = advance(step, picks);
       if (next) setStep(next);
@@ -82,7 +78,7 @@ export default function Schedule() {
   });
 
   return (
-    <Screen back avoidKeyboard dock={dock}>
+    <Screen back={prior ? () => setStep(prior) : true} avoidKeyboard dock={dock}>
       <Text role="largeTitle">{titleFor(step)}</Text>
       {choosingPriority ? (
         <Text role="body" tone="secondary">
@@ -150,10 +146,10 @@ export default function Schedule() {
       ) : null}
       {step.kind === "review" ? (
         <PeerRow>
-          {step.week.days.map((dayPlan) => (
+          {step.week.days.map((dayPlan, index) => (
             <PeerCell key={dayPlan.id}>
               <Surface>
-                <Text role="title">{dayPlan.label}</Text>
+                <Text role="title">{`第${index + 1}天\n${dayPlan.label}`}</Text>
                 {dayPlan.blocks.map((block) => {
                   const programSlot = slot(program, { slotId: block.slotId });
                   if (!programSlot) return null;
@@ -191,30 +187,25 @@ export default function Schedule() {
 }
 
 function scheduleDock({
-  prior,
   forward,
   review,
   needsOverwrite,
-  onBack,
   onForward,
   onAdopt,
   onSave,
   onOverwrite,
 }: {
-  prior: ScheduleStep | null;
   forward: boolean;
   review: boolean;
   needsOverwrite: boolean;
-  onBack: () => void;
   onForward: () => void;
   onAdopt: () => void;
   onSave: () => void;
   onOverwrite: () => void;
 }): ReactNode {
-  if (!prior && !forward && !review) return undefined;
+  if (!forward && !review) return undefined;
   return (
     <>
-      {prior ? <BorderButton label="上一步" onPress={onBack} /> : null}
       {forward ? <PrimaryButton label="下一步" onPress={onForward} /> : null}
       {review ? (
         <PeerRow>

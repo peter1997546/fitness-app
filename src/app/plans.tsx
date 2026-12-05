@@ -86,11 +86,7 @@ export default function Plans() {
   const active = state.plan?.id === entry.id;
 
   return (
-    <Screen
-      back
-      avoidKeyboard
-      dock={<BorderButton label="上一步" onPress={() => setStep({ kind: "list" })} />}
-    >
+    <Screen back={() => setStep({ kind: "list" })} avoidKeyboard>
       <Text role="largeTitle">{entry.name}</Text>
       <Text role="caption" tone="secondary">
         {entry.week.dayCount} 天
