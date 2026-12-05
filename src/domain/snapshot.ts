@@ -1,10 +1,15 @@
 import { designProgram, maintainBuckets, makeBrief } from "./design";
+import { compareMovements } from "./gym";
 import {
+  cleanName,
   day,
   dayCountForWeek,
   isCategoryId,
   isDayId,
+  isGymId,
   isMovementId,
+  isPhotoId,
+  isPlanId,
   isSlotId,
   isVisitId,
   isWeekId,
@@ -13,6 +18,10 @@ import {
   type CategoryId,
   type Day,
   type DayId,
+  type GymId,
+  type MovementId,
+  type PhotoId,
+  type PlanId,
   type Program,
   type SlotId,
   type Week,
@@ -20,26 +29,51 @@ import {
 } from "./program";
 import {
   initialState,
+  samePlanBody,
   type AppState,
+  type CategoryRank,
+  type Gym,
   type Movement,
   type Plan,
+  type PlanBody,
+  type SavedPlan,
   type SetRow,
   type Visit,
   type VisitSlot,
 } from "./session";
 
+type StoredVisit = {
+  readonly id: Visit["id"];
+  readonly weekId: WeekId;
+  readonly dayId: DayId;
+  readonly trainingDate: string;
+  readonly updatedAt: string;
+  readonly slots: readonly VisitSlot[];
+};
+
 export function toSnapshot(state: AppState) {
   return {
-    version: 2 as const,
+    version: 3 as const,
     plan: snapshotPlan(state.plan),
+    library: state.library.map((entry) => ({ ...snapshotPlanFields(entry), name: entry.name })),
+    currentGymId: state.currentGymId,
+    gyms: state.gyms.map((gym) => ({ id: gym.id, name: gym.name })),
+    ranks: state.ranks.map((rank) => ({
+      gymId: rank.gymId,
+      categoryId: rank.categoryId,
+      movementIds: [...rank.movementIds],
+    })),
     movements: state.movements.map((movement) => ({
       id: movement.id,
       categoryId: movement.categoryId,
       name: movement.name,
       bias: movement.bias,
+      gymIds: [...movement.gymIds],
+      photoIds: [...movement.photoIds],
     })),
     visits: state.visits.map((visit) => ({
       id: visit.id,
+      planId: visit.planId,
       weekId: visit.weekId,
       dayId: visit.dayId,
       trainingDate: visit.trainingDate,
@@ -55,26 +89,82 @@ export function toSnapshot(state: AppState) {
 
 export function parseSnapshot(input: unknown, program: Program): AppState {
   if (!isRecord(input)) return initialState(program);
-  if (input.version === 1) return parseVersion1(input, program);
-  if (input.version !== 2) return initialState(program);
-  const movements = parseMovements(input.movements, program);
-  const plan = parsePlan(input.plan, program);
-  return { plan, movements, visits: parseVisits(input.visits, program, movements, plan) };
+  if (input.version === 1) return migrateLegacy(parseLegacyVersion1(input, program));
+  if (input.version === 2) return migrateLegacy(parseLegacyVersion2(input, program));
+  if (input.version !== 3) return initialState(program);
+  return parseVersion3(input, program);
 }
 
-function parseMovements(value: unknown, program: Program): Movement[] {
-  if (!Array.isArray(value)) {
-    return program.seedMovements.map((movement) => ({
-      id: movement.id,
-      categoryId: movement.categoryId,
-      name: movement.name,
-      bias: movement.bias,
-    }));
-  }
+function parseVersion3(input: Record<string, unknown>, program: Program): AppState {
+  const gyms = parseGyms(input.gyms);
+  const gymIds = new Set<string>(gyms.map((item) => item.id));
+  const movements = parseMovementsV3(input.movements, program, gymIds);
+  const plan = parsePlanV3(input.plan, program);
+  const library = alignLibrary(plan, parseLibrary(input.library, program));
+  return {
+    plan,
+    library,
+    currentGymId: parseCurrentGym(input.currentGymId, gyms),
+    gyms,
+    ranks: parseRanks(input.ranks, program, gyms, movements),
+    movements,
+    visits: parseVisitsV3(input.visits, program, movements, plan, library),
+  };
+}
+
+function parseLegacyVersion2(
+  input: Record<string, unknown>,
+  program: Program,
+): { plan: PlanBody | null; movements: Movement[]; visits: StoredVisit[] } {
+  const movements = parseLegacyMovements(input.movements, program);
+  const plan = parsePlanBody(input.plan, program);
+  return { plan, movements, visits: parseStoredVisits(input.visits, program, movements, plan) };
+}
+
+function parseLegacyVersion1(
+  input: Record<string, unknown>,
+  program: Program,
+): { plan: PlanBody | null; movements: Movement[]; visits: StoredVisit[] } {
+  const weekText = input.weekId;
+  const weekId = typeof weekText === "string" && isWeekId(weekText) ? weekText : "four_day";
+  const plan = planForSavedWeek(weekId);
+  const movements = parseLegacyMovements(input.movements, program);
+  return { plan, movements, visits: parseStoredVisits(input.visits, program, movements, plan) };
+}
+
+function migrateLegacy(legacy: { plan: PlanBody | null; movements: Movement[]; visits: StoredVisit[] }): AppState {
+  const plan = legacy.plan ? { id: planId("plan_1"), brief: legacy.plan.brief, week: legacy.plan.week } : null;
+  const emptyGyms: readonly GymId[] = [];
+  const emptyPhotos: readonly PhotoId[] = [];
+  return {
+    plan,
+    library: [],
+    currentGymId: null,
+    gyms: [],
+    ranks: [],
+    movements: legacy.movements.map((movement) => ({ ...movement, gymIds: emptyGyms, photoIds: emptyPhotos })),
+    visits: legacy.visits.map((visit) => ({
+      ...visit,
+      planId: plan && visit.weekId === plan.week.id ? plan.id : legacyPlanId(visit.weekId),
+    })),
+  };
+}
+
+function planId(value: string): PlanId {
+  if (!isPlanId(value)) throw new Error("plan");
+  return value;
+}
+
+function legacyPlanId(weekId: WeekId): PlanId {
+  return planId(`plan_legacy_${weekId}`);
+}
+
+function parseLegacyMovements(value: unknown, program: Program): Movement[] {
+  if (!Array.isArray(value)) return seedMovements(program);
   const seen = new Set<string>();
   const movements: Movement[] = [];
   for (const item of value) {
-    const movement = parseMovement(item, program);
+    const movement = parseLegacyMovement(item, program);
     if (!movement || seen.has(movement.id)) continue;
     seen.add(movement.id);
     movements.push(movement);
@@ -82,7 +172,54 @@ function parseMovements(value: unknown, program: Program): Movement[] {
   return movements;
 }
 
-function parseMovement(value: unknown, program: Program): Movement | null {
+function parseMovementsV3(value: unknown, program: Program, gymIds: ReadonlySet<string>): Movement[] {
+  if (!Array.isArray(value)) return seedMovements(program);
+  const seen = new Set<string>();
+  const movements: Movement[] = [];
+  for (const item of value) {
+    const movement = parseMovementV3(item, program, gymIds);
+    if (!movement || seen.has(movement.id)) continue;
+    seen.add(movement.id);
+    movements.push(movement);
+  }
+  return movements;
+}
+
+function seedMovements(program: Program): Movement[] {
+  const gymIds: readonly GymId[] = [];
+  const photoIds: readonly PhotoId[] = [];
+  return program.seedMovements.map((movement) => ({
+    id: movement.id,
+    categoryId: movement.categoryId,
+    name: movement.name,
+    bias: movement.bias,
+    gymIds,
+    photoIds,
+  }));
+}
+
+function parseLegacyMovement(value: unknown, program: Program): Movement | null {
+  const core = parseMovementCore(value, program);
+  if (!core) return null;
+  const gymIds: readonly GymId[] = [];
+  const photoIds: readonly PhotoId[] = [];
+  return { ...core, gymIds, photoIds };
+}
+
+function parseMovementV3(value: unknown, program: Program, gymIds: ReadonlySet<string>): Movement | null {
+  const core = parseMovementCore(value, program);
+  if (!core || !isRecord(value)) return null;
+  return {
+    ...core,
+    gymIds: readIds(value.gymIds, isGymId, (id) => gymIds.has(id)),
+    photoIds: readIds(value.photoIds, isPhotoId, () => true),
+  };
+}
+
+function parseMovementCore(
+  value: unknown,
+  program: Program,
+): { id: MovementId; categoryId: CategoryId; name: string; bias: Movement["bias"] } | null {
   if (!isRecord(value)) return null;
   const id = value.id;
   const categoryId = value.categoryId;
@@ -96,17 +233,135 @@ function parseMovement(value: unknown, program: Program): Movement | null {
   return { id, categoryId, name, bias };
 }
 
-function parseVisits(
+function readIds<T extends string>(
+  value: unknown,
+  accept: (item: string) => item is T,
+  allow: (item: T) => boolean,
+): readonly T[] {
+  if (!Array.isArray(value)) return [];
+  const ids: T[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== "string" || !accept(item) || seen.has(item) || !allow(item)) continue;
+    seen.add(item);
+    ids.push(item);
+  }
+  return ids;
+}
+
+function parseGyms(value: unknown): Gym[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const gyms: Gym[] = [];
+  for (const item of value) {
+    const gym = parseGym(item);
+    if (!gym || seen.has(gym.id)) continue;
+    seen.add(gym.id);
+    gyms.push(gym);
+  }
+  return gyms;
+}
+
+function parseGym(value: unknown): Gym | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.id !== "string" || !isGymId(value.id)) return null;
+  const name = parseStoredName(value.name);
+  if (!name) return null;
+  return { id: value.id, name };
+}
+
+function parseStoredName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = cleanName(value);
+  if (!cleaned.ok) return null;
+  return cleaned.name;
+}
+
+function parseCurrentGym(value: unknown, gyms: readonly Gym[]): GymId | null {
+  if (typeof value !== "string" || !isGymId(value)) return null;
+  if (!gyms.some((item) => item.id === value)) return null;
+  return value;
+}
+
+function parseLibrary(value: unknown, program: Program): SavedPlan[] {
+  if (!Array.isArray(value)) return [];
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const library: SavedPlan[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const plan = parsePlanV3(item, program);
+    const name = parseStoredName(item.name);
+    if (!plan || name === null) continue;
+    if (seenIds.has(plan.id) || seenNames.has(name)) continue;
+    seenIds.add(plan.id);
+    seenNames.add(name);
+    library.push({ id: plan.id, brief: plan.brief, week: plan.week, name });
+  }
+  return library;
+}
+
+function alignLibrary(plan: Plan | null, library: readonly SavedPlan[]): readonly SavedPlan[] {
+  if (!plan) return library;
+  const index = library.findIndex((item) => item.id === plan.id);
+  if (index < 0) return library;
+  const entry = library[index];
+  if (!entry || samePlanBody(entry, plan)) return library;
+  return library.map((item, itemIndex) =>
+    itemIndex === index ? { id: item.id, name: item.name, brief: plan.brief, week: plan.week } : item,
+  );
+}
+
+function parseRanks(
+  value: unknown,
+  program: Program,
+  gyms: readonly Gym[],
+  movements: readonly Movement[],
+): CategoryRank[] {
+  if (!Array.isArray(value)) return [];
+  const gymIds = new Set<string>(gyms.map((item) => item.id));
+  const seen = new Set<string>();
+  const ranks: CategoryRank[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const gymId = item.gymId;
+    const categoryId = item.categoryId;
+    if (typeof gymId !== "string" || !isGymId(gymId) || !gymIds.has(gymId)) continue;
+    if (typeof categoryId !== "string" || !isCategoryId(categoryId)) continue;
+    if (!program.categories.some((category) => category.id === categoryId)) continue;
+    const key = `${gymId}\0${categoryId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const members = movements.filter((movement) => movement.categoryId === categoryId && movement.gymIds.includes(gymId));
+    const memberIds = new Set<string>(members.map((movement) => movement.id));
+    const listed: MovementId[] = [];
+    const used = new Set<string>();
+    if (Array.isArray(item.movementIds)) {
+      for (const id of item.movementIds) {
+        if (typeof id !== "string" || !isMovementId(id) || !memberIds.has(id) || used.has(id)) continue;
+        used.add(id);
+        listed.push(id);
+      }
+    }
+    const missing = members.filter((movement) => !used.has(movement.id)).slice().sort(compareMovements);
+    const movementIds = [...listed, ...missing.map((movement) => movement.id)];
+    if (movementIds.length === 0) continue;
+    ranks.push({ gymId, categoryId, movementIds });
+  }
+  return ranks;
+}
+
+function parseStoredVisits(
   value: unknown,
   program: Program,
   movements: readonly Movement[],
-  plan: Plan | null,
-): Visit[] {
+  plan: PlanBody | null,
+): StoredVisit[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
-  const visits: Visit[] = [];
+  const visits: StoredVisit[] = [];
   for (const item of value) {
-    const visit = parseVisit(item, program, movements, plan);
+    const visit = parseStoredVisit(item, program, movements, plan);
     if (!visit || seen.has(visit.id)) continue;
     seen.add(visit.id);
     visits.push(visit);
@@ -114,12 +369,12 @@ function parseVisits(
   return visits;
 }
 
-function parseVisit(
+function parseStoredVisit(
   value: unknown,
   program: Program,
   movements: readonly Movement[],
-  plan: Plan | null,
-): Visit | null {
+  plan: PlanBody | null,
+): StoredVisit | null {
   if (!isRecord(value)) return null;
   const id = value.id;
   const weekId = value.weekId;
@@ -129,18 +384,91 @@ function parseVisit(
   if (typeof id !== "string" || !isVisitId(id)) return null;
   if (typeof weekId !== "string" || !isWeekId(weekId)) return null;
   if (typeof dayId !== "string" || !isDayId(dayId)) return null;
-  const dayPlan = dayForVisit(program, plan, weekId, dayId);
+  const dayPlan = dayForLegacyVisit(program, plan, weekId, dayId);
+  if (!dayPlan) return null;
+  if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate)) return null;
+  if (typeof updatedAt !== "string") return null;
+  return { id, weekId, dayId, trainingDate, updatedAt, slots: repairSlots(value.slots, dayPlan, program, movements) };
+}
+
+function parseVisitsV3(
+  value: unknown,
+  program: Program,
+  movements: readonly Movement[],
+  plan: Plan | null,
+  library: readonly SavedPlan[],
+): Visit[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const visits: Visit[] = [];
+  for (const item of value) {
+    const visit = parseVisitV3(item, program, movements, plan, library);
+    if (!visit || seen.has(visit.id)) continue;
+    seen.add(visit.id);
+    visits.push(visit);
+  }
+  return visits;
+}
+
+function parseVisitV3(
+  value: unknown,
+  program: Program,
+  movements: readonly Movement[],
+  plan: Plan | null,
+  library: readonly SavedPlan[],
+): Visit | null {
+  if (!isRecord(value)) return null;
+  const id = value.id;
+  const storedPlanId = value.planId;
+  const weekId = value.weekId;
+  const dayId = value.dayId;
+  const trainingDate = value.trainingDate;
+  const updatedAt = value.updatedAt;
+  if (typeof id !== "string" || !isVisitId(id)) return null;
+  if (typeof storedPlanId !== "string" || !isPlanId(storedPlanId)) return null;
+  if (typeof weekId !== "string" || !isWeekId(weekId)) return null;
+  if (typeof dayId !== "string" || !isDayId(dayId)) return null;
+  const dayPlan = dayForStoredVisit(program, plan, library, storedPlanId, weekId, dayId);
   if (!dayPlan) return null;
   if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate)) return null;
   if (typeof updatedAt !== "string") return null;
   return {
     id,
+    planId: storedPlanId,
     weekId,
     dayId,
     trainingDate,
     updatedAt,
     slots: repairSlots(value.slots, dayPlan, program, movements),
   };
+}
+
+function dayForLegacyVisit(program: Program, plan: PlanBody | null, weekId: WeekId, dayId: DayId): Day | null {
+  if (plan?.week.id === weekId) {
+    const planned = plan.week.days.find((item) => item.id === dayId);
+    if (planned) return planned;
+  }
+  return day(program, { weekId, dayId });
+}
+
+function dayForStoredVisit(
+  program: Program,
+  plan: Plan | null,
+  library: readonly SavedPlan[],
+  planIdValue: PlanId,
+  weekId: WeekId,
+  dayId: DayId,
+): Day | null {
+  if (plan?.id === planIdValue) {
+    const planned = plan.week.days.find((item) => item.id === dayId);
+    if (planned) return planned;
+  }
+  const saved = library.find((item) => item.id === planIdValue);
+  if (saved) {
+    const planned = saved.week.days.find((item) => item.id === dayId);
+    if (planned) return planned;
+  }
+  return day(program, { weekId, dayId });
 }
 
 function repairSlots(
@@ -213,7 +541,12 @@ function blankSlot(slotId: SlotId, sets: number): VisitSlot {
 
 function snapshotPlan(plan: Plan | null) {
   if (!plan) return null;
+  return snapshotPlanFields(plan);
+}
+
+function snapshotPlanFields(plan: Plan) {
   return {
+    id: plan.id,
     dayCount: plan.brief.dayCount,
     recovery: plan.brief.recovery,
     priority: [...plan.brief.priority],
@@ -230,15 +563,7 @@ function snapshotPlan(plan: Plan | null) {
   };
 }
 
-function parseVersion1(input: Record<string, unknown>, program: Program): AppState {
-  const weekText = input.weekId;
-  const weekId = typeof weekText === "string" && isWeekId(weekText) ? weekText : "four_day";
-  const plan = planForSavedWeek(weekId);
-  const movements = parseMovements(input.movements, program);
-  return { plan, movements, visits: parseVisits(input.visits, program, movements, plan) };
-}
-
-function planForSavedWeek(weekId: WeekId): Plan | null {
+function planForSavedWeek(weekId: WeekId): PlanBody | null {
   const dayCount = dayCountForWeek(weekId);
   const made = makeBrief({
     dayCount,
@@ -252,7 +577,14 @@ function planForSavedWeek(weekId: WeekId): Plan | null {
   return { brief: made.brief, week: designed.week };
 }
 
-function parsePlan(value: unknown, program: Program): Plan | null {
+function parsePlanV3(value: unknown, program: Program): Plan | null {
+  const body = parsePlanBody(value, program);
+  if (!body || !isRecord(value)) return null;
+  if (typeof value.id !== "string" || !isPlanId(value.id)) return null;
+  return { id: value.id, brief: body.brief, week: body.week };
+}
+
+function parsePlanBody(value: unknown, program: Program): PlanBody | null {
   if (!isRecord(value)) return null;
   if (typeof value.dayCount !== "number" || typeof value.recovery !== "string") return null;
   const priority = stringList(value.priority);
@@ -338,14 +670,6 @@ function parseStoredBlocks(value: unknown, program: Program): Block[] | null {
     blocks.push({ slotId, sets });
   }
   return blocks;
-}
-
-function dayForVisit(program: Program, plan: Plan | null, weekId: WeekId, dayId: DayId): Day | null {
-  if (plan?.week.id === weekId) {
-    const planned = plan.week.days.find((item) => item.id === dayId);
-    if (planned) return planned;
-  }
-  return day(program, { weekId, dayId });
 }
 
 function isTrainingDate(value: string): boolean {

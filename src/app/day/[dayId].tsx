@@ -24,10 +24,18 @@ export default function DayScreen() {
   }
 
   const visit = findVisit(state, { dayId, today: localToday(new Date()) });
+  const gymName = state.currentGymId
+    ? (state.gyms.find((item) => item.id === state.currentGymId)?.name ?? null)
+    : null;
 
   return (
     <Screen back>
       <Text role="largeTitle">{dayPlan.label}</Text>
+      {gymName ? (
+        <Text role="body" tone="secondary">
+          這次在 {gymName}
+        </Text>
+      ) : null}
       {dayPlan.blocks.map((block) => {
         const programSlot = slot(program, { slotId: block.slotId });
         if (!programSlot) return null;

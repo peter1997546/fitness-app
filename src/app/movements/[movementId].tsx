@@ -1,0 +1,146 @@
+import { router, useLocalSearchParams } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
+import { useState } from "react";
+import { Image } from "react-native";
+import { isMovementId, type PhotoId } from "../../domain/program";
+import { useTraining } from "../../state/training";
+import { Choice } from "../../ui/choice";
+import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
+import { Stack } from "../../ui/stack";
+import { Surface } from "../../ui/surface";
+import { Text } from "../../ui/text";
+import { deletePhoto, photoUri, writePhoto } from "../../storage/photos";
+
+export default function MovementScreen() {
+  const params = useLocalSearchParams<{ movementId?: string | string[] }>();
+  const rawId = one(params.movementId);
+  const movementId = isMovementId(rawId) ? rawId : null;
+  const { state, setMembership, movePhoto, removePhoto, preparePhoto, commitPhoto } = useTraining();
+  const movement = movementId ? (state.movements.find((item) => item.id === movementId) ?? null) : null;
+  const [photoError, setPhotoError] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  if (!movement) {
+    return (
+      <Screen back>
+        <Text role="largeTitle">找不到這個動作</Text>
+      </Screen>
+    );
+  }
+  const current = movement;
+
+  async function pickPhoto() {
+    if (adding) return;
+    setAdding(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return;
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"] });
+      if (picked.canceled) return;
+      const sourceUri = picked.assets[0]?.uri;
+      if (!sourceUri) return;
+      const drafted = preparePhoto({ movementId: current.id });
+      if (!drafted.ok) return;
+      try {
+        await writePhoto(drafted.photoId, sourceUri);
+      } catch {
+        setPhotoError(true);
+        return;
+      }
+      setPhotoError(false);
+      commitPhoto({ movementId: current.id, photoId: drafted.photoId });
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function onDelete(photoId: PhotoId) {
+    const result = removePhoto({ movementId: current.id, photoId });
+    if (!result.ok) return;
+    try {
+      await deletePhoto(photoId);
+    } catch {
+      return;
+    }
+  }
+
+  return (
+    <Screen back>
+      <Text role="largeTitle">{current.name}</Text>
+      {state.gyms.length === 0 ? (
+        <Stack gap="sm">
+          <Text role="body">還沒有健身房</Text>
+          <BorderButton label="新增健身房" onPress={() => router.push({ pathname: "/gyms" })} />
+        </Stack>
+      ) : (
+        <Stack gap="sm">
+          {state.gyms.map((gym) => {
+            const member = current.gymIds.includes(gym.id);
+            return (
+              <Choice
+                key={gym.id}
+                label={gym.name}
+                selected={member}
+                onPress={() => setMembership({ movementId: current.id, gymId: gym.id, member: !member })}
+                accessibilityLabel={gym.name}
+              />
+            );
+          })}
+        </Stack>
+      )}
+      <PrimaryButton label="加入照片" onPress={() => void pickPhoto()} />
+      {photoError ? <Text role="body">無法加入照片</Text> : null}
+      {current.photoIds.map((photoId, index) => (
+        <PhotoRow
+          key={photoId}
+          photoId={photoId}
+          showUp={index > 0}
+          showDown={index < current.photoIds.length - 1}
+          onUp={() => movePhoto({ movementId: current.id, photoId, direction: "up" })}
+          onDown={() => movePhoto({ movementId: current.id, photoId, direction: "down" })}
+          onDelete={() => void onDelete(photoId)}
+        />
+      ))}
+    </Screen>
+  );
+}
+
+function PhotoRow({
+  photoId,
+  showUp,
+  showDown,
+  onUp,
+  onDown,
+  onDelete,
+}: {
+  photoId: PhotoId;
+  showUp: boolean;
+  showDown: boolean;
+  onUp: () => void;
+  onDown: () => void;
+  onDelete: () => void;
+}) {
+  const [missing, setMissing] = useState(false);
+  return (
+    <Surface>
+      {missing ? (
+        <Text role="body">找不到這張照片</Text>
+      ) : (
+        <Image
+          source={{ uri: photoUri(photoId) }}
+          style={{ width: 160, height: 160 }}
+          onError={() => setMissing(true)}
+        />
+      )}
+      {showUp ? <BorderButton label="上移" onPress={onUp} /> : null}
+      {showDown ? <BorderButton label="下移" onPress={onDown} /> : null}
+      <BorderButton label="刪除" onPress={onDelete} />
+    </Surface>
+  );
+}
+
+function one(value: string | string[] | undefined): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value[0] ?? "";
+  return "";
+}

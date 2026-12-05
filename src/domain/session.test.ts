@@ -19,7 +19,7 @@ import {
   type AppState,
   type Movement,
   type OpenVisitResult,
-  type Plan,
+  type PlanBody,
   type SetRow,
 } from "./session";
 
@@ -28,7 +28,7 @@ const program = loadProgram(programSource);
 const EXAMPLE_PRIORITY = ["lats", "side_delts"] as const;
 const EXAMPLE_MAINTAIN = ["calves"] as const;
 
-function planFor(dayCount: DayCount): Plan {
+function planFor(dayCount: DayCount): PlanBody {
   const made = makeBrief({
     dayCount,
     recovery: dayCount === 5 || dayCount === 6 ? "good" : "ordinary",
@@ -74,7 +74,15 @@ function rowsOf(state: AppState, visitId: VisitId, slotId: Slot["id"]): readonly
 test("fresh state has no plan", () => {
   const state = initialState(program);
   assert.equal(state.plan, null);
+  assert.deepEqual(state.library, []);
+  assert.equal(state.currentGymId, null);
+  assert.deepEqual(state.gyms, []);
+  assert.deepEqual(state.ranks, []);
   assert.deepEqual(state.visits, []);
+  assert.equal(
+    state.movements.every((item) => item.gymIds.length === 0 && item.photoIds.length === 0),
+    true,
+  );
   assert.deepEqual(
     state.movements.map((item) => item.id),
     program.seedMovements.map((item) => item.id),
@@ -461,30 +469,32 @@ test("addMovement stays on that category", () => {
   const category = program.categories[0];
   const other = program.categories[1];
   if (!category || !other) throw new Error("category");
-  const added = addMovement(program, state, { categoryId: category.id, name: "  我的下拉  " });
+  const added = addMovement(program, state, { categoryId: category.id, name: "  我的下拉  ", gymId: null });
   if (!added.ok) throw new Error(added.reason);
   assert.equal(added.movementId, "user_1");
   const created = added.state.movements.find((item) => item.id === added.movementId);
   assert.equal(created?.name, "我的下拉");
   assert.equal(created?.bias, "match");
   assert.equal(created?.categoryId, category.id);
+  assert.deepEqual(created?.gymIds, []);
+  assert.deepEqual(created?.photoIds, []);
   assert.equal(
     added.state.movements.some((item) => item.id === added.movementId && item.categoryId === other.id),
     false,
   );
-  assert.deepEqual(addMovement(program, state, { categoryId: category.id, name: "   " }), {
+  assert.deepEqual(addMovement(program, state, { categoryId: category.id, name: "   ", gymId: null }), {
     ok: false,
     reason: "empty_name",
   });
-  assert.deepEqual(addMovement(program, state, { categoryId: category.id, name: "a".repeat(41) }), {
+  assert.deepEqual(addMovement(program, state, { categoryId: category.id, name: "a".repeat(41), gymId: null }), {
     ok: false,
     reason: "name_too_long",
   });
-  const accepted = addMovement(program, state, { categoryId: category.id, name: "a".repeat(40) });
+  const accepted = addMovement(program, state, { categoryId: category.id, name: "a".repeat(40), gymId: null });
   assert.equal(accepted.ok, true);
   const missingCategory = "not_a_real_category";
   if (!isCategoryId(missingCategory)) throw new Error("id");
-  assert.deepEqual(addMovement(program, state, { categoryId: missingCategory, name: "動作" }), {
+  assert.deepEqual(addMovement(program, state, { categoryId: missingCategory, name: "動作", gymId: null }), {
     ok: false,
     reason: "unknown_category",
   });
@@ -494,7 +504,7 @@ test("removeMovement fails once a visit references it", () => {
   const state = initialState(program);
   const category = program.categories[0];
   if (!category) throw new Error("category");
-  const added = addMovement(program, state, { categoryId: category.id, name: "我的下拉" });
+  const added = addMovement(program, state, { categoryId: category.id, name: "我的下拉", gymId: null });
   if (!added.ok) throw new Error(added.reason);
   const removed = removeMovement(added.state, { movementId: added.movementId });
   if (!removed.ok) throw new Error(removed.reason);

@@ -3,6 +3,9 @@ export type MovementId = string & { readonly __brand: "MovementId" };
 export type SlotId = string & { readonly __brand: "SlotId" };
 export type DayId = string & { readonly __brand: "DayId" };
 export type VisitId = string & { readonly __brand: "VisitId" };
+export type GymId = string & { readonly __brand: "GymId" };
+export type PhotoId = string & { readonly __brand: "PhotoId" };
+export type PlanId = string & { readonly __brand: "PlanId" };
 export type WeekId = "three_day" | "four_day" | "five_day" | "six_day";
 export type Role = "compound" | "isolation";
 export type Bias = "match" | "shifted";
@@ -77,6 +80,52 @@ export function isDayId(value: string): value is DayId {
 
 export function isVisitId(value: string): value is VisitId {
   return /^visit_[1-9][0-9]*$/.test(value);
+}
+
+export function isGymId(value: string): value is GymId {
+  return /^gym_[1-9][0-9]*$/.test(value);
+}
+
+export function isPhotoId(value: string): value is PhotoId {
+  return /^photo_[1-9][0-9]*$/.test(value);
+}
+
+export function isPlanId(value: string): value is PlanId {
+  if (/^plan_[1-9][0-9]*$/.test(value)) return true;
+  return (
+    value === "plan_legacy_three_day" ||
+    value === "plan_legacy_four_day" ||
+    value === "plan_legacy_five_day" ||
+    value === "plan_legacy_six_day"
+  );
+}
+
+export function nextCountedId<T extends string>(
+  prefix: "gym" | "photo" | "plan",
+  ids: readonly string[],
+  guard: (value: string) => value is T,
+): T {
+  let max = 0;
+  const pattern = new RegExp(`^${prefix}_([1-9][0-9]*)$`);
+  for (const id of ids) {
+    const match = pattern.exec(id);
+    const digits = match?.[1];
+    if (!digits) continue;
+    const value = Number(digits);
+    if (value > max) max = value;
+  }
+  const next = `${prefix}_${max + 1}`;
+  if (!guard(next)) throw new Error(prefix);
+  return next;
+}
+
+export function cleanName(
+  input: string,
+): { readonly ok: true; readonly name: string } | { readonly ok: false; readonly reason: "empty_name" | "name_too_long" } {
+  const name = input.trim();
+  if (name.length === 0) return { ok: false, reason: "empty_name" };
+  if (name.length > 40) return { ok: false, reason: "name_too_long" };
+  return { ok: true, name };
 }
 
 export function isWeekId(value: string): value is WeekId {

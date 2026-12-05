@@ -4,6 +4,7 @@ import { designProgram, makeBrief, type Brief, type SchedulableBucket } from "..
 import { categoryLabel, slot, type DayCount, type Week } from "../domain/program";
 import { useTraining } from "../state/training";
 import { Choice } from "../ui/choice";
+import { Field } from "../ui/field";
 import { BorderButton, PrimaryButton, Screen } from "../ui/screen";
 import { Stack } from "../ui/stack";
 import { Surface } from "../ui/surface";
@@ -44,7 +45,7 @@ type Picks = {
 };
 
 export default function Schedule() {
-  const { program, state, adoptPlan } = useTraining();
+  const { program, state, adoptPlan, savePlan } = useTraining();
   const saved = state.plan?.brief ?? null;
   const [step, setStep] = useState<Step>({ id: "days" });
   const [dayCount, setDayCount] = useState<DayCount | null>(saved?.dayCount ?? null);
@@ -52,6 +53,28 @@ export default function Schedule() {
   const [priority, setPriority] = useState<readonly SchedulableBucket[]>(prioritySelection(saved));
   const [maintain, setMaintain] = useState<readonly SchedulableBucket[]>(maintainSelection(saved));
   const picks: Picks = { dayCount, recovery, priority, maintain };
+  const [planName, setPlanName] = useState("");
+  const [planMessage, setPlanMessage] = useState<string | null>(null);
+  const [needsOverwrite, setNeedsOverwrite] = useState(false);
+
+  function storePlan(overwrite: boolean) {
+    if (step.id !== "review") return;
+    const result = savePlan({
+      name: planName,
+      overwrite,
+      plan: { brief: step.brief, week: step.week },
+    });
+    if (!result.ok) {
+      if (result.reason === "empty_name") setPlanMessage("請輸入課表名稱");
+      else if (result.reason === "name_too_long") setPlanMessage("名稱太長");
+      else {
+        setPlanMessage("已有同名課表");
+        setNeedsOverwrite(true);
+      }
+      return;
+    }
+    router.replace("/");
+  }
   const prior = retreat(step);
   const blocked = step.id === "recovery" && recovery !== null && needsGoodRecovery(step.dayCount, recovery);
 
@@ -145,6 +168,23 @@ export default function Schedule() {
       {blocked ? <Text role="body">5 天和 6 天要恢復好。</Text> : null}
       {prior ? <BorderButton label="上一步" onPress={() => setStep(prior)} /> : null}
       {step.id === "review" ? (
+        <Text role="body" tone="secondary">
+          已存的課表會留著
+        </Text>
+      ) : null}
+      {step.id === "review" ? (
+        <Field
+          value={planName}
+          onChangeText={(value) => {
+            setPlanName(value);
+            setPlanMessage(null);
+            setNeedsOverwrite(false);
+          }}
+          placeholder="請輸入課表名稱"
+        />
+      ) : null}
+      {step.id === "review" && planMessage ? <Text role="body">{planMessage}</Text> : null}
+      {step.id === "review" ? (
         <PrimaryButton
           label="使用這份課表"
           onPress={() => {
@@ -152,6 +192,12 @@ export default function Schedule() {
             router.replace("/");
           }}
         />
+      ) : null}
+      {step.id === "review" ? (
+        <BorderButton label="儲存課表" onPress={() => storePlan(false)} />
+      ) : null}
+      {step.id === "review" && needsOverwrite ? (
+        <PrimaryButton label="覆蓋" onPress={() => storePlan(true)} />
       ) : null}
       {showForward(step, picks) ? (
         <PrimaryButton
