@@ -14,7 +14,9 @@ export default function DayScreen() {
   const rawDay = one(params.dayId);
   const dayId = isDayId(rawDay) ? rawDay : null;
   const { program, state } = useTraining();
-  const dayPlan = dayId && state.plan ? (state.plan.week.days.find((item) => item.id === dayId) ?? null) : null;
+  const days = state.plan?.week.days ?? null;
+  const dayIndex = dayId && days ? days.findIndex((item) => item.id === dayId) : -1;
+  const dayPlan = days && dayIndex >= 0 ? days[dayIndex] : null;
 
   if (!dayPlan || !dayId) {
     return (
@@ -36,14 +38,14 @@ export default function DayScreen() {
 
   return (
     <Screen back>
-      <Text role="largeTitle">{dayPlan.label}</Text>
+      <Text role="largeTitle">{`第${dayIndex + 1}天\n${dayPlan.label}`}</Text>
       {gymName ? (
         <Text role="body" tone="secondary">
           這次在 {gymName}
         </Text>
       ) : null}
       <PeerRow>
-        {slots.map(({ block, programSlot }) => {
+        {slots.map(({ block, programSlot }, index) => {
           const chosenId = visit?.slots.find((item) => item.slotId === block.slotId)?.movementId ?? null;
           const chosen = chosenId ? state.movements.find((item) => item.id === chosenId) : null;
           return (
@@ -57,7 +59,7 @@ export default function DayScreen() {
                   })
                 }
               >
-                <Text role="title">{categoryLabel(program, { categoryId: programSlot.categoryId })}</Text>
+                <Text role="title">{`第${index + 1}個\n${categoryLabel(program, { categoryId: programSlot.categoryId })}`}</Text>
                 <Text role="caption" tone="secondary">
                   {block.sets} 組 · {formatReps(programSlot.reps)} · {formatRir(programSlot.rir)}
                 </Text>

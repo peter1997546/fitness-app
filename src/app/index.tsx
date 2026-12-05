@@ -49,10 +49,10 @@ export default function Home() {
         </Text>
       ) : null}
       <PeerRow>
-        {state.plan.week.days.map((dayPlan) => (
+        {state.plan.week.days.map((dayPlan, index) => (
           <PeerCell key={dayPlan.id}>
             <Surface>
-              <Text role="title">{dayPlan.label}</Text>
+              <Text role="title">{`第${index + 1}天\n${dayPlan.label}`}</Text>
               <Text role="caption" tone="secondary">
                 {dayPlan.blocks.length} 個種類
               </Text>
