@@ -19,13 +19,10 @@ test("every program category sits in exactly one named region", () => {
   assert.deepEqual(
     regions.map((region) => [region.id, region.label, region.categories.map((category) => category.id)]),
     [
-      ["pull", "拉", ["shoulder_adduction_pull", "close_elbow_pull", "open_elbow_row"]],
+      ["back", "背", ["shoulder_adduction_pull", "close_elbow_pull", "open_elbow_row"]],
       ["shoulder", "肩", ["shoulder_abduction", "horizontal_abduction"]],
-      [
-        "push_arm",
-        "推與臂",
-        ["flat_press", "incline_press", "overhead_elbow_extension", "arms_down_elbow_extension", "elbow_flexion"],
-      ],
+      ["chest", "胸", ["flat_press", "incline_press"]],
+      ["arms", "臂", ["overhead_elbow_extension", "arms_down_elbow_extension", "elbow_flexion"]],
       [
         "legs",
         "腿",
@@ -58,10 +55,10 @@ test("an unknown category appears under 其他 and retreats detail, category, re
 });
 
 test("retreat from a known category returns that category's region", () => {
-  const pull = mustCategory("open_elbow_row");
-  assert.deepEqual(retreatCatalog({ kind: "detail", categoryId: pull }), {
+  const back = mustCategory("open_elbow_row");
+  assert.deepEqual(retreatCatalog({ kind: "detail", categoryId: back }), {
     kind: "category",
-    regionId: "pull",
+    regionId: "back",
   });
   const legs = mustCategory("hip_abduction");
   assert.equal(regionIdForCategory(legs), "legs");
