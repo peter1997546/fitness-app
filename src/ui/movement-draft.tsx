@@ -52,7 +52,7 @@ export function MovementDraft({
   }
 
   async function pickPhoto() {
-    if (picking.current) return;
+    if (picking.current || submitting.current) return;
     picking.current = true;
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -70,6 +70,7 @@ export function MovementDraft({
   }
 
   async function removeStaged(photo: StagedPhoto) {
+    if (submitting.current) return;
     const movementId = createdId.current;
     const photoId = photo.photoId;
     if (photoId && movementId) {
@@ -97,8 +98,12 @@ export function MovementDraft({
         createdId.current = movementId;
       }
       setMessage(null);
+      for (const gymId of gymIds) {
+        setMembership({ movementId, gymId, member: true });
+      }
       for (const gym of state.gyms) {
-        setMembership({ movementId, gymId: gym.id, member: gymIds.includes(gym.id) });
+        if (gymIds.includes(gym.id)) continue;
+        setMembership({ movementId, gymId: gym.id, member: false });
       }
       setPhotoError(false);
       for (const photo of photos) {

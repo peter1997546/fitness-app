@@ -44,6 +44,6 @@ Preconditions:
 - `移除` and `編輯` repeat on every card. Scope them with `--within-text`.
 - A category with no movements shows `這個分類還沒有動作`. The dock button is still `加入動作`.
 - A name of spaces is empty. The limit is 40 characters, which shows `名稱太長` on the add form.
-- The name, chosen gyms, and chosen photos are saved when `加入` succeeds. That step does not use the log screen's `儲存` button.
+- The name, chosen gyms, and chosen photos are saved when `加入` succeeds. That step does not use the log screen's `儲存` button. The caption lists the selected gyms in the order they were turned on.
 - `加入照片` on the add form and on the editor asks for the photo library. On this web harness the permission is not granted, the screen does not say `無法加入照片`, and no photo is stored. Do not treat that click as a completed photo add.
 - Seeded names such as `槓鈴臥推` are already present. Adding the same visible name creates another movement. Assert the new name, not a count of one.
