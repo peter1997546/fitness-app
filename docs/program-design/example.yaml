@@ -243,27 +243,27 @@ weeks:
         assignments:
           - {slot: vertical_pull, sets: 4, exercise: lat_pulldown}
           - {slot: lateral_raise, sets: 4, exercise: dumbbell_lateral_raise}
-          - {slot: rear_fly, sets: 2, exercise: reverse_pec_deck}
           - {slot: horizontal_press, sets: 2, exercise: barbell_bench}
           - {slot: horizontal_row, sets: 2, exercise: chest_supported_row}
           - {slot: squat_pattern, sets: 2, exercise: hack_squat}
+          - {slot: rear_fly, sets: 2, exercise: reverse_pec_deck}
           - {slot: hip_abduction, sets: 2, exercise: machine_hip_abduction}
       - id: full_b
         assignments:
           - {slot: vertical_pull, sets: 2, exercise: pullup}
           - {slot: straight_arm, sets: 2, exercise: close_grip_row}
           - {slot: lateral_raise, sets: 4, exercise: cable_lateral_raise}
-          - {slot: rear_fly, sets: 2, exercise: cable_reverse_fly}
           - {slot: incline_press, sets: 2, exercise: incline_barbell_press}
           - {slot: horizontal_row, sets: 2, exercise: machine_row}
           - {slot: hinge, sets: 2, exercise: romanian_deadlift}
+          - {slot: rear_fly, sets: 2, exercise: cable_reverse_fly}
           - {slot: standing_calf, sets: 3, exercise: standing_calf_raise}
       - id: full_c
         assignments:
           - {slot: straight_arm, sets: 2, exercise: straight_arm_pulldown}
           - {slot: squat_pattern, sets: 2, exercise: leg_press}
-          - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: hinge, sets: 2, exercise: dumbbell_romanian_deadlift}
+          - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: seated_leg_curl, sets: 2, exercise: seated_leg_curl}
           - {slot: overhead_extension, sets: 2, exercise: cable_overhead_extension}
           - {slot: curl, sets: 2, exercise: dumbbell_curl}
@@ -300,16 +300,16 @@ weeks:
           - {slot: vertical_pull, sets: 3, exercise: lat_pulldown}
           - {slot: straight_arm, sets: 2, exercise: close_grip_row}
           - {slot: lateral_raise, sets: 4, exercise: dumbbell_lateral_raise}
-          - {slot: rear_fly, sets: 2, exercise: reverse_pec_deck}
           - {slot: horizontal_press, sets: 3, exercise: barbell_bench}
           - {slot: horizontal_row, sets: 2, exercise: chest_supported_row}
+          - {slot: rear_fly, sets: 2, exercise: reverse_pec_deck}
           - {slot: overhead_extension, sets: 2, exercise: cable_overhead_extension}
           - {slot: curl, sets: 2, exercise: dumbbell_curl}
       - id: lower_a
         assignments:
           - {slot: squat_pattern, sets: 3, exercise: hack_squat}
-          - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: hinge, sets: 2, exercise: romanian_deadlift}
+          - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: seated_leg_curl, sets: 2, exercise: seated_leg_curl}
           - {slot: hip_abduction, sets: 2, exercise: machine_hip_abduction}
           - {slot: standing_calf, sets: 3, exercise: standing_calf_raise}
@@ -318,9 +318,9 @@ weeks:
           - {slot: vertical_pull, sets: 3, exercise: pullup}
           - {slot: straight_arm, sets: 2, exercise: straight_arm_pulldown}
           - {slot: lateral_raise, sets: 4, exercise: cable_lateral_raise}
-          - {slot: rear_fly, sets: 2, exercise: cable_reverse_fly}
           - {slot: incline_press, sets: 3, exercise: incline_barbell_press}
           - {slot: horizontal_row, sets: 2, exercise: machine_row}
+          - {slot: rear_fly, sets: 2, exercise: cable_reverse_fly}
           - {slot: arms_down_extension, sets: 2, exercise: cable_pushdown}
           - {slot: curl, sets: 2, exercise: cable_curl}
       - id: lower_b
@@ -373,8 +373,8 @@ weeks:
       - id: legs
         assignments:
           - {slot: squat_pattern, sets: 4, exercise: hack_squat}
-          - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: hinge, sets: 2, exercise: romanian_deadlift}
+          - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: seated_leg_curl, sets: 2, exercise: seated_leg_curl}
           - {slot: hip_abduction, sets: 2, exercise: machine_hip_abduction}
           - {slot: standing_calf, sets: 3, exercise: standing_calf_raise}
@@ -383,9 +383,9 @@ weeks:
           - {slot: vertical_pull, sets: 3, exercise: pullup}
           - {slot: straight_arm, sets: 2, exercise: straight_arm_pulldown}
           - {slot: lateral_raise, sets: 4, exercise: cable_lateral_raise}
-          - {slot: rear_fly, sets: 2, exercise: cable_reverse_fly}
           - {slot: horizontal_press, sets: 2, exercise: dumbbell_bench}
           - {slot: incline_press, sets: 2, exercise: incline_dumbbell_press}
+          - {slot: rear_fly, sets: 2, exercise: cable_reverse_fly}
           - {slot: overhead_extension, sets: 2, exercise: dumbbell_overhead_extension}
       - id: lower
         assignments:
@@ -436,8 +436,8 @@ weeks:
       - id: legs_a
         assignments:
           - {slot: squat_pattern, sets: 4, exercise: hack_squat}
-          - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: hinge, sets: 3, exercise: romanian_deadlift}
+          - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: seated_leg_curl, sets: 2, exercise: seated_leg_curl}
           - {slot: hip_abduction, sets: 2, exercise: machine_hip_abduction}
           - {slot: standing_calf, sets: 3, exercise: standing_calf_raise}

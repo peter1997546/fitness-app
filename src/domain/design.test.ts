@@ -160,6 +160,67 @@ test("chest priority blocks come before non-priority blocks", () => {
   }
 });
 
+function roleRank(slotId: string): number {
+  const found = program.slots.find((slot) => slot.id === slotId);
+  if (!found) throw new Error(slotId);
+  return found.role === "compound" ? 0 : 1;
+}
+
+function assertSessionOrder(source: Week, priority: readonly string[]): void {
+  for (const day of source.days) {
+    let previousPriority = -1;
+    let previousRole = -1;
+    for (const block of day.blocks) {
+      const rank = priority.indexOf(bucketOf(block.slotId));
+      const priorityRank = rank === -1 ? priority.length : rank;
+      const role = roleRank(block.slotId);
+      const inOrder =
+        priorityRank > previousPriority || (priorityRank === previousPriority && role >= previousRole);
+      assert.equal(inOrder, true, `${day.id} ${block.slotId}`);
+      previousPriority = priorityRank;
+      previousRole = role;
+    }
+  }
+}
+
+test("five day with no priority starts push on the flat press", () => {
+  const designed = weekFor({
+    dayCount: 5,
+    recovery: "good",
+    priority: [],
+    maintain: [],
+  });
+  assert.deepEqual(
+    dayById(designed, "push").blocks.map((block) => block.slotId),
+    ["horizontal_press", "incline_press", "lateral_raise", "overhead_extension", "arms_down_extension"],
+  );
+  assertSessionOrder(designed, []);
+});
+
+test("side delt priority still starts the push day on the lateral raise", () => {
+  const designed = weekFor({
+    dayCount: 5,
+    recovery: "good",
+    priority: ["side_delts"],
+    maintain: [],
+  });
+  assert.equal(dayById(designed, "push").blocks[0]?.slotId, "lateral_raise");
+});
+
+test("equal priority ranks place every compound before every isolation", () => {
+  const briefs = [
+    { dayCount: 3, recovery: "ordinary", priority: [], maintain: [] },
+    { dayCount: 4, recovery: "ordinary", priority: [], maintain: [] },
+    { dayCount: 5, recovery: "good", priority: [], maintain: [] },
+    { dayCount: 6, recovery: "good", priority: [], maintain: [] },
+    { dayCount: 5, recovery: "good", priority: ["side_delts"], maintain: [] },
+    { dayCount: 5, recovery: "good", priority: EXAMPLE_PRIORITY, maintain: EXAMPLE_MAINTAIN },
+  ] as const;
+  for (const brief of briefs) {
+    assertSessionOrder(weekFor(brief), brief.priority);
+  }
+});
+
 test("three day triceps priority keeps both slots and a larger overhead share", () => {
   const designed = weekFor({
     dayCount: 3,

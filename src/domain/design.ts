@@ -406,14 +406,14 @@ function compareSlots(
   const leftRank = priorityRank(priority, leftInfo.bucket);
   const rightRank = priorityRank(priority, rightInfo.bucket);
   if (leftRank !== rightRank) return leftRank - rightRank;
+  const leftRole = leftInfo.role === "compound" ? 0 : 1;
+  const rightRole = rightInfo.role === "compound" ? 0 : 1;
+  if (leftRole !== rightRole) return leftRole - rightRole;
   if (leftInfo.bucket !== rightInfo.bucket) {
     const leftAt = bucketAt.get(leftInfo.bucket) ?? 1000 + leftInfo.index;
     const rightAt = bucketAt.get(rightInfo.bucket) ?? 1000 + rightInfo.index;
     return leftAt - rightAt;
   }
-  const leftRole = leftInfo.role === "compound" ? 0 : 1;
-  const rightRole = rightInfo.role === "compound" ? 0 : 1;
-  if (leftRole !== rightRole) return leftRole - rightRole;
   const leftAt = appearance.get(left) ?? 1000 + leftInfo.index;
   const rightAt = appearance.get(right) ?? 1000 + rightInfo.index;
   return leftAt - rightAt;
