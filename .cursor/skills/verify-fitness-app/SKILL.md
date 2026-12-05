@@ -153,7 +153,9 @@ node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs storage [--exp
 node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs cleanup
 ```
 
-Browser actions: `open`, `click`, `fill`, `value`, `selected`, `see`, `absent`, `reload`, `url`, `snapshot`, `screenshot`.
+Browser actions: `open`, `click`, `fill`, `value`, `selected`, `see`, `absent`, `reload`, `url`, `snapshot`, `screenshot`, `clearance`.
+
+`clearance --min 48` measures one control and fails when its bottom edge is closer than that many pixels to the viewport bottom. `scripts/check-dock-clearance.sh` opens the schedule review screen and runs it on `使用這份課表`. CI runs that script. A passing `screenPadding` unit test is not a substitute.
 
 Exit code `0` is success. Doctor prints `ok=true` or exits `1`. A failed browser command prints the URL, the visible text, the button names, and the test ids to stderr.
 

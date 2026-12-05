@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { screenPadding, type ScreenPlatform } from "./screen-padding";
+import { screenPadding } from "./screen-padding";
 import { layout, opacity, radius, space } from "./tokens";
 import { Text } from "./text";
 import { useTheme } from "./theme";
@@ -25,7 +25,6 @@ export function Screen({
   const theme = useTheme();
   const padding = screenPadding({
     reportedBottom: useSafeAreaInsets().bottom,
-    platform: screenPlatform(Platform.OS),
     hasDock: dock != null,
   });
   const scroll = (
@@ -164,11 +163,6 @@ export function BorderButton({
       </Text>
     </Pressable>
   );
-}
-
-function screenPlatform(os: string): ScreenPlatform {
-  if (os === "android" || os === "ios" || os === "web") return os;
-  return "other";
 }
 
 function goBack() {
