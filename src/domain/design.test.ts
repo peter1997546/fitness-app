@@ -97,16 +97,16 @@ test("a tier sets the same weekly direct sets on every day count", () => {
   ] as const;
   const tiers = {
     lats: [0, 2, 8, 10],
-    mid_back: [0, 2, 6, 7],
-    chest: [0, 3, 11, 14],
-    side_delts: [0, 4, 16, 20],
+    mid_back: [0, 2, 6, 8],
+    chest: [0, 3, 11, 13],
+    side_delts: [0, 4, 16, 18],
     rear_delts: [0, 2, 8, 10],
-    triceps: [0, 2, 11, 14],
+    triceps: [0, 2, 11, 13],
     biceps: [0, 7, 17, 19],
     quads: [0, 3, 10, 12],
     hamstrings: [0, 2, 5, 7],
-    calves: [0, 3, 11, 14],
-    glute_med: [0, 4, 4, 10],
+    calves: [0, 3, 11, 13],
+    glute_med: [0, 4, 4, 6],
   } as const;
   const names = ["off", "maintain", "default", "priority"] as const;
   for (const plan of days) {
@@ -169,7 +169,7 @@ test("lats priority leaves mid-back on its own tier", () => {
       priority: ["mid_back"],
       maintain: [],
     });
-    assert.equal(bucketSets(midOnly, "mid_back"), 7);
+    assert.equal(bucketSets(midOnly, "mid_back"), 8);
     assert.equal(bucketSets(midOnly, "lats"), 8);
     const maintainedLats = weekFor({
       dayCount: plan.dayCount,
