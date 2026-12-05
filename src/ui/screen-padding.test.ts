@@ -59,6 +59,18 @@ test("Android does not add a navigation bar when the window is already shorter b
   assert.equal(result.dockPaddingBottom, space.md);
 });
 
+test("S25 Ultra still clears the 3-button bar when the window metric already excludes the status bar and the navigation bar", () => {
+  const screenHeight = 832;
+  const statusBar = 34;
+  const result = padding({
+    reportedBottom: 0,
+    screenHeight,
+    windowHeight: screenHeight - statusBar - NAVIGATION_BAR,
+  });
+  if (!result.hasDock) assert.fail("dock padding missing");
+  assert.equal(result.dockPaddingBottom, space.md + NAVIGATION_BAR);
+});
+
 test("a zero inset on iOS or web keeps the content pad", () => {
   for (const platform of ["ios", "web"] as const) {
     const result = padding({ reportedBottom: 0, platform, screenHeight: 844, windowHeight: 844 });
