@@ -19,13 +19,13 @@ export type ScreenPadding =
       readonly scrollPaddingBottom: number;
     };
 
-function reservedBottom(reportedBottom: number): number {
-  return Math.max(reportedBottom, NAVIGATION_BAR);
+function reservedBottom(input: ScreenPaddingInput): number {
+  return Math.max(input.reportedBottom, input.startupBottom ?? 0, NAVIGATION_BAR);
 }
 
 export function screenPadding(input: ScreenPaddingInput): ScreenPadding {
   const contentPad = space.md;
-  const bottom = reservedBottom(input.reportedBottom);
+  const bottom = reservedBottom(input);
   if (input.hasDock) {
     return {
       hasDock: true,
