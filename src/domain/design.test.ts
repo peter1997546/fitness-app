@@ -221,6 +221,24 @@ test("equal priority ranks place every compound before every isolation", () => {
   }
 });
 
+test("three day arms stay at four direct sets when they are not selected", () => {
+  const briefs = [
+    { dayCount: 3 as const, recovery: "ordinary" as const, priority: [], maintain: [] },
+    {
+      dayCount: 3 as const,
+      recovery: "ordinary" as const,
+      priority: EXAMPLE_PRIORITY,
+      maintain: EXAMPLE_MAINTAIN,
+    },
+  ];
+  for (const brief of briefs) {
+    const designed = weekFor(brief);
+    assert.equal(setsOf(designed, "overhead_extension"), 2);
+    assert.equal(setsOf(designed, "arms_down_extension"), 2);
+    assert.equal(setsOf(designed, "curl"), 4);
+  }
+});
+
 test("three day triceps priority keeps both slots and a larger overhead share", () => {
   const designed = weekFor({
     dayCount: 3,
