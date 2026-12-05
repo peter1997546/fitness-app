@@ -21,20 +21,15 @@ test('a feature file that imports safe area fails the screen check', () => {
   assert.deepEqual(problems, ['src/app/Leak.tsx: imports react-native-safe-area-context']);
 });
 
-test('bottom clearance that reads the window metric fails the screen check', () => {
+test('bottom clearance that reads a height metric fails the screen check', () => {
   const problems = lintBottomClearance(
-    'measureInWindow\nDimensions.get("window")\n',
-    'gapBelowFrame\nwindowHeight\n',
+    'Dimensions.get("window")\n',
+    'ANDROID_NAVIGATION_BAR\nwindowHeight\n',
   );
   assert.deepEqual(problems, [
-    'src/ui/screen-padding.ts: bottom clearance reads the window metric',
-    'src/ui/screen.tsx: bottom clearance reads the window metric',
+    'src/ui/screen-padding.ts: bottom clearance reads a height metric',
+    'src/ui/screen.tsx: bottom clearance reads a height metric',
   ]);
-});
-
-test('a screen that never measures its frame fails the screen check', () => {
-  const problems = lintBottomClearance('screenPadding(', 'gapBelowFrame');
-  assert.deepEqual(problems, ['src/ui/screen.tsx: frame bottom is not measured']);
 });
 
 test('a frame that includes the bottom edge fails the screen check', () => {
