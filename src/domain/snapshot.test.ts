@@ -13,7 +13,7 @@ import {
   removeMovement,
   type AppState,
   type OpenVisitResult,
-  type Plan,
+  type PlanBody,
 } from "./session";
 import { parseSnapshot, toSnapshot } from "./snapshot";
 
@@ -23,7 +23,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function planFor(dayCount: DayCount): Plan {
+function planFor(dayCount: DayCount): PlanBody {
   const made = makeBrief({
     dayCount,
     recovery: dayCount === 5 || dayCount === 6 ? "good" : "ordinary",
@@ -99,7 +99,11 @@ test("a valid snapshot round-trips", () => {
   const category = program.categories[0];
   const unused = initialState(program).movements.find((item) => item.name === "引體向上");
   if (!category || !unused) throw new Error("catalog");
-  const added = addMovement(program, initialState(program), { categoryId: category.id, name: "我的下拉" });
+  const added = addMovement(program, initialState(program), {
+    categoryId: category.id,
+    name: "我的下拉",
+    gymId: null,
+  });
   if (!added.ok) throw new Error(added.reason);
   const removed = removeMovement(added.state, { movementId: unused.id });
   if (!removed.ok) throw new Error(removed.reason);
@@ -209,7 +213,11 @@ test("version 1 five_day round-trips to the example 5-day week", () => {
     { version: 1, weekId: "five_day", movements: logged.movements, visits: logged.visits },
     program,
   );
-  assert.deepEqual(migrated.plan, { brief: made.brief, week: designed.week });
+  assert.equal(migrated.plan?.id, "plan_1");
+  assert.deepEqual(
+    migrated.plan && { brief: migrated.plan.brief, week: migrated.plan.week },
+    { brief: made.brief, week: designed.week },
+  );
   assert.equal(migrated.visits.length, 1);
   assert.deepEqual(migrated.visits[0]?.slots[0]?.rows[0], { weight: "80", reps: "8" });
   assert.deepEqual(parseSnapshot(toSnapshot(migrated), program), migrated);
@@ -226,7 +234,11 @@ test("version 1 with an unknown week uses the example 4-day plan", () => {
   const designed = designProgram(made.brief);
   if (!designed.ok) throw new Error("needs_good_recovery");
   const parsed = parseSnapshot({ version: 1, weekId: "nope" }, program);
-  assert.deepEqual(parsed.plan, { brief: made.brief, week: designed.week });
+  assert.equal(parsed.plan?.id, "plan_1");
+  assert.deepEqual(
+    parsed.plan && { brief: parsed.plan.brief, week: parsed.plan.week },
+    { brief: made.brief, week: designed.week },
+  );
   assert.deepEqual(
     parsed.movements.map((item) => item.id),
     program.seedMovements.map((item) => item.id),
@@ -270,6 +282,46 @@ test("a stored week is kept instead of designed again", () => {
   assert.equal(parsed.plan?.week.days[0]?.blocks[0]?.sets, 9);
   assert.notEqual(designed.week.days[0]?.blocks[0]?.sets, 9);
   assert.deepEqual(parseSnapshot(toSnapshot(parsed), program), parsed);
+});
+
+test("version 2 puts matching-week visits on plan_1 and other weeks on the legacy id", () => {
+  const raw = jsonOf(loggedUpper(initialState(program)));
+  raw.version = 2;
+  if (!isRecord(raw.plan)) throw new Error("plan");
+  delete raw.plan.id;
+  delete raw.library;
+  delete raw.gyms;
+  delete raw.ranks;
+  delete raw.currentGymId;
+  if (Array.isArray(raw.movements)) {
+    for (const item of raw.movements) {
+      if (!isRecord(item)) continue;
+      delete item.gymIds;
+      delete item.photoIds;
+    }
+  }
+  if (!Array.isArray(raw.visits) || !isRecord(raw.visits[0])) throw new Error("visit");
+  delete raw.visits[0].planId;
+  const other = dayLabeled(3, "全身 A");
+  raw.visits.push({
+    id: "visit_2",
+    weekId: "three_day",
+    dayId: other.id,
+    trainingDate: "2026-12-03",
+    updatedAt: "2026-12-03T08:00:00.000Z",
+    slots: [],
+  });
+  const migrated = parseSnapshot(raw, program);
+  assert.equal(migrated.plan?.id, "plan_1");
+  assert.equal(migrated.library.length, 0);
+  assert.equal(migrated.visits.find((item) => item.weekId === "four_day")?.planId, "plan_1");
+  assert.equal(migrated.visits.find((item) => item.weekId === "three_day")?.planId, "plan_legacy_three_day");
+  assert.equal(migrated.visits.length, 2);
+  assert.equal(
+    migrated.movements.every((item) => item.gymIds.length === 0 && item.photoIds.length === 0),
+    true,
+  );
+  assert.deepEqual(parseSnapshot(toSnapshot(migrated), program), migrated);
 });
 
 test("repair uses the active plan day when the visit matches that week", () => {
