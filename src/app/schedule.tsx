@@ -150,10 +150,10 @@ export default function Schedule() {
       ) : null}
       {step.kind === "review" ? (
         <PeerRow>
-          {step.week.days.map((dayPlan) => (
+          {step.week.days.map((dayPlan, index) => (
             <PeerCell key={dayPlan.id}>
               <Surface>
-                <Text role="title">{dayPlan.label}</Text>
+                <Text role="title">{`第${index + 1}天\n${dayPlan.label}`}</Text>
                 {dayPlan.blocks.map((block) => {
                   const programSlot = slot(program, { slotId: block.slotId });
                   if (!programSlot) return null;
