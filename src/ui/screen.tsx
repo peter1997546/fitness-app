@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { screenPadding } from "./screen-padding";
 import { layout, opacity, radius, space } from "./tokens";
 import { Text } from "./text";
@@ -25,6 +25,7 @@ export function Screen({
   const theme = useTheme();
   const padding = screenPadding({
     reportedBottom: useSafeAreaInsets().bottom,
+    startupBottom: initialWindowMetrics?.insets.bottom ?? 0,
     hasDock: dock != null,
   });
   const scroll = (
