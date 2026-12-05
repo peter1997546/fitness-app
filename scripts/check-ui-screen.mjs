@@ -53,3 +53,22 @@ export function lintScreenFrame(source) {
   }
   return problems;
 }
+
+const WINDOW_METRIC = /windowHeight|get\(\s*["']window["']\s*\)/;
+
+export function lintBottomClearance(screenSource, paddingSource) {
+  const problems = [];
+  if (WINDOW_METRIC.test(paddingSource)) {
+    problems.push('src/ui/screen-padding.ts: bottom clearance reads the window metric');
+  }
+  if (!paddingSource.includes('gapBelowFrame')) {
+    problems.push('src/ui/screen-padding.ts: gapBelowFrame is missing');
+  }
+  if (WINDOW_METRIC.test(screenSource)) {
+    problems.push('src/ui/screen.tsx: bottom clearance reads the window metric');
+  }
+  if (!screenSource.includes('measureInWindow')) {
+    problems.push('src/ui/screen.tsx: frame bottom is not measured');
+  }
+  return problems;
+}

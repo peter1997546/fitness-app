@@ -1,6 +1,6 @@
 import { router } from "expo-router";
-import type { ReactNode } from "react";
-import { Dimensions, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { useRef, useState, type ReactNode } from "react";
+import { Dimensions, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type ViewInstance } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { screenPadding, type ScreenPlatform } from "./screen-padding";
 import { layout, opacity, radius, space } from "./tokens";
@@ -23,13 +23,25 @@ export function Screen({
   dock?: ReactNode;
 }) {
   const theme = useTheme();
+  const frameRef = useRef<ViewInstance>(null);
+  const [gapBelowFrame, setGapBelowFrame] = useState(0);
   const padding = screenPadding({
     reportedBottom: useSafeAreaInsets().bottom,
     platform: screenPlatform(Platform.OS),
-    screenHeight: Dimensions.get("screen").height,
-    windowHeight: Dimensions.get("window").height,
+    gapBelowFrame,
     hasDock: dock != null,
   });
+
+  function measureFrame() {
+    const frame = frameRef.current;
+    if (frame == null) return;
+    frame.measureInWindow((_x, y, _width, height) => {
+      if (height <= 0) return;
+      const gap = Dimensions.get("screen").height - (y + height);
+      setGapBelowFrame((current) => (Math.abs(current - gap) < 0.5 ? current : gap));
+    });
+  }
+
   const scroll = (
     <ScrollView
       style={{ flex: 1, minHeight: layout.flexMin }}
@@ -46,7 +58,7 @@ export function Screen({
     </ScrollView>
   );
   const body = (
-    <View style={{ flex: 1, minHeight: layout.flexMin }}>
+    <View ref={frameRef} onLayout={measureFrame} style={{ flex: 1, minHeight: layout.flexMin }}>
       {back ? (
         <View
           style={{
