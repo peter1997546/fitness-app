@@ -96,16 +96,16 @@ test("a tier sets the same weekly direct sets on every day count", () => {
     { dayCount: 6, recovery: "good" },
   ] as const;
   const tiers = {
-    lats: [0, 4, 6, 8],
-    mid_back: [0, 2, 4, 6],
-    chest: [0, 4, 6, 8],
-    side_delts: [0, 6, 8, 10],
-    rear_delts: [0, 0, 6, 8],
-    triceps: [0, 4, 6, 8],
-    biceps: [0, 4, 8, 10],
-    quads: [0, 6, 8, 10],
-    hamstrings: [0, 3, 4, 6],
-    calves: [0, 6, 8, 10],
+    lats: [0, 2, 8, 10],
+    mid_back: [0, 2, 6, 7],
+    chest: [0, 3, 11, 14],
+    side_delts: [0, 4, 16, 20],
+    rear_delts: [0, 2, 8, 10],
+    triceps: [0, 2, 11, 14],
+    biceps: [0, 7, 17, 19],
+    quads: [0, 3, 10, 12],
+    hamstrings: [0, 2, 5, 7],
+    calves: [0, 3, 11, 14],
     glute_med: [0, 4, 4, 10],
   } as const;
   const names = ["off", "maintain", "default", "priority"] as const;
@@ -139,24 +139,24 @@ test("lats priority leaves mid-back on its own tier", () => {
       priority: ["lats"],
       maintain: [],
     });
-    assert.equal(bucketSets(latsOnly, "lats"), 8);
-    assert.equal(bucketSets(latsOnly, "mid_back"), 4);
+    assert.equal(bucketSets(latsOnly, "lats"), 10);
+    assert.equal(bucketSets(latsOnly, "mid_back"), 6);
     const midOnly = weekFor({
       dayCount: plan.dayCount,
       recovery: plan.recovery,
       priority: ["mid_back"],
       maintain: [],
     });
-    assert.equal(bucketSets(midOnly, "mid_back"), 6);
-    assert.equal(bucketSets(midOnly, "lats"), 6);
+    assert.equal(bucketSets(midOnly, "mid_back"), 7);
+    assert.equal(bucketSets(midOnly, "lats"), 8);
     const maintainedLats = weekFor({
       dayCount: plan.dayCount,
       recovery: plan.recovery,
       priority: [],
       maintain: ["lats"],
     });
-    assert.equal(bucketSets(maintainedLats, "lats"), 4);
-    assert.equal(bucketSets(maintainedLats, "mid_back"), 4);
+    assert.equal(bucketSets(maintainedLats, "lats"), 2);
+    assert.equal(bucketSets(maintainedLats, "mid_back"), 6);
   }
 });
 
