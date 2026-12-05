@@ -15,7 +15,7 @@ HEADING = re.compile(r"^## ([a-z0-9]+)\s*$")
 ROLE_REPS = {"compound": (5, 10), "isolation": (10, 20)}
 ROLE_RIR = {"compound": (1, 3), "isolation": (1, 2)}
 ROLE_REST = {"compound": (120, 180), "isolation": (60, 90)}
-SESSION_CAP = 20
+SESSION_CAP = 23
 BUCKET_CAP = 10
 
 

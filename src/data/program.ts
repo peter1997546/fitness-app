@@ -461,8 +461,12 @@ export const programSource = {
               "sets": 2
             },
             {
-              "slotId": "curl",
+              "slotId": "arms_down_extension",
               "sets": 2
+            },
+            {
+              "slotId": "curl",
+              "sets": 4
             },
             {
               "slotId": "hip_abduction",
