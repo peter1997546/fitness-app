@@ -231,7 +231,8 @@ weeks:
       incline_press: 2
       horizontal_row: 4
       overhead_extension: 2
-      curl: 2
+      arms_down_extension: 2
+      curl: 4
       squat_pattern: 4
       knee_extension: 2
       hinge: 4
@@ -266,7 +267,8 @@ weeks:
           - {slot: knee_extension, sets: 2, exercise: leg_extension}
           - {slot: seated_leg_curl, sets: 2, exercise: seated_leg_curl}
           - {slot: overhead_extension, sets: 2, exercise: cable_overhead_extension}
-          - {slot: curl, sets: 2, exercise: dumbbell_curl}
+          - {slot: arms_down_extension, sets: 2, exercise: cable_pushdown}
+          - {slot: curl, sets: 4, exercise: dumbbell_curl}
           - {slot: hip_abduction, sets: 2, exercise: machine_hip_abduction}
           - {slot: standing_calf, sets: 3, exercise: leg_press_calf_raise}
   - id: four_day

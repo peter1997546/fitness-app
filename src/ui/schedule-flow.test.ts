@@ -154,18 +154,20 @@ test("reopening a brief drops a choice that does not change the week", () => {
   assert.deepEqual(maintainSelection(made.brief), []);
 });
 
-test("three day maintain lower is skipped when no choice changes the week", () => {
+test("three day maintain steps are skipped when no choice changes the week", () => {
   const upper: ScheduleStep = {
     kind: "maintain_upper",
     dayCount: 3,
     recovery: "ordinary",
     priority: [],
   };
+  assert.deepEqual(muscleChoices(upper), []);
+  const lower: ScheduleStep = { kind: "priority_lower", dayCount: 3, recovery: "ordinary" };
   const picks: SchedulePicks = { dayCount: 3, recovery: "ordinary", priority: [], maintain: [] };
-  const next = advance(upper, picks);
+  const next = advance(lower, picks);
   assert.ok(next);
   assert.equal(next.kind, "review");
-  assert.deepEqual(retreat(next), upper);
+  assert.deepEqual(retreat(next), lower);
 });
 
 test("days advance only after a count is chosen", () => {
