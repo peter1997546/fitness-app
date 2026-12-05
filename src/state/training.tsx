@@ -2,27 +2,58 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { View } from "react-native";
 import { programSource } from "../data/program";
 import {
+  addGym as addGymToState,
+  moveInRank as moveInRankInState,
+  removeGym as removeGymFromState,
+  renameGym as renameGymInState,
+  setCurrentGym as setCurrentGymInState,
+  setMembership as setMembershipInState,
+  type AddGymResult,
+  type MoveInRankResult,
+  type RemoveGymResult,
+  type RenameGymResult,
+  type SetCurrentGymResult,
+  type SetMembershipResult,
+} from "../domain/gym";
+import {
   loadProgram,
   type CategoryId,
   type DayId,
+  type GymId,
   type MovementId,
+  type PhotoId,
+  type PlanId,
   type Program,
   type SlotId,
   type VisitId,
 } from "../domain/program";
 import {
   addMovement as addMovementToState,
+  addPhoto as addPhotoToState,
   adoptPlan as adoptPlanInState,
   chooseMovement as chooseMovementInState,
   editSet as editSetInState,
+  loadPlan as loadPlanInState,
   markSavedVisits,
+  movePhoto as movePhotoInState,
   openVisit as openVisitInState,
   removeMovement as removeMovementFromState,
+  removePhoto as removePhotoFromState,
+  removeSavedPlan as removeSavedPlanFromState,
+  renameSavedPlan as renameSavedPlanInState,
+  savePlan as savePlanInState,
   type AddMovementResult,
+  type AddPhotoResult,
   type AppState,
+  type LoadPlanResult,
+  type MovePhotoResult,
   type OpenVisitResult,
-  type Plan,
+  type PlanBody,
   type RemoveMovementResult,
+  type RemovePhotoResult,
+  type RemoveSavedPlanResult,
+  type RenameSavedPlanResult,
+  type SavePlanResult,
 } from "../domain/session";
 import { toSnapshot } from "../domain/snapshot";
 import { loadTraining, saveTraining } from "../storage/snapshot";
@@ -34,12 +65,31 @@ type Training = {
   program: Program;
   state: AppState;
   clean: boolean;
-  adoptPlan: (plan: Plan) => void;
+  adoptPlan: (plan: PlanBody) => void;
   openVisit: (input: { dayId: DayId; today: string; now: string }) => OpenVisitResult;
   chooseMovement: (input: { visitId: VisitId; slotId: SlotId; movementId: MovementId }) => void;
   editSet: (input: { visitId: VisitId; slotId: SlotId; index: number; weight: string; reps: string }) => void;
-  addMovement: (input: { categoryId: CategoryId; name: string }) => AddMovementResult;
+  addMovement: (input: { categoryId: CategoryId; name: string; gymId: GymId | null }) => AddMovementResult;
   removeMovement: (input: { movementId: MovementId }) => RemoveMovementResult;
+  addGym: (input: { name: string }) => AddGymResult;
+  renameGym: (input: { gymId: GymId; name: string }) => RenameGymResult;
+  removeGym: (input: { gymId: GymId }) => RemoveGymResult;
+  setCurrentGym: (input: { gymId: GymId | null }) => SetCurrentGymResult;
+  setMembership: (input: { movementId: MovementId; gymId: GymId; member: boolean }) => SetMembershipResult;
+  moveInRank: (input: {
+    gymId: GymId;
+    categoryId: CategoryId;
+    movementId: MovementId;
+    direction: "up" | "down";
+  }) => MoveInRankResult;
+  removePhoto: (input: { movementId: MovementId; photoId: PhotoId }) => RemovePhotoResult;
+  movePhoto: (input: { movementId: MovementId; photoId: PhotoId; direction: "up" | "down" }) => MovePhotoResult;
+  preparePhoto: (input: { movementId: MovementId }) => AddPhotoResult;
+  commitPhoto: (input: { movementId: MovementId; photoId: PhotoId }) => void;
+  savePlan: (input: { name: string; overwrite: boolean; plan: PlanBody }) => SavePlanResult;
+  loadPlan: (input: { planId: PlanId; replace: boolean }) => LoadPlanResult;
+  renameSavedPlan: (input: { planId: PlanId; name: string }) => RenameSavedPlanResult;
+  removeSavedPlan: (input: { planId: PlanId }) => RemoveSavedPlanResult;
   save: () => Promise<void>;
 };
 
@@ -49,12 +99,28 @@ function snapshotText(state: AppState): string {
   return JSON.stringify(toSnapshot(state));
 }
 
+function withoutUnsavedVisits(saved: AppState, next: AppState): AppState {
+  const savedById = new Map(saved.visits.map((visit) => [visit.id, visit]));
+  const visits = next.visits.flatMap((visit) => {
+    const prior = savedById.get(visit.id);
+    if (!prior) return [];
+    if (JSON.stringify(prior.slots) !== JSON.stringify(visit.slots)) return [prior];
+    return [visit];
+  });
+  if (visits.length === next.visits.length && visits.every((visit, index) => visit === next.visits[index])) {
+    return next;
+  }
+  return { ...next, visits };
+}
+
 export function TrainingProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState | null>(null);
   const [savedText, setSavedText] = useState("");
   const stateRef = useRef<AppState | null>(null);
   const savedStateRef = useRef<AppState | null>(null);
   const savedRef = useRef("");
+  const pendingRef = useRef<AppState | null>(null);
+  const writeChain = useRef(Promise.resolve());
   const theme = useTheme();
 
   const commit = useCallback((next: AppState) => {
@@ -79,33 +145,51 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const writeDisk = useCallback((disk: AppState) => {
+    const text = snapshotText(disk);
+    pendingRef.current = disk;
+    if (text === savedRef.current) return;
+    writeChain.current = writeChain.current.then(async () => {
+      if (pendingRef.current !== disk || text === savedRef.current) return;
+      try {
+        await saveTraining(disk);
+      } catch {
+        return;
+      }
+      if (pendingRef.current !== disk) return;
+      savedRef.current = text;
+      savedStateRef.current = disk;
+      setSavedText(text);
+    });
+  }, []);
+
   const save = useCallback(async () => {
     const current = stateRef.current;
-    const saved = savedStateRef.current;
+    const saved = pendingRef.current ?? savedStateRef.current;
     if (!current || !saved) return;
     const stamped = markSavedVisits(saved, current, new Date().toISOString());
-    const text = snapshotText(stamped);
-    if (text === savedRef.current) return;
+    if (snapshotText(stamped) === savedRef.current) return;
     commit(stamped);
-    try {
-      await saveTraining(stamped);
-    } catch {
-      return;
-    }
-    if (!stateRef.current || snapshotText(stateRef.current) !== text) return;
-    savedRef.current = text;
-    savedStateRef.current = stateRef.current;
-    setSavedText(text);
-  }, [commit]);
+    writeDisk(stamped);
+  }, [commit, writeDisk]);
+
+  const commitSaved = useCallback(
+    (next: AppState) => {
+      commit(next);
+      const baseline = pendingRef.current ?? savedStateRef.current;
+      if (!baseline) return;
+      writeDisk(withoutUnsavedVisits(baseline, next));
+    },
+    [commit, writeDisk],
+  );
 
   const adoptPlan = useCallback(
-    (plan: Plan) => {
+    (plan: PlanBody) => {
       const current = stateRef.current;
       if (!current) return;
-      commit(adoptPlanInState(current, plan));
-      void save();
+      commitSaved(adoptPlanInState(current, plan));
     },
-    [commit, save],
+    [commitSaved],
   );
 
   const openVisit = useCallback(
@@ -138,17 +222,14 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const addMovement = useCallback(
-    (input: { categoryId: CategoryId; name: string }): AddMovementResult => {
+    (input: { categoryId: CategoryId; name: string; gymId: GymId | null }): AddMovementResult => {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown_category" };
       const result = addMovementToState(program, current, input);
-      if (result.ok) {
-        commit(result.state);
-        void save();
-      }
+      if (result.ok) commitSaved(result.state);
       return result;
     },
-    [commit, save],
+    [commitSaved],
   );
 
   const removeMovement = useCallback(
@@ -156,13 +237,169 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown" };
       const result = removeMovementFromState(current, input);
-      if (result.ok) {
-        commit(result.state);
-        void save();
-      }
+      if (result.ok) commitSaved(result.state);
       return result;
     },
-    [commit, save],
+    [commitSaved],
+  );
+
+  const addGym = useCallback(
+    (input: { name: string }): AddGymResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "empty_name" };
+      const result = addGymToState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const renameGym = useCallback(
+    (input: { gymId: GymId; name: string }): RenameGymResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_gym" };
+      const result = renameGymInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const removeGym = useCallback(
+    (input: { gymId: GymId }): RemoveGymResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_gym" };
+      const result = removeGymFromState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const setCurrentGym = useCallback(
+    (input: { gymId: GymId | null }): SetCurrentGymResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_gym" };
+      const result = setCurrentGymInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const setMembership = useCallback(
+    (input: { movementId: MovementId; gymId: GymId; member: boolean }): SetMembershipResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_movement" };
+      const result = setMembershipInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const moveInRank = useCallback(
+    (input: {
+      gymId: GymId;
+      categoryId: CategoryId;
+      movementId: MovementId;
+      direction: "up" | "down";
+    }): MoveInRankResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_gym" };
+      const result = moveInRankInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const preparePhoto = useCallback((input: { movementId: MovementId }): AddPhotoResult => {
+    const current = stateRef.current;
+    if (!current) return { ok: false, reason: "unknown_movement" };
+    return addPhotoToState(current, input);
+  }, []);
+
+  const commitPhoto = useCallback(
+    (input: { movementId: MovementId; photoId: PhotoId }) => {
+      const current = stateRef.current;
+      if (!current) return;
+      const movement = current.movements.find((item) => item.id === input.movementId);
+      if (!movement || movement.photoIds.includes(input.photoId)) return;
+      commitSaved({
+        ...current,
+        movements: current.movements.map((item) =>
+          item.id === movement.id ? { ...item, photoIds: [...item.photoIds, input.photoId] } : item,
+        ),
+      });
+    },
+    [commitSaved],
+  );
+
+  const removePhoto = useCallback(
+    (input: { movementId: MovementId; photoId: PhotoId }): RemovePhotoResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_movement" };
+      const result = removePhotoFromState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const movePhoto = useCallback(
+    (input: { movementId: MovementId; photoId: PhotoId; direction: "up" | "down" }): MovePhotoResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_movement" };
+      const result = movePhotoInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const savePlan = useCallback(
+    (input: { name: string; overwrite: boolean; plan: PlanBody }): SavePlanResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "empty_name" };
+      const result = savePlanInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const loadPlan = useCallback(
+    (input: { planId: PlanId; replace: boolean }): LoadPlanResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_plan" };
+      const result = loadPlanInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const renameSavedPlan = useCallback(
+    (input: { planId: PlanId; name: string }): RenameSavedPlanResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_plan" };
+      const result = renameSavedPlanInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
+  const removeSavedPlan = useCallback(
+    (input: { planId: PlanId }): RemoveSavedPlanResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_plan" };
+      const result = removeSavedPlanFromState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
   );
 
   if (!state) return <View style={{ flex: 1, backgroundColor: theme.color.canvas }} />;
@@ -177,6 +414,20 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     editSet,
     addMovement,
     removeMovement,
+    addGym,
+    renameGym,
+    removeGym,
+    setCurrentGym,
+    setMembership,
+    moveInRank,
+    removePhoto,
+    movePhoto,
+    preparePhoto,
+    commitPhoto,
+    savePlan,
+    loadPlan,
+    renameSavedPlan,
+    removeSavedPlan,
     save,
   };
 

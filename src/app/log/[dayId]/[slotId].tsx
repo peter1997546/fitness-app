@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { formatWeight, type PositionalSet } from "../../../domain/entry";
 import { formatReps, formatRest, formatRir } from "../../../domain/format";
 import { categoryLabel, isDayId, isSlotId, slot, type VisitId } from "../../../domain/program";
+import { movementsForLog } from "../../../domain/gym";
 import { lastMovementForSlot, peakBefore } from "../../../domain/session";
 import { useTraining } from "../../../state/training";
 import { AddMovement } from "../../../ui/add-movement";
+import { Choice } from "../../../ui/choice";
 import { localToday } from "../../../ui/date";
 import { Field } from "../../../ui/field";
 import { BorderButton, PrimaryButton, Screen } from "../../../ui/screen";
@@ -19,12 +21,12 @@ export default function LogScreen() {
   const rawSlot = one(params.slotId);
   const dayId = isDayId(rawDay) ? rawDay : null;
   const slotId = isSlotId(rawSlot) ? rawSlot : null;
-  const { program, state, openVisit, chooseMovement, editSet, save, clean } = useTraining();
+  const { program, state, openVisit, chooseMovement, editSet, save, clean, setCurrentGym } = useTraining();
   const dayPlan = dayId && state.plan ? (state.plan.week.days.find((item) => item.id === dayId) ?? null) : null;
   const block = dayPlan && slotId ? (dayPlan.blocks.find((item) => item.slotId === slotId) ?? null) : null;
   const programSlot = slotId ? slot(program, { slotId }) : null;
   const today = localToday(new Date());
-  const routeKey = `${state.plan?.week.id ?? ""}:${rawDay}:${rawSlot}:${today}`;
+  const routeKey = `${state.plan?.id ?? ""}:${rawDay}:${rawSlot}:${today}`;
   const [route, setRoute] = useState(routeKey);
   const [activeVisit, setActiveVisit] = useState<VisitId | null>(null);
   const [picking, setPicking] = useState(true);
@@ -69,19 +71,37 @@ export default function LogScreen() {
   const showList = picking || !movement;
 
   if (showList || !movement) {
-    const inCategory = state.movements.filter((item) => item.categoryId === programSlot.categoryId);
     const lastUsed = lastMovementForSlot(state, { slotId: programSlot.id, excludingVisitId: visit.id });
-    const choices = [
-      ...inCategory.filter((item) => item.id === lastUsed),
-      ...inCategory.filter((item) => item.id !== lastUsed),
-    ];
+    const choices = movementsForLog(state, {
+      categoryId: programSlot.categoryId,
+      gymId: state.currentGymId,
+      lastUsedId: lastUsed,
+    });
     return (
       <Screen back avoidKeyboard>
         <Text role="largeTitle">選動作</Text>
         <Text role="body" tone="secondary">
           {categoryLabel(program, { categoryId: programSlot.categoryId })}
         </Text>
-        {choices.length === 0 ? <Text role="body">這種類還沒有動作</Text> : null}
+        {state.gyms.length > 0 ? (
+          <Stack gap="sm">
+            {state.gyms.map((gym) => (
+              <Choice
+                key={gym.id}
+                label={gym.name}
+                selected={state.currentGymId === gym.id}
+                onPress={() => setCurrentGym({ gymId: gym.id })}
+                accessibilityLabel={gym.name}
+              />
+            ))}
+          </Stack>
+        ) : null}
+        {state.currentGymId ? (
+          <BorderButton label="不限健身房" onPress={() => setCurrentGym({ gymId: null })} />
+        ) : null}
+        {choices.length === 0 ? (
+          <Text role="body">{state.currentGymId ? "這間沒有這個種類的動作" : "這種類還沒有動作"}</Text>
+        ) : null}
         {choices.map((item) => (
           <Surface
             key={item.id}
@@ -104,7 +124,7 @@ export default function LogScreen() {
             ) : null}
           </Surface>
         ))}
-        <AddMovement categoryId={programSlot.categoryId} />
+        <AddMovement categoryId={programSlot.categoryId} gymId={state.currentGymId} />
       </Screen>
     );
   }
