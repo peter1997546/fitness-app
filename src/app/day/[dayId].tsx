@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { categoryLabel, day, isDayId, slot } from "../../domain/program";
+import { categoryLabel, isDayId, slot } from "../../domain/program";
 import { findVisit } from "../../domain/session";
 import { formatReps, formatRir } from "../../domain/format";
 import { useTraining } from "../../state/training";
@@ -13,7 +13,7 @@ export default function DayScreen() {
   const rawDay = one(params.dayId);
   const dayId = isDayId(rawDay) ? rawDay : null;
   const { program, state } = useTraining();
-  const dayPlan = dayId ? day(program, { weekId: state.weekId, dayId }) : null;
+  const dayPlan = dayId && state.plan ? (state.plan.week.days.find((item) => item.id === dayId) ?? null) : null;
 
   if (!dayPlan || !dayId) {
     return (
@@ -23,7 +23,7 @@ export default function DayScreen() {
     );
   }
 
-  const visit = findVisit(state, { weekId: state.weekId, dayId, today: localToday(new Date()) });
+  const visit = findVisit(state, { dayId, today: localToday(new Date()) });
 
   return (
     <Screen back>

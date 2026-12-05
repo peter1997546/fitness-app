@@ -1,16 +1,19 @@
+import { schedulableBuckets, type Brief, type SchedulableBucket } from "./design";
 import { completedInRow, formatWeight, type PositionalSet } from "./entry";
 import {
-  day,
   isMovementId,
   isVisitId,
   slot,
   type Bias,
+  type Block,
   type CategoryId,
+  type Day,
   type DayId,
   type MovementId,
   type Program,
   type SlotId,
   type VisitId,
+  type Week,
   type WeekId,
 } from "./program";
 
@@ -41,8 +44,13 @@ export type Movement = {
   readonly bias: Bias;
 };
 
+export type Plan = {
+  readonly brief: Brief;
+  readonly week: Week;
+};
+
 export type AppState = {
-  readonly weekId: WeekId;
+  readonly plan: Plan | null;
   readonly movements: readonly Movement[];
   readonly visits: readonly Visit[];
 };
@@ -67,7 +75,7 @@ type Recency = {
 
 export function initialState(program: Program): AppState {
   return {
-    weekId: "four_day",
+    plan: null,
     movements: program.seedMovements.map((movement) => ({
       id: movement.id,
       categoryId: movement.categoryId,
@@ -78,18 +86,17 @@ export function initialState(program: Program): AppState {
   };
 }
 
-export function setWeek(state: AppState, weekId: WeekId): AppState {
-  if (state.weekId === weekId) return state;
-  return { ...state, weekId };
+export function adoptPlan(state: AppState, plan: Plan): AppState {
+  if (state.plan && samePlan(state.plan, plan)) return state;
+  return { ...state, plan };
 }
 
-export function findVisit(
-  state: AppState,
-  input: { weekId: WeekId; dayId: DayId; today: string },
-): Visit | null {
+export function findVisit(state: AppState, input: { dayId: DayId; today: string }): Visit | null {
+  const weekId = state.plan?.week.id;
+  if (!weekId) return null;
   let found: Visit | null = null;
   for (const visit of state.visits) {
-    if (visit.weekId === input.weekId && visit.dayId === input.dayId && visit.trainingDate === input.today) {
+    if (visit.weekId === weekId && visit.dayId === input.dayId && visit.trainingDate === input.today) {
       found = visit;
     }
   }
@@ -97,17 +104,16 @@ export function findVisit(
 }
 
 export function openVisit(
-  program: Program,
   state: AppState,
-  input: { weekId: WeekId; dayId: DayId; today: string; now: string },
+  input: { dayId: DayId; today: string; now: string },
 ): OpenVisitResult {
-  const dayPlan = day(program, { weekId: input.weekId, dayId: input.dayId });
-  if (!dayPlan) return { ok: false, reason: "unknown_day" };
-  const existing = findVisit(state, { weekId: input.weekId, dayId: input.dayId, today: input.today });
+  const dayPlan = state.plan ? dayOnPlan(state.plan, input.dayId) : null;
+  if (!dayPlan || !state.plan) return { ok: false, reason: "unknown_day" };
+  const existing = findVisit(state, { dayId: input.dayId, today: input.today });
   if (existing) return { ok: true, state, visitId: existing.id };
   const visit: Visit = {
     id: nextVisitId(state.visits),
-    weekId: input.weekId,
+    weekId: state.plan.week.id,
     dayId: input.dayId,
     trainingDate: input.today,
     updatedAt: input.now,
@@ -135,8 +141,7 @@ export function chooseMovement(
   if (!programSlot || programSlot.categoryId !== movement.categoryId) return state;
   return replaceSlot(state, input.visitId, input.slotId, (visit, log) => {
     if (log.movementId === input.movementId) return log;
-    const dayPlan = day(program, { weekId: visit.weekId, dayId: visit.dayId });
-    const block = dayPlan?.blocks.find((item) => item.slotId === input.slotId);
+    const block = blockOnActivePlan(state, visit, input.slotId);
     if (!block) return log;
     const peak = peakBefore(state, { movementId: input.movementId, excludingVisitId: visit.id });
     return { slotId: log.slotId, movementId: input.movementId, rows: rowsFromPeak(block.sets, peak) };
@@ -334,6 +339,49 @@ function replaceSlot(
   });
   if (!changed) return state;
   return { ...state, visits };
+}
+
+function dayOnPlan(plan: Plan, dayId: DayId): Day | null {
+  return plan.week.days.find((item) => item.id === dayId) ?? null;
+}
+
+function blockOnActivePlan(state: AppState, visit: Visit, slotId: SlotId): Block | null {
+  const plan = state.plan;
+  if (!plan || plan.week.id !== visit.weekId) return null;
+  const dayPlan = dayOnPlan(plan, visit.dayId);
+  if (!dayPlan) return null;
+  return dayPlan.blocks.find((item) => item.slotId === slotId) ?? null;
+}
+
+function samePlan(left: Plan, right: Plan): boolean {
+  return sameBrief(left.brief, right.brief) && sameWeek(left.week, right.week);
+}
+
+function sameBrief(left: Brief, right: Brief): boolean {
+  if (left.dayCount !== right.dayCount || left.recovery !== right.recovery) return false;
+  if (!sameBuckets(left.priority, right.priority)) return false;
+  return schedulableBuckets.every((bucket) => left.emphasis[bucket] === right.emphasis[bucket]);
+}
+
+function sameBuckets(left: readonly SchedulableBucket[], right: readonly SchedulableBucket[]): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((bucket, index) => bucket === right[index]);
+}
+
+function sameWeek(left: Week, right: Week): boolean {
+  if (left.id !== right.id || left.days.length !== right.days.length) return false;
+  return left.days.every((dayPlan, index) => {
+    const other = right.days[index];
+    return other !== undefined && sameDay(dayPlan, other);
+  });
+}
+
+function sameDay(left: Day, right: Day): boolean {
+  if (left.id !== right.id || left.label !== right.label || left.blocks.length !== right.blocks.length) return false;
+  return left.blocks.every((block, index) => {
+    const other = right.blocks[index];
+    return other !== undefined && other.slotId === block.slotId && other.sets === block.sets;
+  });
 }
 
 function nextVisitId(visits: readonly Visit[]): VisitId {

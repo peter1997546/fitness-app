@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
-import { loadProgram, week, type Day, type Program, type VisitId, type WeekId } from "./program";
+import { designProgram, makeBrief } from "./design";
+import { loadProgram, type Day, type DayCount, type VisitId } from "./program";
 import {
   addMovement,
+  adoptPlan,
   chooseMovement,
   editSet,
   initialState,
   openVisit,
   removeMovement,
-  setWeek,
   type AppState,
   type OpenVisitResult,
+  type Plan,
 } from "./session";
 import { parseSnapshot, toSnapshot } from "./snapshot";
 
@@ -21,8 +23,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function dayLabeled(source: Program, weekId: WeekId, label: string): Day {
-  const found = week(source, { weekId }).days.find((item) => item.label === label);
+function planFor(dayCount: DayCount): Plan {
+  const made = makeBrief({
+    dayCount,
+    recovery: dayCount === 5 || dayCount === 6 ? "good" : "ordinary",
+    priority: ["lats", "side_delts"],
+    maintain: ["calves"],
+  });
+  if (!made.ok) throw new Error("invalid_brief");
+  const designed = designProgram(made.brief);
+  if (!designed.ok) throw new Error("needs_good_recovery");
+  return { brief: made.brief, week: designed.week };
+}
+
+function dayLabeled(dayCount: DayCount, label: string): Day {
+  const found = planFor(dayCount).week.days.find((item) => item.label === label);
   if (!found) throw new Error(label);
   return found;
 }
@@ -35,11 +50,10 @@ function mustOpen(result: OpenVisitResult): { state: AppState; visitId: VisitId 
 function loggedUpper(state: AppState): AppState {
   const lat = state.movements.find((item) => item.name === "高位下拉");
   const pull = program.slots.find((item) => item.id === "vertical_pull");
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const upper = dayLabeled(4, "上肢 A");
   if (!lat || !pull) throw new Error("catalog");
   const opened = mustOpen(
-    openVisit(program, state, {
-      weekId: "four_day",
+    openVisit(adoptPlan(state, planFor(4)), {
       dayId: upper.id,
       today: "2026-12-04",
       now: "2026-12-04T08:00:00.000Z",
@@ -68,10 +82,10 @@ function firstSlot(raw: Record<string, unknown>): Record<string, unknown> {
   return log;
 }
 
-test("parseSnapshot(null) is the initial four day seed", () => {
+test("parseSnapshot(null) is the initial state with no plan", () => {
   const initial = initialState(program);
   assert.deepEqual(parseSnapshot(null, program), initial);
-  assert.equal(initial.weekId, "four_day");
+  assert.equal(initial.plan, null);
   assert.deepEqual(initial.visits, []);
   assert.deepEqual(
     initial.movements.map((item) => item.id),
@@ -89,12 +103,12 @@ test("a valid snapshot round-trips", () => {
   if (!added.ok) throw new Error(added.reason);
   const removed = removeMovement(added.state, { movementId: unused.id });
   if (!removed.ok) throw new Error(removed.reason);
-  const state = setWeek(loggedUpper(removed.state), "five_day");
+  const state = adoptPlan(loggedUpper(removed.state), planFor(5));
   assert.deepEqual(parseSnapshot(toSnapshot(state), program), state);
 });
 
 test("a slot row list of the wrong length is repaired", () => {
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const upper = dayLabeled(4, "上肢 A");
   const sets = upper.blocks[0]?.sets;
   if (sets !== 3) throw new Error("sets");
   const short = jsonOf(loggedUpper(initialState(program)));
@@ -146,7 +160,7 @@ test("a missing movement or the wrong category clears the rows", () => {
 });
 
 test("unknown slots are dropped and missing slots come back empty", () => {
-  const upper = dayLabeled(program, "four_day", "上肢 A");
+  const upper = dayLabeled(4, "上肢 A");
   const raw = jsonOf(loggedUpper(initialState(program)));
   if (!Array.isArray(raw.visits)) throw new Error("visits");
   const visit = raw.visits[0];
@@ -178,4 +192,109 @@ test("a bad visit date is dropped and a bad movement is dropped", () => {
     parsed.movements.some((item) => item.name === "壞掉"),
     false,
   );
+});
+
+test("version 1 five_day round-trips to the example 5-day week", () => {
+  const made = makeBrief({
+    dayCount: 5,
+    recovery: "good",
+    priority: ["lats", "side_delts"],
+    maintain: ["calves"],
+  });
+  if (!made.ok) throw new Error("invalid_brief");
+  const designed = designProgram(made.brief);
+  if (!designed.ok) throw new Error("needs_good_recovery");
+  const logged = toSnapshot(loggedUpper(initialState(program)));
+  const migrated = parseSnapshot(
+    { version: 1, weekId: "five_day", movements: logged.movements, visits: logged.visits },
+    program,
+  );
+  assert.deepEqual(migrated.plan, { brief: made.brief, week: designed.week });
+  assert.equal(migrated.visits.length, 1);
+  assert.deepEqual(migrated.visits[0]?.slots[0]?.rows[0], { weight: "80", reps: "8" });
+  assert.deepEqual(parseSnapshot(toSnapshot(migrated), program), migrated);
+});
+
+test("version 1 with an unknown week uses the example 4-day plan", () => {
+  const made = makeBrief({
+    dayCount: 4,
+    recovery: "ordinary",
+    priority: ["lats", "side_delts"],
+    maintain: ["calves"],
+  });
+  if (!made.ok) throw new Error("invalid_brief");
+  const designed = designProgram(made.brief);
+  if (!designed.ok) throw new Error("needs_good_recovery");
+  const parsed = parseSnapshot({ version: 1, weekId: "nope" }, program);
+  assert.deepEqual(parsed.plan, { brief: made.brief, week: designed.week });
+  assert.deepEqual(
+    parsed.movements.map((item) => item.id),
+    program.seedMovements.map((item) => item.id),
+  );
+});
+
+test("a stored week whose day count disagrees with the brief drops the plan", () => {
+  const state = adoptPlan(initialState(program), planFor(4));
+  const raw = jsonOf(state);
+  const plan = raw.plan;
+  if (!isRecord(plan)) throw new Error("plan");
+  plan.dayCount = 3;
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.plan, null);
+  assert.deepEqual(parsed.movements, state.movements);
+});
+
+test("an invalid stored week drops the plan and keeps movements", () => {
+  const state = adoptPlan(initialState(program), planFor(4));
+  const raw = jsonOf(state);
+  const plan = raw.plan;
+  if (!isRecord(plan)) throw new Error("plan");
+  plan.week = { id: "four_day", dayCount: 4, days: [] };
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.plan, null);
+  assert.deepEqual(parsed.movements, state.movements);
+});
+
+test("a stored week is kept instead of designed again", () => {
+  const state = adoptPlan(initialState(program), planFor(4));
+  const raw = jsonOf(state);
+  const plan = raw.plan;
+  if (!isRecord(plan) || !isRecord(plan.week) || !Array.isArray(plan.week.days)) throw new Error("week");
+  const first = plan.week.days[0];
+  if (!isRecord(first) || !Array.isArray(first.blocks)) throw new Error("day");
+  const block = first.blocks[0];
+  if (!isRecord(block)) throw new Error("block");
+  block.sets = 9;
+  const parsed = parseSnapshot(raw, program);
+  const designed = planFor(4);
+  assert.equal(parsed.plan?.week.days[0]?.blocks[0]?.sets, 9);
+  assert.notEqual(designed.week.days[0]?.blocks[0]?.sets, 9);
+  assert.deepEqual(parseSnapshot(toSnapshot(parsed), program), parsed);
+});
+
+test("repair uses the active plan day when the visit matches that week", () => {
+  const made = makeBrief({
+    dayCount: 3,
+    recovery: "ordinary",
+    priority: ["lats", "side_delts", "chest"],
+    maintain: ["calves"],
+  });
+  if (!made.ok) throw new Error("invalid_brief");
+  const designed = designProgram(made.brief);
+  if (!designed.ok) throw new Error("needs_good_recovery");
+  const plan = { brief: made.brief, week: designed.week };
+  const full = plan.week.days.find((item) => item.label === "全身 A");
+  const press = full?.blocks.find((item) => item.slotId === "horizontal_press");
+  if (!full || !press) throw new Error("day");
+  const opened = mustOpen(
+    openVisit(adoptPlan(initialState(program), plan), {
+      dayId: full.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const parsed = parseSnapshot(toSnapshot(opened.state), program);
+  const log = parsed.visits[0]?.slots.find((item) => item.slotId === "horizontal_press");
+  assert.equal(press.sets, 3);
+  assert.equal(log?.rows.length, press.sets);
 });

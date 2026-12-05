@@ -9,19 +9,19 @@ import {
   type Program,
   type SlotId,
   type VisitId,
-  type WeekId,
 } from "../domain/program";
 import {
   addMovement as addMovementToState,
+  adoptPlan as adoptPlanInState,
   chooseMovement as chooseMovementInState,
   editSet as editSetInState,
   markSavedVisits,
   openVisit as openVisitInState,
   removeMovement as removeMovementFromState,
-  setWeek as setWeekInState,
   type AddMovementResult,
   type AppState,
   type OpenVisitResult,
+  type Plan,
   type RemoveMovementResult,
 } from "../domain/session";
 import { toSnapshot } from "../domain/snapshot";
@@ -34,7 +34,7 @@ type Training = {
   program: Program;
   state: AppState;
   clean: boolean;
-  setWeek: (weekId: WeekId) => void;
+  adoptPlan: (plan: Plan) => void;
   openVisit: (input: { dayId: DayId; today: string; now: string }) => OpenVisitResult;
   chooseMovement: (input: { visitId: VisitId; slotId: SlotId; movementId: MovementId }) => void;
   editSet: (input: { visitId: VisitId; slotId: SlotId; index: number; weight: string; reps: string }) => void;
@@ -98,11 +98,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     setSavedText(text);
   }, [commit]);
 
-  const setWeek = useCallback(
-    (weekId: WeekId) => {
+  const adoptPlan = useCallback(
+    (plan: Plan) => {
       const current = stateRef.current;
       if (!current) return;
-      commit(setWeekInState(current, weekId));
+      commit(adoptPlanInState(current, plan));
       void save();
     },
     [commit, save],
@@ -112,7 +112,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     (input: { dayId: DayId; today: string; now: string }): OpenVisitResult => {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown_day" };
-      const result = openVisitInState(program, current, { ...input, weekId: current.weekId });
+      const result = openVisitInState(current, input);
       if (result.ok) commit(result.state);
       return result;
     },
@@ -171,7 +171,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     program,
     state,
     clean: snapshotText(state) === savedText,
-    setWeek,
+    adoptPlan,
     openVisit,
     chooseMovement,
     editSet,

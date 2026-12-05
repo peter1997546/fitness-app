@@ -1,18 +1,22 @@
 import { router } from "expo-router";
-import { dayCountForWeek, week, weekIdForDayCount, type DayCount } from "../domain/program";
 import { useTraining } from "../state/training";
-import { Choice } from "../ui/choice";
 import { BorderButton, PrimaryButton, Screen } from "../ui/screen";
-import { Stack } from "../ui/stack";
 import { Surface } from "../ui/surface";
 import { Text } from "../ui/text";
 
-const COUNTS: readonly DayCount[] = [3, 4, 5, 6];
-
 export default function Home() {
-  const { program, state, setWeek } = useTraining();
-  const selected = dayCountForWeek(state.weekId);
-  const weekPlan = week(program, { weekId: state.weekId });
+  const { state } = useTraining();
+  if (!state.plan) {
+    return (
+      <Screen testID="app-ready">
+        <Text role="largeTitle">課表</Text>
+        <Text role="body" tone="secondary">
+          排完之後，打開 App 只會看到這一份。
+        </Text>
+        <PrimaryButton label="排課表" onPress={() => router.push({ pathname: "/schedule" })} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen testID="app-ready">
@@ -20,22 +24,7 @@ export default function Home() {
       <Text role="body" tone="secondary">
         這週練的是種類。進場再選動作。
       </Text>
-      <Stack direction="row" gap="sm" testID="week-day-count">
-        {COUNTS.map((count) => {
-          const on = count === selected;
-          return (
-            <Choice
-              key={count}
-              grow
-              label={`${count} 天`}
-              selected={on}
-              onPress={() => setWeek(weekIdForDayCount(count))}
-              accessibilityLabel={`${count} 天`}
-            />
-          );
-        })}
-      </Stack>
-      {weekPlan.days.map((dayPlan) => (
+      {state.plan.week.days.map((dayPlan) => (
         <Surface key={dayPlan.id}>
           <Text role="title">{dayPlan.label}</Text>
           <Text role="caption" tone="secondary">
@@ -48,6 +37,7 @@ export default function Home() {
           />
         </Surface>
       ))}
+      <BorderButton label="重新排課" onPress={() => router.push({ pathname: "/schedule" })} />
       <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
     </Screen>
   );
