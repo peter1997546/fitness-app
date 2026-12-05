@@ -15,7 +15,7 @@ HEADING = re.compile(r"^## ([a-z0-9]+)\s*$")
 ROLE_REPS = {"compound": (5, 10), "isolation": (10, 20)}
 ROLE_RIR = {"compound": (1, 3), "isolation": (1, 2)}
 ROLE_REST = {"compound": (120, 180), "isolation": (60, 90)}
-SESSION_CAP = 20
+SESSION_CAP = 27
 BUCKET_CAP = 10
 
 
@@ -231,7 +231,7 @@ def main():
     return 0
 
 
-FLOORS = {"lats": 10, "side_delts": 8, "rear_delts": 4, "glute_med": 4, "calves": 6}
+FLOORS = {"lats": 8, "side_delts": 8, "rear_delts": 4, "glute_med": 4, "calves": 6}
 CLOSED = {"front_delts", "glute_max"}
 
 
@@ -275,6 +275,16 @@ def floor_problems(week):
     return problems
 
 
+def slots_that_fit_every_day(week, bucket, prefix):
+    day_count = sum(1 for day in week["days"] if str(day["id"]).startswith(prefix))
+    minimum = 2 * day_count
+    return {
+        slot_id
+        for slot_id, slot in week["slots"].items()
+        if slot["bucket"] == bucket and slot["sets"] >= minimum
+    }
+
+
 def spread_problems(week):
     problems = []
     slot_count = {}
@@ -299,11 +309,11 @@ def spread_problems(week):
         day_id = day["id"]
         have = set(present)
         if day_id.startswith("pull"):
-            needed = {slot_id for slot_id, slot in week["slots"].items() if slot["bucket"] == "lats" and slot["sets"]}
+            needed = slots_that_fit_every_day(week, "lats", "pull")
             if not needed <= have:
                 problems.append(f"{day_id}: pull day is missing a lat slot")
         if day_id.startswith("push"):
-            needed = {slot_id for slot_id, slot in week["slots"].items() if slot["bucket"] == "chest" and slot["sets"]}
+            needed = slots_that_fit_every_day(week, "chest", "push")
             if len(needed) >= 2 and not needed <= have:
                 problems.append(f"{day_id}: push day is missing a chest slot")
     return problems

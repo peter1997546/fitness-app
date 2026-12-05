@@ -322,6 +322,24 @@ test("equal priority ranks place every compound before every isolation", () => {
   }
 });
 
+test("three day arms stay on the effective dose when they are not selected", () => {
+  const briefs = [
+    { dayCount: 3 as const, recovery: "ordinary" as const, priority: [], maintain: [] },
+    {
+      dayCount: 3 as const,
+      recovery: "ordinary" as const,
+      priority: EXAMPLE_PRIORITY,
+      maintain: EXAMPLE_MAINTAIN,
+    },
+  ];
+  for (const brief of briefs) {
+    const designed = weekFor(brief);
+    assert.equal(setsOf(designed, "overhead_extension"), 4);
+    assert.equal(setsOf(designed, "arms_down_extension"), 2);
+    assert.equal(setsOf(designed, "curl"), 8);
+  }
+});
+
 test("default weeks keep both straight-arm sets on the earlier day", () => {
   const plans = [
     { dayCount: 3, recovery: "ordinary", dayId: "full_b", otherId: "full_c", vertical: ["full_a", "full_b"] },
