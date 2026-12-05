@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { layout, opacity, radius, space } from "./tokens";
 import { Text } from "./text";
@@ -11,16 +11,19 @@ export function Screen({
   back,
   avoidKeyboard,
   testID,
+  dock,
 }: {
   children?: ReactNode;
   back?: boolean;
   avoidKeyboard?: boolean;
   testID?: string;
+  dock?: ReactNode;
 }) {
   const theme = useTheme();
-  const body = (
+  const scroll = (
     <ScrollView
-      contentContainerStyle={{ padding: space.md, gap: space.md }}
+      style={{ flex: 1, minHeight: layout.flexMin }}
+      contentContainerStyle={{ flexGrow: 1, padding: space.md, gap: space.md }}
       keyboardShouldPersistTaps="handled"
     >
       {back ? (
@@ -36,6 +39,26 @@ export function Screen({
       ) : null}
       {children}
     </ScrollView>
+  );
+  const body = (
+    <View style={{ flex: 1, minHeight: layout.flexMin }}>
+      {scroll}
+      {dock ? (
+        <View
+          style={{
+            paddingHorizontal: space.md,
+            paddingTop: space.sm,
+            paddingBottom: space.md,
+            gap: space.sm,
+            borderTopWidth: layout.line,
+            borderTopColor: theme.color.border,
+            backgroundColor: theme.color.canvas,
+          }}
+        >
+          {dock}
+        </View>
+      ) : null}
+    </View>
   );
   const fill = { flex: 1, backgroundColor: theme.color.canvas };
   return (
@@ -73,6 +96,7 @@ export function PrimaryButton({
         alignItems: "center",
         justifyContent: "center",
         paddingHorizontal: space.md,
+        alignSelf: "stretch",
         opacity: pressed ? opacity.pressed : opacity.rest,
       })}
     >
@@ -107,6 +131,7 @@ export function BorderButton({
         alignItems: "center",
         justifyContent: "center",
         paddingHorizontal: space.md,
+        alignSelf: "stretch",
         opacity: pressed ? opacity.pressed : opacity.rest,
       })}
     >

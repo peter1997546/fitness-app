@@ -4,6 +4,7 @@ import { findVisit } from "../../domain/session";
 import { formatReps, formatRir } from "../../domain/format";
 import { useTraining } from "../../state/training";
 import { localToday } from "../../ui/date";
+import { PeerCell, PeerRow } from "../../ui/peer";
 import { Screen } from "../../ui/screen";
 import { Surface } from "../../ui/surface";
 import { Text } from "../../ui/text";
@@ -27,6 +28,11 @@ export default function DayScreen() {
   const gymName = state.currentGymId
     ? (state.gyms.find((item) => item.id === state.currentGymId)?.name ?? null)
     : null;
+  const slots = dayPlan.blocks.flatMap((block) => {
+    const programSlot = slot(program, { slotId: block.slotId });
+    if (!programSlot) return [];
+    return [{ block, programSlot }];
+  });
 
   return (
     <Screen back>
@@ -36,32 +42,33 @@ export default function DayScreen() {
           這次在 {gymName}
         </Text>
       ) : null}
-      {dayPlan.blocks.map((block) => {
-        const programSlot = slot(program, { slotId: block.slotId });
-        if (!programSlot) return null;
-        const chosenId = visit?.slots.find((item) => item.slotId === block.slotId)?.movementId ?? null;
-        const chosen = chosenId ? state.movements.find((item) => item.id === chosenId) : null;
-        return (
-          <Surface
-            key={block.slotId}
-            testID={`slot-${block.slotId}`}
-            onPress={() =>
-              router.push({
-                pathname: "/log/[dayId]/[slotId]",
-                params: { dayId, slotId: block.slotId },
-              })
-            }
-          >
-            <Text role="title">{categoryLabel(program, { categoryId: programSlot.categoryId })}</Text>
-            <Text role="caption" tone="secondary">
-              {block.sets} 組 · {formatReps(programSlot.reps)} · {formatRir(programSlot.rir)}
-            </Text>
-            <Text role="control" tone="accent">
-              {chosen ? chosen.name : "選動作"}
-            </Text>
-          </Surface>
-        );
-      })}
+      <PeerRow>
+        {slots.map(({ block, programSlot }) => {
+          const chosenId = visit?.slots.find((item) => item.slotId === block.slotId)?.movementId ?? null;
+          const chosen = chosenId ? state.movements.find((item) => item.id === chosenId) : null;
+          return (
+            <PeerCell key={block.slotId}>
+              <Surface
+                testID={`slot-${block.slotId}`}
+                onPress={() =>
+                  router.push({
+                    pathname: "/log/[dayId]/[slotId]",
+                    params: { dayId, slotId: block.slotId },
+                  })
+                }
+              >
+                <Text role="title">{categoryLabel(program, { categoryId: programSlot.categoryId })}</Text>
+                <Text role="caption" tone="secondary">
+                  {block.sets} 組 · {formatReps(programSlot.reps)} · {formatRir(programSlot.rir)}
+                </Text>
+                <Text role="control" tone="accent">
+                  {chosen ? chosen.name : "選動作"}
+                </Text>
+              </Surface>
+            </PeerCell>
+          );
+        })}
+      </PeerRow>
     </Screen>
   );
 }

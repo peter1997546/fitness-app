@@ -13,7 +13,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "check:ui": "node --test scripts/check-ui-tokens.test.mjs",
-    "test": "node --import tsx --test src/domain/*.test.ts",
+    "test": "node --import tsx --test src/domain/*.test.ts src/ui/*.test.ts",
     "test:apk-plan": "node --test scripts/apk/*.test.mjs"
   },
   "dependencies": {
