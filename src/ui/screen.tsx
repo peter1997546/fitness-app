@@ -17,7 +17,7 @@ export function Screen({
   dock,
 }: {
   children?: ReactNode;
-  back?: boolean;
+  back?: true | (() => void);
   avoidKeyboard?: boolean;
   testID?: string;
   dock?: ReactNode;
@@ -42,22 +42,31 @@ export function Screen({
       }}
       keyboardShouldPersistTaps="handled"
     >
-      {back ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={goBack}
-          style={{ alignSelf: "flex-start", minHeight: layout.minTouch, justifyContent: "center" }}
-        >
-          <Text role="control" tone="accent">
-            返回
-          </Text>
-        </Pressable>
-      ) : null}
       {children}
     </ScrollView>
   );
   const body = (
     <View style={{ flex: 1, minHeight: layout.flexMin }}>
+      {back ? (
+        <View
+          style={{
+            paddingHorizontal: space.md,
+            borderBottomWidth: layout.line,
+            borderBottomColor: theme.color.border,
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            testID="screen-back"
+            onPress={typeof back === "function" ? back : goBack}
+            style={{ alignSelf: "flex-start", minHeight: layout.minTouch, justifyContent: "center" }}
+          >
+            <Text role="control" tone="accent">
+              返回
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       {scroll}
       {padding.hasDock ? (
         <View
