@@ -1,5 +1,5 @@
 import { week as catalogWeek, loadProgram, weekIdForDayCount } from "./program";
-import type { Block, Day, DayCount, SlotId, Week } from "./program";
+import type { Block, Day, DayCount, Range, SlotId, Week } from "./program";
 import { programSource } from "../data/program";
 
 export type SchedulableBucket =
@@ -64,17 +64,48 @@ type DoseRow = {
   readonly priority: number;
 };
 
+function midpoint(band: Range): number {
+  return Math.round((band[0] + band[1]) / 2);
+}
+
+function upperMidpoint(band: Range): number {
+  return Math.round((midpoint(band) + band[1]) / 2);
+}
+
+function schedulable(sets: number): number {
+  if (sets >= 2) return sets;
+  if (sets <= 0) return 0;
+  return 2;
+}
+
+function doseRow(maintainBand: Range, adaptiveBand: Range): DoseRow {
+  return {
+    maintain: schedulable(midpoint(maintainBand)),
+    effective: schedulable(midpoint(adaptiveBand)),
+    priority: schedulable(upperMidpoint(adaptiveBand)),
+  };
+}
+
+function splitBack(total: number): readonly [number, number] {
+  const lats = Math.round((total * 3) / 5);
+  return [lats, total - lats];
+}
+
+const backMaintain = splitBack(schedulable(midpoint([2, 6])));
+const backEffective = splitBack(schedulable(midpoint([8, 20])));
+const backPriority = splitBack(schedulable(upperMidpoint([8, 20])));
+
 const DOSE: Record<SchedulableBucket, DoseRow> = {
-  lats: { maintain: 4, effective: 6, priority: 8 },
-  mid_back: { maintain: 2, effective: 4, priority: 6 },
-  side_delts: { maintain: 6, effective: 8, priority: 10 },
-  rear_delts: { maintain: 0, effective: 6, priority: 8 },
-  chest: { maintain: 4, effective: 6, priority: 8 },
-  triceps: { maintain: 4, effective: 6, priority: 8 },
-  biceps: { maintain: 4, effective: 8, priority: 10 },
-  quads: { maintain: 6, effective: 8, priority: 10 },
-  hamstrings: { maintain: 3, effective: 4, priority: 6 },
-  calves: { maintain: 6, effective: 8, priority: 10 },
+  lats: { maintain: backMaintain[0], effective: backEffective[0], priority: backPriority[0] },
+  mid_back: { maintain: backMaintain[1], effective: backEffective[1], priority: backPriority[1] },
+  chest: doseRow([2, 4], [6, 16]),
+  side_delts: doseRow([2, 6], [8, 24]),
+  rear_delts: doseRow([0, 4], [4, 12]),
+  triceps: doseRow([0, 4], [6, 16]),
+  biceps: doseRow([6, 8], [14, 20]),
+  quads: doseRow([2, 4], [6, 14]),
+  hamstrings: doseRow([0, 2], [2, 8]),
+  calves: doseRow([2, 4], [6, 16]),
   glute_med: { maintain: 4, effective: 4, priority: 10 },
 };
 
@@ -357,38 +388,121 @@ function occurrences(anchor: Week, slotId: SlotId): { dayIndex: number; sets: nu
   return found;
 }
 
-function assignKnown(
-  byDay: DaySets[],
+function slotRoom(byDay: DaySets[], dayIndex: number, slotId: SlotId): number {
+  const day = byDay[dayIndex];
+  if (!day) return 0;
+  const have = day.get(slotId) ?? 0;
+  const bucketRoom = DAY_BUCKET_CAP - bucketSets(day, infoOf(slotId).bucket);
+  if (bucketRoom <= 0) return 0;
+  if (have === 0 && bucketRoom < 2) return 0;
+  return bucketRoom;
+}
+
+function give(byDay: DaySets[], dayIndex: number, slotId: SlotId, want: number): number {
+  const have = byDay[dayIndex]?.get(slotId) ?? 0;
+  const amount = Math.min(want, slotRoom(byDay, dayIndex, slotId));
+  if (amount <= 0) return 0;
+  if (have === 0 && amount < 2) return 0;
+  add(byDay, dayIndex, slotId, amount);
+  return amount;
+}
+
+function placeOddSet(byDay: DaySets[], slotId: SlotId): boolean {
+  let donor = -1;
+  let donorSets = 0;
+  for (let index = 0; index < byDay.length; index += 1) {
+    const sets = byDay[index]?.get(slotId) ?? 0;
+    if (sets >= 3 && sets > donorSets) {
+      donor = index;
+      donorSets = sets;
+    }
+  }
+  const donorDay = donor < 0 ? undefined : byDay[donor];
+  if (!donorDay) return false;
+  const target = spillDays(byDay, slotId, [donor]).find((index) => (byDay[index]?.get(slotId) ?? 0) === 0);
+  if (target === undefined || slotRoom(byDay, target, slotId) < 2) return false;
+  donorDay.set(slotId, donorSets - 1);
+  add(byDay, target, slotId, 2);
+  return true;
+}
+
+function dayLoad(day: DaySets | undefined): number {
+  if (!day) return 0;
+  let total = 0;
+  for (const sets of day.values()) total += sets;
+  return total;
+}
+
+function anchorTargets(
   slotId: SlotId,
   total: number,
   found: readonly { dayIndex: number; sets: number }[],
   dayCount: DayCount,
-): void {
-  const exampleTotal = found.reduce((sum, item) => sum + item.sets, 0);
-  if (exampleTotal === total) {
-    for (const item of found) add(byDay, item.dayIndex, slotId, item.sets);
-    return;
-  }
+): { dayIndex: number; sets: number }[] {
   const incline = slotInfo("incline_press").id;
   const bias = dayCount === 6 && slotId === incline ? "late" : "early";
-  const minimum = 2;
-  const kept = Math.min(found.length, Math.max(1, Math.floor(total / minimum)));
+  const kept = Math.min(found.length, Math.max(1, Math.floor(total / 2)));
   const shares = spread(total, kept, bias);
   const start = bias === "late" ? found.length - kept : 0;
+  const targets: { dayIndex: number; sets: number }[] = [];
   for (let index = 0; index < kept; index += 1) {
     const item = found[start + index];
     const sets = shares[index];
     if (!item || sets === undefined || sets <= 0) continue;
-    add(byDay, item.dayIndex, slotId, sets);
+    targets.push({ dayIndex: item.dayIndex, sets });
   }
+  return targets;
 }
 
-function siblingDays(byDay: DaySets[], slotId: SlotId): number[] {
+function requiredDays(dayIds: readonly string[], slotId: SlotId, total: number): number[] {
+  const bucket = infoOf(slotId).bucket;
+  const prefix = bucket === "chest" ? "push" : bucket === "lats" ? "pull" : "";
+  if (!prefix) return [];
+  const indexes: number[] = [];
+  dayIds.forEach((dayId, index) => {
+    if (dayId.startsWith(prefix)) indexes.push(index);
+  });
+  if (indexes.length < 2 || total < 2 * indexes.length) return [];
+  return indexes;
+}
+
+function spillDays(byDay: DaySets[], slotId: SlotId, home: readonly number[]): number[] {
+  const names = new Set<SchedulableBucket>();
+  for (const index of home) {
+    const day = byDay[index];
+    if (!day) continue;
+    for (const id of day.keys()) names.add(infoOf(id).bucket);
+  }
+  const indexes = byDay.map((_, index) => index).filter((index) => slotRoom(byDay, index, slotId) > 0);
+  indexes.sort((left, right) => {
+    const leftHas = (byDay[left]?.get(slotId) ?? 0) > 0 ? 1 : 0;
+    const rightHas = (byDay[right]?.get(slotId) ?? 0) > 0 ? 1 : 0;
+    if (leftHas !== rightHas) return rightHas - leftHas;
+    const count = (day: DaySets | undefined): number => {
+      if (!day) return 0;
+      const seen = new Set<SchedulableBucket>();
+      for (const id of day.keys()) {
+        const bucket = infoOf(id).bucket;
+        if (names.has(bucket)) seen.add(bucket);
+      }
+      return seen.size;
+    };
+    const shared = count(byDay[right]) - count(byDay[left]);
+    if (shared !== 0) return shared;
+    const load = dayLoad(byDay[left]) - dayLoad(byDay[right]);
+    if (load !== 0) return load;
+    return left - right;
+  });
+  return indexes;
+}
+
+function heavyDays(byDay: DaySets[], slotId: SlotId): number[] {
   const bucket = infoOf(slotId).bucket;
   const days: number[] = [];
   byDay.forEach((day, dayIndex) => {
+    if ((day.get(slotId) ?? 0) >= 2) return;
     for (const [placedId, sets] of day) {
-      if (sets > 0 && placedId !== slotId && infoOf(placedId).bucket === bucket) {
+      if (placedId !== slotId && sets >= 5 && infoOf(placedId).bucket === bucket) {
         days.push(dayIndex);
         return;
       }
@@ -397,21 +511,41 @@ function siblingDays(byDay: DaySets[], slotId: SlotId): number[] {
   return days;
 }
 
-function placeCapped(byDay: DaySets[], slotId: SlotId, sets: number, preferred: readonly number[]): void {
-  const bucket = infoOf(slotId).bucket;
-  const order = [...preferred];
-  for (let dayIndex = 0; dayIndex < byDay.length; dayIndex += 1) {
-    if (!order.includes(dayIndex)) order.push(dayIndex);
+function placeSlot(
+  byDay: DaySets[],
+  dayIds: readonly string[],
+  slotId: SlotId,
+  total: number,
+  found: readonly { dayIndex: number; sets: number }[],
+  dayCount: DayCount,
+): void {
+  const exampleTotal = found.reduce((sum, item) => sum + item.sets, 0);
+  if (found.length > 0 && exampleTotal === total) {
+    for (const item of found) add(byDay, item.dayIndex, slotId, item.sets);
+    return;
   }
-  let remaining = sets;
-  for (const dayIndex of order) {
+  let remaining = total;
+  const reserved = [...requiredDays(dayIds, slotId, total), ...heavyDays(byDay, slotId)];
+  for (const dayIndex of reserved) {
+    if (remaining < 2) break;
+    if ((byDay[dayIndex]?.get(slotId) ?? 0) >= 2) continue;
+    remaining -= give(byDay, dayIndex, slotId, 2);
+  }
+  const homes =
+    found.length > 0
+      ? anchorTargets(slotId, remaining, found, dayCount)
+      : heavyDays(byDay, slotId).map((dayIndex) => ({ dayIndex, sets: remaining }));
+  for (const target of homes) {
     if (remaining <= 0) break;
-    const room = DAY_BUCKET_CAP - bucketSets(byDay[dayIndex], bucket);
-    if (room <= 0) continue;
-    const give = Math.min(room, remaining);
-    add(byDay, dayIndex, slotId, give);
-    remaining -= give;
+    remaining -= give(byDay, target.dayIndex, slotId, Math.min(target.sets, remaining));
   }
+  const home = found.map((item) => item.dayIndex);
+  for (const dayIndex of spillDays(byDay, slotId, home.length > 0 ? home : [0])) {
+    if (remaining <= 0) break;
+    remaining -= give(byDay, dayIndex, slotId, remaining);
+  }
+  if (remaining === 1 && placeOddSet(byDay, slotId)) remaining = 0;
+  if (remaining > 0) throw new Error(slotId);
 }
 
 function priorityRank(priority: readonly SchedulableBucket[], bucket: SchedulableBucket): number {
@@ -468,17 +602,14 @@ function orderBlocks(
 
 function place(brief: Brief, shares: readonly Share[]): Day[] {
   const anchor = anchorFor(brief.dayCount);
+  const dayIds = anchor.days.map((day) => day.id);
   const byDay: DaySets[] = anchor.days.map(() => new Map());
-  for (const share of shares) {
-    const found = occurrences(anchor, share.slotId);
-    if (found.length === 0) continue;
-    assignKnown(byDay, share.slotId, share.sets, found, brief.dayCount);
-  }
-  for (const share of shares) {
-    if (occurrences(anchor, share.slotId).length > 0) continue;
-    const siblings = siblingDays(byDay, share.slotId);
-    const preferred = siblings.length > 0 ? siblings : [anchor.days.length - 1];
-    placeCapped(byDay, share.slotId, share.sets, preferred);
+  const pending = [...shares].sort((left, right) => {
+    if (infoOf(left.slotId).bucket !== infoOf(right.slotId).bucket) return 0;
+    return right.sets - left.sets;
+  });
+  for (const share of pending) {
+    placeSlot(byDay, dayIds, share.slotId, share.sets, occurrences(anchor, share.slotId), brief.dayCount);
   }
   const priority = brief.priority;
   return anchor.days.map((day, dayIndex) => {

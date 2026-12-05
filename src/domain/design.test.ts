@@ -128,6 +128,28 @@ test("a tier sets the same weekly direct sets on every day count", () => {
   }
 });
 
+test("a day holds at most ten direct sets of one bucket", () => {
+  const briefs = [
+    { dayCount: 3 as const, recovery: "ordinary" as const, priority: [] as const, maintain: [] as const },
+    { dayCount: 4 as const, recovery: "ordinary" as const, priority: ["biceps"] as const, maintain: [] as const },
+    { dayCount: 5 as const, recovery: "good" as const, priority: ["side_delts"] as const, maintain: [] as const },
+    { dayCount: 6 as const, recovery: "good" as const, priority: EXAMPLE_PRIORITY, maintain: EXAMPLE_MAINTAIN },
+  ];
+  for (const brief of briefs) {
+    const designed = weekFor(brief);
+    for (const day of designed.days) {
+      const totals = new Map<string, number>();
+      for (const block of day.blocks) {
+        const bucket = bucketOf(block.slotId);
+        totals.set(bucket, (totals.get(bucket) ?? 0) + block.sets);
+      }
+      for (const [bucket, sets] of totals) {
+        assert.ok(sets <= 10, `${brief.dayCount} ${day.id} ${bucket} ${sets}`);
+      }
+    }
+  }
+});
+
 test("lats priority leaves mid-back on its own tier", () => {
   for (const plan of [
     { dayCount: 3, recovery: "ordinary" },
@@ -192,7 +214,7 @@ test("five and six days with ordinary recovery need good recovery", () => {
   }
 });
 
-test("three day chest priority is 4 and 4 on the example days", () => {
+test("three day chest priority is 7 and 7 and leaves the other buckets", () => {
   const designed = weekFor({
     dayCount: 3,
     recovery: "ordinary",
@@ -200,12 +222,8 @@ test("three day chest priority is 4 and 4 on the example days", () => {
     maintain: ["calves"],
   });
   const example = catalog(3);
-  assert.equal(setsOf(designed, "horizontal_press"), 4);
-  assert.equal(setsOf(designed, "incline_press"), 4);
-  const fullA = dayById(designed, "full_a");
-  const fullB = dayById(designed, "full_b");
-  assert.equal(fullA.blocks.find((block) => block.slotId === "horizontal_press")?.sets, 4);
-  assert.equal(fullB.blocks.find((block) => block.slotId === "incline_press")?.sets, 4);
+  assert.equal(setsOf(designed, "horizontal_press"), 7);
+  assert.equal(setsOf(designed, "incline_press"), 7);
   for (const exampleDay of example.days) {
     const designedDay = dayById(designed, exampleDay.id);
     assert.deepEqual(withoutChest(designedDay), withoutChest(exampleDay));
@@ -219,15 +237,15 @@ test("four day chest priority with maintained lats and quads uses those doses", 
     priority: ["chest"],
     maintain: ["lats", "quads"],
   });
-  assert.equal(setsOf(designed, "vertical_pull") + setsOf(designed, "straight_arm"), 4);
+  assert.equal(setsOf(designed, "vertical_pull") + setsOf(designed, "straight_arm"), 2);
   assert.equal(setsOf(designed, "vertical_pull"), 2);
-  assert.equal(setsOf(designed, "straight_arm"), 2);
-  assert.equal(setsOf(designed, "squat_pattern") + setsOf(designed, "knee_extension"), 6);
-  assert.equal(setsOf(designed, "squat_pattern"), 4);
-  assert.equal(setsOf(designed, "knee_extension"), 2);
-  assert.equal(setsOf(designed, "horizontal_press") + setsOf(designed, "incline_press"), 8);
-  assert.equal(setsOf(designed, "horizontal_press"), 4);
-  assert.equal(setsOf(designed, "incline_press"), 4);
+  assert.equal(setsOf(designed, "straight_arm"), 0);
+  assert.equal(setsOf(designed, "squat_pattern") + setsOf(designed, "knee_extension"), 3);
+  assert.equal(setsOf(designed, "squat_pattern"), 3);
+  assert.equal(setsOf(designed, "knee_extension"), 0);
+  assert.equal(setsOf(designed, "horizontal_press") + setsOf(designed, "incline_press"), 14);
+  assert.equal(setsOf(designed, "horizontal_press"), 7);
+  assert.equal(setsOf(designed, "incline_press"), 7);
 });
 
 test("makeBrief rejects a bucket listed as both priority and maintain", () => {
@@ -334,9 +352,9 @@ test("three day arms stay on the effective dose when they are not selected", () 
   ];
   for (const brief of briefs) {
     const designed = weekFor(brief);
-    assert.equal(setsOf(designed, "overhead_extension"), 4);
-    assert.equal(setsOf(designed, "arms_down_extension"), 2);
-    assert.equal(setsOf(designed, "curl"), 8);
+    assert.equal(setsOf(designed, "overhead_extension"), 7);
+    assert.equal(setsOf(designed, "arms_down_extension"), 4);
+    assert.equal(setsOf(designed, "curl"), 17);
   }
 });
 
@@ -354,13 +372,12 @@ test("default weeks keep both straight-arm sets on the earlier day", () => {
       priority: [],
       maintain: [],
     });
-    assert.equal(setsOf(designed, "straight_arm"), 2, `${plan.dayCount} weekly`);
-    assert.equal(setsOf(designed, "vertical_pull"), 4, `${plan.dayCount} vertical`);
-    assert.equal(daySets(designed, plan.dayId, "straight_arm"), 2, plan.dayId);
+    assert.equal(setsOf(designed, "straight_arm"), 3, `${plan.dayCount} weekly`);
+    assert.equal(setsOf(designed, "vertical_pull"), 5, `${plan.dayCount} vertical`);
+    assert.equal(daySets(designed, plan.dayId, "straight_arm"), 3, plan.dayId);
     assert.equal(daySets(designed, plan.otherId, "straight_arm"), 0, plan.otherId);
-    for (const dayId of plan.vertical) {
-      assert.equal(daySets(designed, dayId, "vertical_pull"), 2, `${plan.dayCount} ${dayId}`);
-    }
+    assert.equal(daySets(designed, plan.vertical[0] ?? "", "vertical_pull"), 3, `${plan.dayCount} early`);
+    assert.equal(daySets(designed, plan.vertical[1] ?? "", "vertical_pull"), 2, `${plan.dayCount} late`);
   }
 });
 
@@ -389,19 +406,17 @@ test("a prescribed block has at least two sets", () => {
   }
 });
 
-test("six day maintained chest keeps the flat press early and the incline press late", () => {
+test("six day maintained chest is three flat-press sets", () => {
   const designed = weekFor({
     dayCount: 6,
     recovery: "good",
     priority: [],
     maintain: ["chest"],
   });
-  assert.equal(setsOf(designed, "horizontal_press"), 2);
-  assert.equal(setsOf(designed, "incline_press"), 2);
-  assert.equal(daySets(designed, "push_a", "horizontal_press"), 2);
+  assert.equal(setsOf(designed, "horizontal_press"), 3);
+  assert.equal(setsOf(designed, "incline_press"), 0);
+  assert.equal(daySets(designed, "push_a", "horizontal_press"), 3);
   assert.equal(daySets(designed, "push_b", "horizontal_press"), 0);
-  assert.equal(daySets(designed, "push_a", "incline_press"), 0);
-  assert.equal(daySets(designed, "push_b", "incline_press"), 2);
 });
 
 test("three day triceps priority keeps both slots and a larger overhead share", () => {
@@ -413,7 +428,7 @@ test("three day triceps priority keeps both slots and a larger overhead share", 
   });
   const overhead = setsOf(designed, "overhead_extension");
   const armsDown = setsOf(designed, "arms_down_extension");
-  assert.equal(overhead + armsDown, 8);
+  assert.equal(overhead + armsDown, 14);
   assert.ok(overhead > 0);
   assert.ok(armsDown > 0);
   assert.ok(overhead > armsDown);
