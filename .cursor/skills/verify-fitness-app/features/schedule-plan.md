@@ -37,6 +37,7 @@ Preconditions:
 - **Reject a long name.** Fill 41 characters and choose `儲存課表`. The text `名稱太長` appears and the title stays `這一份`.
 - **Overwrite a duplicate.** Save `驗證課表` once, build another review, enter `驗證課表`, and choose `儲存課表`. The text `已有同名課表` appears and the button `覆蓋` appears. Choose `覆蓋`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "覆蓋"`. Home shows `全身 A`, and the saved name is still `驗證課表`.
 - **Proof.** After adopt, capture home. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser snapshot --aria --path "$FITNESS_VERIFY_EVIDENCE/schedule-plan/home.aria.txt"` and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser screenshot --path "$FITNESS_VERIFY_EVIDENCE/schedule-plan/home.png"`. Both show `課表`, `第1天`, and `全身 A`.
+- **Clear the system bar.** On `這一份`, `使用這份課表` ends at least 48px above the viewport bottom. Run `bash scripts/check-dock-clearance.sh`. A gap of 16px is the failure.
 
 ## Gotchas
 

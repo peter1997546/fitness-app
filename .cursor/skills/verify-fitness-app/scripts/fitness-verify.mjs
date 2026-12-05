@@ -883,6 +883,19 @@ async function runBrowserAction(page, action, flags) {
           console.log(`wrote=${target}`);
           return;
         }
+        if (action === "clearance") {
+          const min = Number(flags.min);
+          if (!Number.isFinite(min)) fail("clearance requires --min.");
+          const locator = await clickLocator(page, flags);
+          const box = await locator.boundingBox();
+          if (!box) fail("clearance could not measure the control.");
+          const viewport = page.viewportSize();
+          if (!viewport) fail("clearance has no viewport.");
+          const gap = viewport.height - (box.y + box.height);
+          console.log(`gap=${gap}`);
+          if (gap < min) fail(`The control ends ${gap}px above the viewport, which is under ${min}px.`);
+          return;
+        }
     fail(`Unknown browser action ${action}.`);
   } catch (error) {
     if (!(error instanceof Error) || !error.message.startsWith("Text ")) await dumpPage(page).catch(() => {});
@@ -932,7 +945,7 @@ try {
   else if (group === "browser" && action) await browserCommand(action, parsed.flags);
   else {
     fail(
-      "Usage: fitness-verify.mjs launch|doctor|cleanup|storage|browser <open|click|fill|value|selected|see|absent|reload|url|snapshot|screenshot>",
+      "Usage: fitness-verify.mjs launch|doctor|cleanup|storage|browser <open|click|fill|value|selected|see|absent|reload|url|snapshot|screenshot|clearance>",
     );
   }
 } catch (error) {
