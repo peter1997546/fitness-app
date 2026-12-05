@@ -51,6 +51,7 @@ export function FillBoard({ children }: { children?: ReactNode }) {
               {child}
             </View>
           ))}
+          {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
         </View>
       ))}
     </View>

@@ -31,11 +31,7 @@ export default function Movements() {
   const movements = detailId ? state.movements.filter((item) => item.categoryId === detailId) : [];
 
   return (
-    <Screen
-      back
-      avoidKeyboard
-      dock={prior ? <BorderButton label="上一步" onPress={() => setStep(prior)} /> : undefined}
-    >
+    <Screen back={prior ? () => setStep(prior) : true} avoidKeyboard>
       <Text role="largeTitle">{titleFor(step, program)}</Text>
       {step.kind === "region" ? (
         <FillBoard>

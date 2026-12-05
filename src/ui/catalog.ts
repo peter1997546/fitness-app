@@ -2,8 +2,8 @@ import type { Category, CategoryId } from "../domain/program";
 
 const regionTable = [
   {
-    id: "pull",
-    label: "拉",
+    id: "back",
+    label: "背",
     categoryIds: ["shoulder_adduction_pull", "close_elbow_pull", "open_elbow_row"],
   },
   {
@@ -12,15 +12,14 @@ const regionTable = [
     categoryIds: ["shoulder_abduction", "horizontal_abduction"],
   },
   {
-    id: "push_arm",
-    label: "推與臂",
-    categoryIds: [
-      "flat_press",
-      "incline_press",
-      "overhead_elbow_extension",
-      "arms_down_elbow_extension",
-      "elbow_flexion",
-    ],
+    id: "chest",
+    label: "胸",
+    categoryIds: ["flat_press", "incline_press"],
+  },
+  {
+    id: "arms",
+    label: "臂",
+    categoryIds: ["overhead_elbow_extension", "arms_down_elbow_extension", "elbow_flexion"],
   },
   {
     id: "legs",
@@ -35,7 +34,7 @@ const regionTable = [
     ],
   },
 ] as const satisfies readonly {
-  readonly id: "pull" | "shoulder" | "push_arm" | "legs";
+  readonly id: string;
   readonly label: string;
   readonly categoryIds: readonly string[];
 }[];
@@ -61,23 +60,10 @@ export function regionIdForCategory(categoryId: CategoryId): RegionId {
 }
 
 export function regionLabel(regionId: RegionId): string {
-  switch (regionId) {
-    case "pull":
-    case "shoulder":
-    case "push_arm":
-    case "legs": {
-      for (const region of regionTable) {
-        if (region.id === regionId) return region.label;
-      }
-      return "其他";
-    }
-    case "other":
-      return "其他";
-    default: {
-      const unreachable: never = regionId;
-      return unreachable;
-    }
+  for (const region of regionTable) {
+    if (region.id === regionId) return region.label;
   }
+  return "其他";
 }
 
 export function catalogRegions(categories: readonly Category[]): readonly CatalogRegion[] {
