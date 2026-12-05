@@ -44,7 +44,8 @@ export type RegionId = (typeof regionTable)[number]["id"] | "other";
 export type CatalogStep =
   | { kind: "region" }
   | { kind: "category"; regionId: RegionId }
-  | { kind: "detail"; categoryId: CategoryId };
+  | { kind: "detail"; categoryId: CategoryId }
+  | { kind: "compose"; categoryId: CategoryId };
 
 export type CatalogRegion = {
   readonly id: RegionId;
@@ -96,6 +97,8 @@ export function retreatCatalog(step: CatalogStep): CatalogStep | null {
       return { kind: "region" };
     case "detail":
       return { kind: "category", regionId: regionIdForCategory(step.categoryId) };
+    case "compose":
+      return { kind: "detail", categoryId: step.categoryId };
     default: {
       const unreachable: never = step;
       return unreachable;
