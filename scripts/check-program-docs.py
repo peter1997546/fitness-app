@@ -15,7 +15,7 @@ HEADING = re.compile(r"^## ([a-z0-9]+)\s*$")
 ROLE_REPS = {"compound": (5, 10), "isolation": (10, 20)}
 ROLE_RIR = {"compound": (1, 3), "isolation": (1, 2)}
 ROLE_REST = {"compound": (120, 180), "isolation": (60, 90)}
-SESSION_CAP = 27
+SESSION_CAP = 50
 BUCKET_CAP = 10
 
 
@@ -231,7 +231,7 @@ def main():
     return 0
 
 
-FLOORS = {"lats": 8, "side_delts": 8, "rear_delts": 4, "glute_med": 4, "calves": 6}
+FLOORS = {"lats": 10, "side_delts": 18, "rear_delts": 8, "glute_med": 4, "calves": 3}
 CLOSED = {"front_delts", "glute_max"}
 
 

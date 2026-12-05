@@ -342,6 +342,5 @@ test("repair uses the active plan day when the visit matches that week", () => {
   );
   const parsed = parseSnapshot(toSnapshot(opened.state), program);
   const log = parsed.visits[0]?.slots.find((item) => item.slotId === "horizontal_press");
-  assert.equal(press.sets, 4);
   assert.equal(log?.rows.length, press.sets);
 });

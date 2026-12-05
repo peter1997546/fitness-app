@@ -305,3 +305,67 @@ Rodríguez-Ridao D, Antequera-Vique JA, Martín-Fuentes I, Muyor JM. Effect of f
 URL: https://pmc.ncbi.nlm.nih.gov/articles/PMC7579505/
 
 Supports: 30 名有訓練者，60% 1RM。上胸肌電在 30 度最高。0 度時胸的中段與下段較高。前束在 60 度最高。超過 45 度時前束明顯更高，胸肌出力下降。這是單次肌電，沒有每週組數。
+
+## israetel2024chest
+
+Renaissance Periodization. Complete Chest Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/chest-hypertrophy-training-tips
+
+Supports: 訓練約 3 到 7 年的人，胸 MV 是 2 到 4、MEV 是 4 到 6、MAV 是 6 到 16、MRV 是 16 到 24、MAV*P 是 16 到 24。MAV 的定義是全身訓練裡、長期最好成績的平均組數。MAV*P 要其他肌群明顯減量。頁面建議從區間下緣開始，再依恢復調整。
+
+## israetel2024back
+
+Renaissance Periodization. Complete Back Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/back-hypertrophy-training-tips
+
+Supports: 訓練約 3 到 7 年的人，背 MV 是 2 到 6、MEV 是 6 到 8、MAV 是 8 到 20、MRV 是 20 到 26、MAV*P 是 20 到 26。頁面寫大多數情況把組數大致平分給水平拉與垂直拉。
+
+## israetel2024quads
+
+Renaissance Periodization. Complete Quad Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/quad-size-training-tips
+
+Supports: 訓練約 3 到 7 年的人，股四頭 MV 是 2 到 4、MEV 是 4 到 6、MAV 是 6 到 14、MRV 是 14 到 18、MAV*P 是 10 到 18。
+
+## israetel2024ham
+
+Renaissance Periodization. Complete Hamstring Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/hamstring-hypertrophy-training-tips
+
+Supports: 訓練約 3 到 7 年的人，腿後 MV 是 0 到 2、MEV 是 2 到 4、MAV 是 2 到 8、MRV 是 8 到 14、MAV*P 是 8 到 14。
+
+## israetel2024side
+
+Renaissance Periodization. Complete Side Delt Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/side-delt-size-training-tips
+
+Supports: 訓練約 3 到 7 年的人，側三角 MV 是 2 到 6、MEV 是 6 到 8、MAV 是 8 到 24、MRV 是 24 到 30、MAV*P 是 24 到 30。
+
+## israetel2024bi
+
+Renaissance Periodization. Complete Biceps Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/bicep-training-tips-hypertrophy
+
+Supports: 訓練約 3 到 7 年的人，二頭 MV 是 6 到 8、MEV 是 8 到 10、MAV 是 14 到 20、MRV 是 20 到 26、MAV*P 是 20 到 26。
+
+## israetel2024tri
+
+Renaissance Periodization. Complete Triceps Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/triceps-hypertrophy-training-tips
+
+Supports: 訓練約 3 到 7 年的人，三頭 MV 是 0 到 4、MEV 是 4 到 6、MAV 是 6 到 16、MRV 是 16 到 20、MAV*P 是 16 到 20。
+
+## israetel2024calf
+
+Renaissance Periodization. Complete Calves Training Guide. Page date 3 January 2024.
+
+URL: https://rpstrength.com/blogs/articles/calves-hypertrophy-training-tips
+
+Supports: 訓練約 3 到 7 年的人，小腿 MV 是 2 到 4、MEV 是 4 到 6、MAV 是 6 到 16、MRV 是 16 到 24、MAV*P 是 16 到 24。
