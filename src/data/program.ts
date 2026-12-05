@@ -366,15 +366,15 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "vertical_pull",
-              "sets": 4
+              "sets": 3
             },
             {
               "slotId": "lateral_raise",
-              "sets": 4
+              "sets": 5
             },
             {
               "slotId": "horizontal_press",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "horizontal_row",
@@ -382,11 +382,11 @@ export const programSource = {
             },
             {
               "slotId": "squat_pattern",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "rear_fly",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "hip_abduction",
@@ -404,15 +404,15 @@ export const programSource = {
             },
             {
               "slotId": "straight_arm",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "lateral_raise",
-              "sets": 4
+              "sets": 5
             },
             {
               "slotId": "incline_press",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "horizontal_row",
@@ -424,7 +424,7 @@ export const programSource = {
             },
             {
               "slotId": "rear_fly",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "standing_calf",
@@ -437,16 +437,8 @@ export const programSource = {
           "label": "全身 C",
           "blocks": [
             {
-              "slotId": "straight_arm",
-              "sets": 2
-            },
-            {
               "slotId": "squat_pattern",
-              "sets": 2
-            },
-            {
-              "slotId": "hinge",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "knee_extension",
@@ -458,7 +450,7 @@ export const programSource = {
             },
             {
               "slotId": "overhead_extension",
-              "sets": 2
+              "sets": 4
             },
             {
               "slotId": "arms_down_extension",
@@ -466,7 +458,7 @@ export const programSource = {
             },
             {
               "slotId": "curl",
-              "sets": 4
+              "sets": 8
             },
             {
               "slotId": "hip_abduction",
@@ -494,11 +486,11 @@ export const programSource = {
             },
             {
               "slotId": "straight_arm",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "lateral_raise",
-              "sets": 4
+              "sets": 5
             },
             {
               "slotId": "horizontal_press",
@@ -510,15 +502,15 @@ export const programSource = {
             },
             {
               "slotId": "rear_fly",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "overhead_extension",
-              "sets": 2
+              "sets": 4
             },
             {
               "slotId": "curl",
-              "sets": 2
+              "sets": 4
             }
           ]
         },
@@ -558,15 +550,11 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "vertical_pull",
-              "sets": 3
-            },
-            {
-              "slotId": "straight_arm",
               "sets": 2
             },
             {
               "slotId": "lateral_raise",
-              "sets": 4
+              "sets": 5
             },
             {
               "slotId": "incline_press",
@@ -578,7 +566,7 @@ export const programSource = {
             },
             {
               "slotId": "rear_fly",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "arms_down_extension",
@@ -586,7 +574,7 @@ export const programSource = {
             },
             {
               "slotId": "curl",
-              "sets": 2
+              "sets": 4
             }
           ]
         },
@@ -597,14 +585,6 @@ export const programSource = {
             {
               "slotId": "squat_pattern",
               "sets": 3
-            },
-            {
-              "slotId": "hinge",
-              "sets": 2
-            },
-            {
-              "slotId": "seated_leg_curl",
-              "sets": 2
             },
             {
               "slotId": "hip_abduction",
@@ -628,15 +608,15 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "lateral_raise",
-              "sets": 4
+              "sets": 5
             },
             {
               "slotId": "horizontal_press",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "incline_press",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "overhead_extension",
@@ -658,7 +638,7 @@ export const programSource = {
             },
             {
               "slotId": "straight_arm",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "horizontal_row",
@@ -666,11 +646,11 @@ export const programSource = {
             },
             {
               "slotId": "rear_fly",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "curl",
-              "sets": 6
+              "sets": 8
             }
           ]
         },
@@ -710,27 +690,15 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "vertical_pull",
-              "sets": 3
-            },
-            {
-              "slotId": "straight_arm",
               "sets": 2
             },
             {
               "slotId": "lateral_raise",
-              "sets": 4
-            },
-            {
-              "slotId": "horizontal_press",
-              "sets": 2
-            },
-            {
-              "slotId": "incline_press",
-              "sets": 2
+              "sets": 5
             },
             {
               "slotId": "rear_fly",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "overhead_extension",
@@ -744,14 +712,6 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "squat_pattern",
-              "sets": 2
-            },
-            {
-              "slotId": "hinge",
-              "sets": 2
-            },
-            {
-              "slotId": "seated_leg_curl",
               "sets": 2
             },
             {
@@ -776,19 +736,15 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "lateral_raise",
-              "sets": 4
+              "sets": 5
             },
             {
               "slotId": "horizontal_press",
               "sets": 3
             },
             {
-              "slotId": "incline_press",
-              "sets": 2
-            },
-            {
               "slotId": "overhead_extension",
-              "sets": 3
+              "sets": 2
             }
           ]
         },
@@ -802,7 +758,7 @@ export const programSource = {
             },
             {
               "slotId": "straight_arm",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "horizontal_row",
@@ -810,7 +766,7 @@ export const programSource = {
             },
             {
               "slotId": "rear_fly",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "curl",
@@ -824,11 +780,11 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "squat_pattern",
-              "sets": 4
+              "sets": 3
             },
             {
               "slotId": "hinge",
-              "sets": 3
+              "sets": 2
             },
             {
               "slotId": "knee_extension",
@@ -854,15 +810,11 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "lateral_raise",
-              "sets": 4
+              "sets": 5
             },
             {
               "slotId": "incline_press",
               "sets": 3
-            },
-            {
-              "slotId": "horizontal_press",
-              "sets": 2
             },
             {
               "slotId": "overhead_extension",
@@ -870,7 +822,7 @@ export const programSource = {
             },
             {
               "slotId": "arms_down_extension",
-              "sets": 3
+              "sets": 2
             }
           ]
         },
@@ -880,10 +832,6 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "vertical_pull",
-              "sets": 3
-            },
-            {
-              "slotId": "straight_arm",
               "sets": 2
             },
             {
@@ -892,7 +840,7 @@ export const programSource = {
             },
             {
               "slotId": "rear_fly",
-              "sets": 2
+              "sets": 3
             },
             {
               "slotId": "curl",
@@ -906,15 +854,7 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "squat_pattern",
-              "sets": 4
-            },
-            {
-              "slotId": "hinge",
               "sets": 3
-            },
-            {
-              "slotId": "seated_leg_curl",
-              "sets": 2
             },
             {
               "slotId": "hip_abduction",

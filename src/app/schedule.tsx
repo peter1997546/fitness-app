@@ -10,6 +10,7 @@ import {
   advance,
   maintainSelection,
   muscleChoices,
+  offSelection,
   prioritySelection,
   recoveryBlocked,
   retreat,
@@ -31,7 +32,8 @@ export default function Schedule() {
   const [recovery, setRecovery] = useState<Brief["recovery"] | null>(saved?.recovery ?? null);
   const [priority, setPriority] = useState<readonly SchedulableBucket[]>(prioritySelection(saved));
   const [maintain, setMaintain] = useState<readonly SchedulableBucket[]>(maintainSelection(saved));
-  const picks: SchedulePicks = { dayCount, recovery, priority, maintain };
+  const [off, setOff] = useState<readonly SchedulableBucket[]>(offSelection(saved));
+  const picks: SchedulePicks = { dayCount, recovery, priority, maintain, off };
   const [planName, setPlanName] = useState("");
   const [planMessage, setPlanMessage] = useState<string | null>(null);
   const [needsOverwrite, setNeedsOverwrite] = useState(false);
@@ -60,6 +62,7 @@ export default function Schedule() {
   const forward = showForward(step, picks);
   const choosingPriority = step.kind === "priority_upper" || step.kind === "priority_lower";
   const choosingMaintain = step.kind === "maintain_upper" || step.kind === "maintain_lower";
+  const choosingOff = step.kind === "off_upper" || step.kind === "off_lower";
   const dock = scheduleDock({
     forward,
     review: step.kind === "review",
@@ -87,7 +90,12 @@ export default function Schedule() {
       ) : null}
       {choosingMaintain ? (
         <Text role="body" tone="secondary">
-          這些部位用維持組數，不跟著天數加。
+          這些部位用保住尺寸的組數。可以不選。
+        </Text>
+      ) : null}
+      {choosingOff ? (
+        <Text role="body" tone="secondary">
+          這些部位不排直接組。可以不選。
         </Text>
       ) : null}
       {step.kind === "days" ? (
@@ -124,18 +132,30 @@ export default function Schedule() {
           </PeerCell>
         </PeerRow>
       ) : null}
-      {choosingPriority || choosingMaintain ? (
+      {choosingPriority || choosingMaintain || choosingOff ? (
         <PeerRow>
           {muscleChoices(step).map((item) => {
-            const selected = choosingPriority ? priority.includes(item.bucket) : maintain.includes(item.bucket);
+            const selected = choosingPriority
+              ? priority.includes(item.bucket)
+              : choosingMaintain
+                ? maintain.includes(item.bucket)
+                : off.includes(item.bucket);
             return (
               <PeerCell key={item.bucket}>
                 <Choice
                   label={item.label}
                   selected={selected}
                   onPress={() => {
-                    if (choosingPriority) setPriority((current) => toggle(current, item.bucket));
-                    else setMaintain((current) => toggle(current, item.bucket));
+                    if (choosingPriority) {
+                      setPriority((current) => toggle(current, item.bucket));
+                      setMaintain((current) => current.filter((bucket) => bucket !== item.bucket));
+                      setOff((current) => current.filter((bucket) => bucket !== item.bucket));
+                    } else if (choosingMaintain) {
+                      setMaintain((current) => toggle(current, item.bucket));
+                      setOff((current) => current.filter((bucket) => bucket !== item.bucket));
+                    } else {
+                      setOff((current) => toggle(current, item.bucket));
+                    }
                   }}
                   accessibilityLabel={item.label}
                 />
@@ -236,6 +256,10 @@ function titleFor(step: ScheduleStep): string {
       return "維持 · 上半身";
     case "maintain_lower":
       return "維持 · 下半身";
+    case "off_upper":
+      return "不練 · 上半身";
+    case "off_lower":
+      return "不練 · 下半身";
     case "review":
       return "這一份";
     default: {

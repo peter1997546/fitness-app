@@ -67,12 +67,12 @@ test("four day upper A starts with three sets of vertical pull and no exercise",
   assert.equal(containsExercise(programSource), false);
 });
 
-test("three day vertical pull is four sets then two sets", () => {
-  assert.equal(setsFor(program, "three_day", "全身 A", "vertical_pull"), 4);
+test("three day vertical pull is three sets then two sets", () => {
+  assert.equal(setsFor(program, "three_day", "全身 A", "vertical_pull"), 3);
   assert.equal(setsFor(program, "three_day", "全身 B", "vertical_pull"), 2);
 });
 
-test("every week gives lats ten sets", () => {
+test("every week gives lats eight sets", () => {
   const weekIds: readonly WeekId[] = ["three_day", "four_day", "five_day", "six_day"];
   for (const weekId of weekIds) {
     let total = 0;
@@ -83,7 +83,7 @@ test("every week gives lats ten sets", () => {
         if (found.bucket === "lats") total += block.sets;
       }
     }
-    assert.equal(total, 10);
+    assert.equal(total, 8);
   }
 });
 

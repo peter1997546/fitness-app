@@ -15,7 +15,7 @@ export type SchedulableBucket =
   | "calves"
   | "glute_med";
 
-export type Emphasis = "priority" | "maintain" | "default";
+export type Emphasis = "priority" | "maintain" | "default" | "off";
 
 export type Brief = {
   readonly dayCount: DayCount;
@@ -52,26 +52,30 @@ export function maintainBuckets(brief: Brief): readonly SchedulableBucket[] {
   return BUCKETS.filter((bucket) => brief.emphasis[bucket] === "maintain");
 }
 
+export function offBuckets(brief: Brief): readonly SchedulableBucket[] {
+  return BUCKETS.filter((bucket) => brief.emphasis[bucket] === "off");
+}
+
 const DAY_BUCKET_CAP = 10;
 
 type DoseRow = {
-  readonly curve: readonly [number, number, number, number];
   readonly maintain: number;
+  readonly effective: number;
   readonly priority: number;
 };
 
 const DOSE: Record<SchedulableBucket, DoseRow> = {
-  lats: { curve: [6, 6, 6, 6], maintain: 6, priority: 10 },
-  side_delts: { curve: [6, 6, 6, 6], maintain: 6, priority: 8 },
-  rear_delts: { curve: [4, 4, 4, 4], maintain: 4, priority: 6 },
-  mid_back: { curve: [4, 4, 4, 4], maintain: 4, priority: 4 },
-  chest: { curve: [4, 6, 8, 10], maintain: 4, priority: 6 },
-  triceps: { curve: [4, 4, 6, 8], maintain: 4, priority: 6 },
-  biceps: { curve: [4, 4, 6, 8], maintain: 4, priority: 8 },
-  quads: { curve: [6, 8, 8, 10], maintain: 6, priority: 8 },
-  hamstrings: { curve: [6, 8, 8, 10], maintain: 6, priority: 8 },
-  calves: { curve: [6, 6, 6, 6], maintain: 6, priority: 8 },
-  glute_med: { curve: [4, 4, 4, 4], maintain: 4, priority: 10 },
+  lats: { maintain: 4, effective: 6, priority: 8 },
+  mid_back: { maintain: 2, effective: 4, priority: 6 },
+  side_delts: { maintain: 6, effective: 8, priority: 10 },
+  rear_delts: { maintain: 0, effective: 6, priority: 8 },
+  chest: { maintain: 4, effective: 6, priority: 8 },
+  triceps: { maintain: 4, effective: 6, priority: 8 },
+  biceps: { maintain: 4, effective: 8, priority: 10 },
+  quads: { maintain: 6, effective: 8, priority: 10 },
+  hamstrings: { maintain: 3, effective: 4, priority: 6 },
+  calves: { maintain: 6, effective: 8, priority: 10 },
+  glute_med: { maintain: 4, effective: 4, priority: 10 },
 };
 
 type SlotInfo = {
@@ -139,12 +143,15 @@ function parseBuckets(ids: readonly string[]): readonly SchedulableBucket[] | nu
 function emphasisFor(
   priority: readonly SchedulableBucket[],
   maintain: readonly SchedulableBucket[],
+  off: readonly SchedulableBucket[],
 ): Record<SchedulableBucket, Emphasis> {
   const prioritySet = new Set<string>(priority);
   const maintainSet = new Set<string>(maintain);
+  const offSet = new Set<string>(off);
   const level = (bucket: SchedulableBucket): Emphasis => {
     if (prioritySet.has(bucket)) return "priority";
     if (maintainSet.has(bucket)) return "maintain";
+    if (offSet.has(bucket)) return "off";
     return "default";
   };
   return {
@@ -167,39 +174,41 @@ export function makeBrief(input: {
   readonly recovery: string;
   readonly priority: readonly string[];
   readonly maintain: readonly string[];
+  readonly off?: readonly string[];
 }): MakeBriefResult {
   if (!isDayCount(input.dayCount) || !isRecovery(input.recovery)) return invalidBrief();
   if (!Array.isArray(input.priority) || !Array.isArray(input.maintain)) return invalidBrief();
+  const offInput = input.off ?? [];
+  if (!Array.isArray(offInput)) return invalidBrief();
   const priority = parseBuckets(input.priority);
   const maintain = parseBuckets(input.maintain);
-  if (!priority || !maintain) return invalidBrief();
-  const maintainSet = new Set<string>(maintain);
-  if (priority.some((bucket) => maintainSet.has(bucket))) return invalidBrief();
+  const off = parseBuckets(offInput);
+  if (!priority || !maintain || !off) return invalidBrief();
+  if (sharesBucket(priority, maintain) || sharesBucket(priority, off) || sharesBucket(maintain, off)) {
+    return invalidBrief();
+  }
   return {
     ok: true,
     brief: {
       dayCount: input.dayCount,
       recovery: input.recovery,
-      emphasis: emphasisFor(priority, maintain),
+      emphasis: emphasisFor(priority, maintain, off),
       priority,
     },
   };
 }
 
-function curveAt(row: DoseRow, dayCount: DayCount): number {
-  if (dayCount === 3) return row.curve[0];
-  if (dayCount === 4) return row.curve[1];
-  if (dayCount === 5) return row.curve[2];
-  return row.curve[3];
+function sharesBucket(left: readonly SchedulableBucket[], right: readonly SchedulableBucket[]): boolean {
+  const seen = new Set<string>(left);
+  return right.some((bucket) => seen.has(bucket));
 }
 
-function doseFor(bucket: SchedulableBucket, emphasis: Emphasis, dayCount: DayCount): number {
-  if (bucket === "mid_back") return 4;
+function doseFor(bucket: SchedulableBucket, emphasis: Emphasis): number {
+  if (emphasis === "off") return 0;
   const row = DOSE[bucket];
-  const curve = curveAt(row, dayCount);
   if (emphasis === "maintain") return row.maintain;
-  if (emphasis === "priority") return Math.max(row.priority, curve);
-  return curve;
+  if (emphasis === "priority") return row.priority;
+  return row.effective;
 }
 
 function anchorFor(dayCount: DayCount): Week {
@@ -262,15 +271,28 @@ function splitHams(sets: number, curlDays: number): Share[] {
 }
 
 function splitBucket(bucket: SchedulableBucket, sets: number, curlDayCount: number): Share[] {
-  if (bucket === "lats") return splitLats(sets);
-  if (bucket === "chest") return splitChest(sets);
-  if (bucket === "triceps") return splitTriceps(sets);
-  if (bucket === "quads") return splitQuads(sets);
-  if (bucket === "hamstrings") return splitHams(sets, curlDayCount);
+  if (bucket === "lats") return recordable(splitLats(sets));
+  if (bucket === "chest") return recordable(splitChest(sets));
+  if (bucket === "triceps") return recordable(splitTriceps(sets));
+  if (bucket === "quads") return recordable(splitQuads(sets));
+  if (bucket === "hamstrings") return recordable(splitHams(sets, curlDayCount));
   const only = slotsIn(bucket);
   const first = only[0];
-  if (only.length === 1 && first) return [{ slotId: first.id, sets }];
+  if (only.length === 1 && first) return recordable([{ slotId: first.id, sets }]);
   return [];
+}
+
+function recordable(shares: readonly Share[]): Share[] {
+  const live = shares.filter((share) => share.sets > 0);
+  const short = live.filter((share) => share.sets < 2);
+  if (short.length === 0) return live;
+  const kept = live.filter((share) => share.sets >= 2);
+  const extra = short.reduce((sum, share) => sum + share.sets, 0);
+  const primary = kept[0] ?? live[0];
+  if (!primary) return [];
+  const total = (kept[0] ? primary.sets : 0) + extra;
+  if (total < 2) return [];
+  return [{ slotId: primary.slotId, sets: total }, ...kept.slice(1)];
 }
 
 function sharesFor(brief: Brief): Share[] {
@@ -278,7 +300,7 @@ function sharesFor(brief: Brief): Share[] {
   const curlDayCount = daysWithSlot(anchor, slotInfo("seated_leg_curl").id);
   const shares: Share[] = [];
   for (const bucket of BUCKETS) {
-    const sets = doseFor(bucket, brief.emphasis[bucket], brief.dayCount);
+    const sets = doseFor(bucket, brief.emphasis[bucket]);
     for (const share of splitBucket(bucket, sets, curlDayCount)) {
       if (share.sets > 0) shares.push(share);
     }
