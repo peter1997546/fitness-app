@@ -32,7 +32,7 @@ test("every program category sits in exactly one named region", () => {
   );
 });
 
-test("an unknown category appears under 其他 and retreats detail, category, region", () => {
+test("an unknown category appears under 其他 and retreats compose, detail, category, region", () => {
   const extra = category("extra_move", "額外");
   const regions = catalogRegions([extra, ...program.categories]);
   const other = regions.find((region) => region.id === "other");
@@ -44,7 +44,10 @@ test("an unknown category appears under 其他 and retreats detail, category, re
   );
   assert.equal(regionIdForCategory(extra.id), "other");
 
-  const detail: CatalogStep = { kind: "detail", categoryId: extra.id };
+  const compose: CatalogStep = { kind: "compose", categoryId: extra.id };
+  const detail = retreatCatalog(compose);
+  assert.deepEqual(detail, { kind: "detail", categoryId: extra.id });
+  assert.ok(detail);
   const categoryStep = retreatCatalog(detail);
   assert.deepEqual(categoryStep, { kind: "category", regionId: "other" });
   assert.ok(categoryStep);
@@ -54,8 +57,12 @@ test("an unknown category appears under 其他 and retreats detail, category, re
   assert.equal(retreatCatalog(regionStep), null);
 });
 
-test("retreat from a known category returns that category's region", () => {
+test("retreat from compose returns that category, then its region", () => {
   const back = mustCategory("open_elbow_row");
+  assert.deepEqual(retreatCatalog({ kind: "compose", categoryId: back }), {
+    kind: "detail",
+    categoryId: back,
+  });
   assert.deepEqual(retreatCatalog({ kind: "detail", categoryId: back }), {
     kind: "category",
     regionId: "back",

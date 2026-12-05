@@ -4,10 +4,10 @@ import { formatPeak } from "../../domain/format";
 import { categoryLabel, type MovementId } from "../../domain/program";
 import { movementProgress, type Movement } from "../../domain/session";
 import { useTraining } from "../../state/training";
-import { AddMovement } from "../../ui/add-movement";
 import { catalogRegions, categoriesIn, regionLabel, retreatCatalog, type CatalogStep } from "../../ui/catalog";
+import { MovementDraft } from "../../ui/movement-draft";
 import { FillBoard, PeerCell, PeerRow } from "../../ui/peer";
-import { BorderButton, Screen } from "../../ui/screen";
+import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
 import { Stack } from "../../ui/stack";
 import { Surface } from "../../ui/surface";
 import { Text } from "../../ui/text";
@@ -16,6 +16,18 @@ export default function Movements() {
   const { program, state, removeMovement } = useTraining();
   const [step, setStep] = useState<CatalogStep>({ kind: "region" });
   const [blocked, setBlocked] = useState<MovementId | null>(null);
+
+  if (step.kind === "compose") {
+    const categoryId = step.categoryId;
+    return (
+      <MovementDraft
+        categoryId={categoryId}
+        onCancel={() => setStep({ kind: "detail", categoryId })}
+        onDone={() => setStep({ kind: "detail", categoryId })}
+      />
+    );
+  }
+
   const prior = retreatCatalog(step);
 
   function onRemove(movementId: MovementId) {
@@ -30,8 +42,16 @@ export default function Movements() {
   const detailId = step.kind === "detail" ? step.categoryId : null;
   const movements = detailId ? state.movements.filter((item) => item.categoryId === detailId) : [];
 
+  const dock =
+    step.kind === "detail" ? (
+      <PrimaryButton
+        label="加入動作"
+        onPress={() => setStep({ kind: "compose", categoryId: step.categoryId })}
+      />
+    ) : undefined;
+
   return (
-    <Screen back={prior ? () => setStep(prior) : true} avoidKeyboard>
+    <Screen back={prior ? () => setStep(prior) : true} dock={dock}>
       <Text role="largeTitle">{titleFor(step, program)}</Text>
       {step.kind === "region" ? (
         <FillBoard>
@@ -53,7 +73,8 @@ export default function Movements() {
           ))}
         </PeerRow>
       ) : null}
-      {detailId ? (
+      {detailId && movements.length === 0 ? <Text role="body">這個分類還沒有動作</Text> : null}
+      {detailId && movements.length > 0 ? (
         <Stack gap="sm">
           {movements.map((movement) => {
             const progress = movementProgress(state, movement.id);
@@ -91,14 +112,16 @@ export default function Movements() {
               </Surface>
             );
           })}
-          <AddMovement categoryId={detailId} gymId={null} />
         </Stack>
       ) : null}
     </Screen>
   );
 }
 
-function titleFor(step: CatalogStep, program: Parameters<typeof categoryLabel>[0]): string {
+function titleFor(
+  step: Exclude<CatalogStep, { kind: "compose" }>,
+  program: Parameters<typeof categoryLabel>[0],
+): string {
   if (step.kind === "region") return "動作庫";
   if (step.kind === "category") return regionLabel(step.regionId);
   return categoryLabel(program, { categoryId: step.categoryId });

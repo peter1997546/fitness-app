@@ -20,6 +20,12 @@ test("a dock keeps the content pad plus the taller of the reported inset and the
   assert.equal(result.scrollPaddingBottom, space.md);
 });
 
+test("a startup inset taller than the 3-button bar is kept when the live report is 0", () => {
+  const result = padding({ reportedBottom: 0, startupBottom: 80 });
+  if (!result.hasDock) assert.fail("dock padding missing");
+  assert.equal(result.dockPaddingBottom, space.md + 80);
+});
+
 test("a short reported inset still clears the 3-button bar", () => {
   for (const reportedBottom of [0, 24, 34]) {
     const result = padding({ reportedBottom });
