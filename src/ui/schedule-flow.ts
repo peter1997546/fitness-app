@@ -1,5 +1,5 @@
 import { designProgram, makeBrief, type Brief, type SchedulableBucket } from "../domain/design";
-import type { DayCount, Week } from "../domain/program";
+import type { Block, DayCount, Week } from "../domain/program";
 
 type MuscleChoice = {
   readonly bucket: SchedulableBucket;
@@ -51,6 +51,25 @@ export type SchedulePicks = {
 };
 
 export function muscleChoices(step: ScheduleStep): readonly MuscleChoice[] {
+  const listed = listedChoices(step);
+  if (
+    step.kind !== "priority_upper" &&
+    step.kind !== "priority_lower" &&
+    step.kind !== "maintain_upper" &&
+    step.kind !== "maintain_lower"
+  ) {
+    return listed;
+  }
+  const base = designedWeek(step.dayCount, step.recovery, [], []);
+  if (!base) return [];
+  const baseKey = sessionKey(base);
+  const mode = step.kind === "maintain_upper" || step.kind === "maintain_lower" ? "maintain" : "priority";
+  return listed.filter((item) =>
+    choiceChangesWeek(step.dayCount, step.recovery, mode, item.bucket, baseKey),
+  );
+}
+
+function listedChoices(step: ScheduleStep): readonly MuscleChoice[] {
   switch (step.kind) {
     case "priority_upper":
       return UPPER;
@@ -71,18 +90,72 @@ export function muscleChoices(step: ScheduleStep): readonly MuscleChoice[] {
   }
 }
 
+function designedWeek(
+  dayCount: DayCount,
+  recovery: Brief["recovery"],
+  priority: readonly SchedulableBucket[],
+  maintain: readonly SchedulableBucket[],
+): Week | null {
+  const made = makeBrief({ dayCount, recovery, priority, maintain });
+  if (!made.ok) return null;
+  const designed = designProgram(made.brief);
+  if (!designed.ok) return null;
+  return designed.week;
+}
+
+function sessionKey(week: Week): string {
+  return week.days.map((day) => day.blocks.map(blockKey).join(",")).join("|");
+}
+
+function blockKey(block: Block): string {
+  return `${block.slotId}:${block.sets}`;
+}
+
+function choiceChangesWeek(
+  dayCount: DayCount,
+  recovery: Brief["recovery"],
+  mode: "priority" | "maintain",
+  bucket: SchedulableBucket,
+  baseKey: string,
+): boolean {
+  const next = designedWeek(
+    dayCount,
+    recovery,
+    mode === "priority" ? [bucket] : [],
+    mode === "maintain" ? [bucket] : [],
+  );
+  return next !== null && sessionKey(next) !== baseKey;
+}
+
 export function prioritySelection(brief: Brief | null): SchedulableBucket[] {
   if (!brief) return [];
-  const offered = new Set<string>(OFFERED.map((item) => item.bucket));
+  const offered = offeredBuckets(brief, "priority", []);
   return brief.priority.filter((bucket) => offered.has(bucket));
 }
 
 export function maintainSelection(brief: Brief | null): SchedulableBucket[] {
   if (!brief) return [];
-  const chosen = new Set<string>(brief.priority);
+  const priority = prioritySelection(brief);
+  const offered = offeredBuckets(brief, "maintain", priority);
   return OFFERED.flatMap((item) =>
-    brief.emphasis[item.bucket] === "maintain" && !chosen.has(item.bucket) ? [item.bucket] : [],
+    brief.emphasis[item.bucket] === "maintain" && offered.has(item.bucket) ? [item.bucket] : [],
   );
+}
+
+function offeredBuckets(
+  brief: Brief,
+  mode: "priority" | "maintain",
+  priority: readonly SchedulableBucket[],
+): ReadonlySet<string> {
+  const upper: ScheduleStep =
+    mode === "priority"
+      ? { kind: "priority_upper", dayCount: brief.dayCount, recovery: brief.recovery }
+      : { kind: "maintain_upper", dayCount: brief.dayCount, recovery: brief.recovery, priority };
+  const lower: ScheduleStep =
+    mode === "priority"
+      ? { kind: "priority_lower", dayCount: brief.dayCount, recovery: brief.recovery }
+      : { kind: "maintain_lower", dayCount: brief.dayCount, recovery: brief.recovery, priority };
+  return new Set([...muscleChoices(upper), ...muscleChoices(lower)].map((item) => item.bucket));
 }
 
 export function recoveryBlocked(step: ScheduleStep, picks: SchedulePicks): boolean {

@@ -4,7 +4,9 @@ import { designProgram, makeBrief, type SchedulableBucket } from "../domain/desi
 import type { DayCount, Week } from "../domain/program";
 import {
   advance,
+  maintainSelection,
   muscleChoices,
+  prioritySelection,
   recoveryBlocked,
   retreat,
   showForward,
@@ -45,7 +47,7 @@ test("a half with no remaining muscles is skipped, and the other half still show
   if (next.kind !== "maintain_lower") return;
   assert.deepEqual(
     muscleChoices(next).map((item) => item.bucket),
-    LOWER,
+    ["quads", "hamstrings"],
   );
   assert.deepEqual(retreat(next), lower);
 
@@ -137,6 +139,19 @@ test("a choice is offered only when that bucket changes the week", () => {
       }
     }
   }
+});
+
+test("reopening a brief drops a choice that does not change the week", () => {
+  const made = makeBrief({
+    dayCount: 6,
+    recovery: "good",
+    priority: ["chest", "side_delts"],
+    maintain: ["calves"],
+  });
+  assert.equal(made.ok, true);
+  if (!made.ok) return;
+  assert.deepEqual(prioritySelection(made.brief), ["side_delts"]);
+  assert.deepEqual(maintainSelection(made.brief), []);
 });
 
 test("three day maintain lower is skipped when no choice changes the week", () => {
