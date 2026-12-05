@@ -349,12 +349,16 @@ function assignKnown(
   }
   const incline = slotInfo("incline_press").id;
   const bias = dayCount === 6 && slotId === incline ? "late" : "early";
-  const shares = spread(total, found.length, bias);
-  found.forEach((item, index) => {
+  const minimum = 2;
+  const kept = Math.min(found.length, Math.max(1, Math.floor(total / minimum)));
+  const shares = spread(total, kept, bias);
+  const start = bias === "late" ? found.length - kept : 0;
+  for (let index = 0; index < kept; index += 1) {
+    const item = found[start + index];
     const sets = shares[index];
-    if (sets === undefined || sets <= 0) return;
+    if (!item || sets === undefined || sets <= 0) continue;
     add(byDay, item.dayIndex, slotId, sets);
-  });
+  }
 }
 
 function siblingDays(byDay: DaySets[], slotId: SlotId): number[] {
