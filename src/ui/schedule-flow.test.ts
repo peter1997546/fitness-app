@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SchedulableBucket } from "../domain/design";
+import { designProgram, makeBrief, type SchedulableBucket } from "../domain/design";
+import type { DayCount, Week } from "../domain/program";
 import {
   advance,
   muscleChoices,
@@ -65,6 +66,91 @@ test("ordinary recovery on a five day week does not advance", () => {
   assert.equal(showForward(step, picks), false);
   assert.equal(advance(step, picks), null);
   assert.deepEqual(retreat(step), { kind: "days" });
+});
+
+const DAY_COUNTS = [3, 4, 5, 6] as const satisfies readonly DayCount[];
+
+function recoveryFor(dayCount: DayCount): "ordinary" | "good" {
+  return dayCount === 5 || dayCount === 6 ? "good" : "ordinary";
+}
+
+function blockKey(week: Week): string {
+  return week.days
+    .map((day) => day.blocks.map((block) => `${block.slotId}:${block.sets}`).join(","))
+    .join("|");
+}
+
+function designedWeek(
+  dayCount: DayCount,
+  priority: readonly SchedulableBucket[],
+  maintain: readonly SchedulableBucket[],
+): Week {
+  const made = makeBrief({
+    dayCount,
+    recovery: recoveryFor(dayCount),
+    priority,
+    maintain,
+  });
+  assert.equal(made.ok, true);
+  if (!made.ok) throw new Error("brief");
+  const result = designProgram(made.brief);
+  assert.equal(result.ok, true);
+  if (!result.ok) throw new Error("design");
+  return result.week;
+}
+
+function changesWeek(dayCount: DayCount, mode: "priority" | "maintain", bucket: SchedulableBucket): boolean {
+  const base = blockKey(designedWeek(dayCount, [], []));
+  const next = blockKey(
+    designedWeek(
+      dayCount,
+      mode === "priority" ? [bucket] : [],
+      mode === "maintain" ? [bucket] : [],
+    ),
+  );
+  return base !== next;
+}
+
+function choicesFor(dayCount: DayCount, mode: "priority" | "maintain"): readonly SchedulableBucket[] {
+  const recovery = recoveryFor(dayCount);
+  const upper: ScheduleStep =
+    mode === "priority"
+      ? { kind: "priority_upper", dayCount, recovery }
+      : { kind: "maintain_upper", dayCount, recovery, priority: [] };
+  const lower: ScheduleStep =
+    mode === "priority"
+      ? { kind: "priority_lower", dayCount, recovery }
+      : { kind: "maintain_lower", dayCount, recovery, priority: [] };
+  return [...muscleChoices(upper), ...muscleChoices(lower)].map((item) => item.bucket);
+}
+
+test("a choice is offered only when that bucket changes the week", () => {
+  for (const dayCount of DAY_COUNTS) {
+    for (const mode of ["priority", "maintain"] as const) {
+      const offered = new Set(choicesFor(dayCount, mode));
+      for (const bucket of ALL) {
+        assert.equal(
+          offered.has(bucket),
+          changesWeek(dayCount, mode, bucket),
+          `${dayCount} ${mode} ${bucket}`,
+        );
+      }
+    }
+  }
+});
+
+test("three day maintain lower is skipped when no choice changes the week", () => {
+  const upper: ScheduleStep = {
+    kind: "maintain_upper",
+    dayCount: 3,
+    recovery: "ordinary",
+    priority: [],
+  };
+  const picks: SchedulePicks = { dayCount: 3, recovery: "ordinary", priority: [], maintain: [] };
+  const next = advance(upper, picks);
+  assert.ok(next);
+  assert.equal(next.kind, "review");
+  assert.deepEqual(retreat(next), upper);
 });
 
 test("days advance only after a count is chosen", () => {
