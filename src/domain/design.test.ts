@@ -22,6 +22,7 @@ function weekFor(input: {
   readonly recovery: "ordinary" | "good";
   readonly priority: readonly SchedulableBucket[];
   readonly maintain: readonly SchedulableBucket[];
+  readonly off?: readonly SchedulableBucket[];
 }): Week {
   const made = makeBrief(input);
   assert.equal(made.ok, true);
@@ -45,6 +46,16 @@ function dayById(source: Week, dayId: string): Day {
   return found;
 }
 
+function bucketSets(source: Week, bucket: string): number {
+  let total = 0;
+  for (const day of source.days) {
+    for (const block of day.blocks) {
+      if (bucketOf(block.slotId) === bucket) total += block.sets;
+    }
+  }
+  return total;
+}
+
 function setsOf(source: Week, slotId: string): number {
   let total = 0;
   for (const day of source.days) {
@@ -63,6 +74,91 @@ function daySets(source: Week, dayId: string, slotId: string): number {
 function withoutChest(day: Day): Block[] {
   return day.blocks.filter((block) => bucketOf(block.slotId) !== "chest");
 }
+
+test("makeBrief rejects a bucket listed as both maintain and off", () => {
+  assert.deepEqual(
+    makeBrief({
+      dayCount: 4,
+      recovery: "ordinary",
+      priority: [],
+      maintain: ["calves"],
+      off: ["calves"],
+    }),
+    { ok: false, reason: "invalid_brief" },
+  );
+});
+
+test("a tier sets the same weekly direct sets on every day count", () => {
+  const days = [
+    { dayCount: 3, recovery: "ordinary" },
+    { dayCount: 4, recovery: "ordinary" },
+    { dayCount: 5, recovery: "good" },
+    { dayCount: 6, recovery: "good" },
+  ] as const;
+  const tiers = {
+    lats: [0, 4, 6, 8],
+    mid_back: [0, 2, 4, 6],
+    chest: [0, 4, 6, 8],
+    side_delts: [0, 6, 8, 10],
+    rear_delts: [0, 0, 6, 8],
+    triceps: [0, 4, 6, 8],
+    biceps: [0, 4, 8, 10],
+    quads: [0, 6, 8, 10],
+    hamstrings: [0, 3, 4, 6],
+    calves: [0, 6, 8, 10],
+    glute_med: [0, 4, 4, 10],
+  } as const;
+  const names = ["off", "maintain", "default", "priority"] as const;
+  for (const plan of days) {
+    for (const [bucket, doses] of Object.entries(tiers) as [
+      SchedulableBucket,
+      readonly [number, number, number, number],
+    ][]) {
+      for (const [index, name] of names.entries()) {
+        const designed = weekFor({
+          dayCount: plan.dayCount,
+          recovery: plan.recovery,
+          priority: name === "priority" ? [bucket] : [],
+          maintain: name === "maintain" ? [bucket] : [],
+          off: name === "off" ? [bucket] : [],
+        });
+        assert.equal(bucketSets(designed, bucket), doses[index], `${plan.dayCount} ${bucket} ${name}`);
+      }
+    }
+  }
+});
+
+test("lats priority leaves mid-back on its own tier", () => {
+  for (const plan of [
+    { dayCount: 3, recovery: "ordinary" },
+    { dayCount: 6, recovery: "good" },
+  ] as const) {
+    const latsOnly = weekFor({
+      dayCount: plan.dayCount,
+      recovery: plan.recovery,
+      priority: ["lats"],
+      maintain: [],
+    });
+    assert.equal(bucketSets(latsOnly, "lats"), 8);
+    assert.equal(bucketSets(latsOnly, "mid_back"), 4);
+    const midOnly = weekFor({
+      dayCount: plan.dayCount,
+      recovery: plan.recovery,
+      priority: ["mid_back"],
+      maintain: [],
+    });
+    assert.equal(bucketSets(midOnly, "mid_back"), 6);
+    assert.equal(bucketSets(midOnly, "lats"), 6);
+    const maintainedLats = weekFor({
+      dayCount: plan.dayCount,
+      recovery: plan.recovery,
+      priority: [],
+      maintain: ["lats"],
+    });
+    assert.equal(bucketSets(maintainedLats, "lats"), 4);
+    assert.equal(bucketSets(maintainedLats, "mid_back"), 4);
+  }
+});
 
 test("example person matches the catalog week at every day count", () => {
   const plans = [
@@ -96,7 +192,7 @@ test("five and six days with ordinary recovery need good recovery", () => {
   }
 });
 
-test("three day chest priority is 3 and 3 on the example days", () => {
+test("three day chest priority is 4 and 4 on the example days", () => {
   const designed = weekFor({
     dayCount: 3,
     recovery: "ordinary",
@@ -104,12 +200,12 @@ test("three day chest priority is 3 and 3 on the example days", () => {
     maintain: ["calves"],
   });
   const example = catalog(3);
-  assert.equal(setsOf(designed, "horizontal_press"), 3);
-  assert.equal(setsOf(designed, "incline_press"), 3);
+  assert.equal(setsOf(designed, "horizontal_press"), 4);
+  assert.equal(setsOf(designed, "incline_press"), 4);
   const fullA = dayById(designed, "full_a");
   const fullB = dayById(designed, "full_b");
-  assert.equal(fullA.blocks.find((block) => block.slotId === "horizontal_press")?.sets, 3);
-  assert.equal(fullB.blocks.find((block) => block.slotId === "incline_press")?.sets, 3);
+  assert.equal(fullA.blocks.find((block) => block.slotId === "horizontal_press")?.sets, 4);
+  assert.equal(fullB.blocks.find((block) => block.slotId === "incline_press")?.sets, 4);
   for (const exampleDay of example.days) {
     const designedDay = dayById(designed, exampleDay.id);
     assert.deepEqual(withoutChest(designedDay), withoutChest(exampleDay));
@@ -123,15 +219,15 @@ test("four day chest priority with maintained lats and quads uses those doses", 
     priority: ["chest"],
     maintain: ["lats", "quads"],
   });
-  assert.equal(setsOf(designed, "vertical_pull") + setsOf(designed, "straight_arm"), 6);
-  assert.equal(setsOf(designed, "vertical_pull"), 4);
+  assert.equal(setsOf(designed, "vertical_pull") + setsOf(designed, "straight_arm"), 4);
+  assert.equal(setsOf(designed, "vertical_pull"), 2);
   assert.equal(setsOf(designed, "straight_arm"), 2);
   assert.equal(setsOf(designed, "squat_pattern") + setsOf(designed, "knee_extension"), 6);
   assert.equal(setsOf(designed, "squat_pattern"), 4);
   assert.equal(setsOf(designed, "knee_extension"), 2);
-  assert.equal(setsOf(designed, "horizontal_press") + setsOf(designed, "incline_press"), 6);
-  assert.equal(setsOf(designed, "horizontal_press"), 3);
-  assert.equal(setsOf(designed, "incline_press"), 3);
+  assert.equal(setsOf(designed, "horizontal_press") + setsOf(designed, "incline_press"), 8);
+  assert.equal(setsOf(designed, "horizontal_press"), 4);
+  assert.equal(setsOf(designed, "incline_press"), 4);
 });
 
 test("makeBrief rejects a bucket listed as both priority and maintain", () => {
@@ -299,7 +395,7 @@ test("three day triceps priority keeps both slots and a larger overhead share", 
   });
   const overhead = setsOf(designed, "overhead_extension");
   const armsDown = setsOf(designed, "arms_down_extension");
-  assert.equal(overhead + armsDown, 6);
+  assert.equal(overhead + armsDown, 8);
   assert.ok(overhead > 0);
   assert.ok(armsDown > 0);
   assert.ok(overhead > armsDown);

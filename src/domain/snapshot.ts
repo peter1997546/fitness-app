@@ -1,4 +1,4 @@
-import { designProgram, maintainBuckets, makeBrief } from "./design";
+import { designProgram, maintainBuckets, makeBrief, offBuckets } from "./design";
 import { compareMovements } from "./gym";
 import {
   cleanName,
@@ -551,6 +551,7 @@ function snapshotPlanFields(plan: Plan) {
     recovery: plan.brief.recovery,
     priority: [...plan.brief.priority],
     maintain: [...maintainBuckets(plan.brief)],
+    off: [...offBuckets(plan.brief)],
     week: {
       id: plan.week.id,
       dayCount: plan.week.dayCount,
@@ -589,12 +590,14 @@ function parsePlanBody(value: unknown, program: Program): PlanBody | null {
   if (typeof value.dayCount !== "number" || typeof value.recovery !== "string") return null;
   const priority = stringList(value.priority);
   const maintain = stringList(value.maintain);
-  if (!priority || !maintain) return null;
+  const off = value.off === undefined ? [] : stringList(value.off);
+  if (!priority || !maintain || !off) return null;
   const made = makeBrief({
     dayCount: value.dayCount,
     recovery: value.recovery,
     priority,
     maintain,
+    off,
   });
   if (!made.ok) return null;
   const week = parseStoredWeek(value.week, program);

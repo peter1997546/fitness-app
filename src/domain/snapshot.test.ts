@@ -114,26 +114,21 @@ test("a valid snapshot round-trips", () => {
 test("a slot row list of the wrong length is repaired", () => {
   const upper = dayLabeled(4, "上肢 A");
   const sets = upper.blocks[0]?.sets;
-  if (sets !== 3) throw new Error("sets");
+  if (sets === undefined || sets < 2) throw new Error("sets");
   const short = jsonOf(loggedUpper(initialState(program)));
   firstSlot(short).rows = [{ weight: "11", reps: "4" }];
   const padded = parseSnapshot(short, program).visits[0]?.slots[0];
-  assert.equal(padded?.rows.length, 3);
+  assert.equal(padded?.rows.length, sets);
   assert.deepEqual(padded?.rows[0], { weight: "11", reps: "4" });
-  assert.deepEqual(padded?.rows[1], { weight: "", reps: "" });
-  assert.deepEqual(padded?.rows[2], { weight: "", reps: "" });
+  assert.ok(padded?.rows.slice(1).every((row) => row.weight === "" && row.reps === ""));
 
+  const weights = ["11", "10", "9", "8", "7", "6", "5", "4", "3", "2"];
   const long = jsonOf(loggedUpper(initialState(program)));
-  firstSlot(long).rows = [
-    { weight: "11", reps: "4" },
-    { weight: "10", reps: "5" },
-    { weight: "9", reps: "6" },
-    { weight: "8", reps: "7" },
-  ];
+  firstSlot(long).rows = weights.slice(0, sets + 1).map((weight) => ({ weight, reps: "4" }));
   const trimmed = parseSnapshot(long, program).visits[0]?.slots[0];
   assert.deepEqual(
     trimmed?.rows.map((row) => row.weight),
-    ["11", "10", "9"],
+    weights.slice(0, sets),
   );
 });
 
@@ -347,6 +342,6 @@ test("repair uses the active plan day when the visit matches that week", () => {
   );
   const parsed = parseSnapshot(toSnapshot(opened.state), program);
   const log = parsed.visits[0]?.slots.find((item) => item.slotId === "horizontal_press");
-  assert.equal(press.sets, 3);
+  assert.equal(press.sets, 4);
   assert.equal(log?.rows.length, press.sets);
 });

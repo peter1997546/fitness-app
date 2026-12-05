@@ -8,6 +8,7 @@ type MuscleChoice = {
 
 const UPPER: readonly MuscleChoice[] = [
   { bucket: "lats", label: "背闊" },
+  { bucket: "mid_back", label: "中上背" },
   { bucket: "chest", label: "胸" },
   { bucket: "side_delts", label: "側三角" },
   { bucket: "rear_delts", label: "後三角" },
@@ -41,6 +42,20 @@ export type ScheduleStep =
       recovery: Brief["recovery"];
       priority: readonly SchedulableBucket[];
     }
+  | {
+      kind: "off_upper";
+      dayCount: DayCount;
+      recovery: Brief["recovery"];
+      priority: readonly SchedulableBucket[];
+      maintain: readonly SchedulableBucket[];
+    }
+  | {
+      kind: "off_lower";
+      dayCount: DayCount;
+      recovery: Brief["recovery"];
+      priority: readonly SchedulableBucket[];
+      maintain: readonly SchedulableBucket[];
+    }
   | { kind: "review"; brief: Brief; week: Week };
 
 export type SchedulePicks = {
@@ -48,6 +63,7 @@ export type SchedulePicks = {
   readonly recovery: Brief["recovery"] | null;
   readonly priority: readonly SchedulableBucket[];
   readonly maintain: readonly SchedulableBucket[];
+  readonly off: readonly SchedulableBucket[];
 };
 
 export function muscleChoices(step: ScheduleStep): readonly MuscleChoice[] {
@@ -60,6 +76,10 @@ export function muscleChoices(step: ScheduleStep): readonly MuscleChoice[] {
       return UPPER.filter((item) => !step.priority.includes(item.bucket));
     case "maintain_lower":
       return LOWER.filter((item) => !step.priority.includes(item.bucket));
+    case "off_upper":
+      return UPPER.filter((item) => openForOff(item.bucket, step.priority, step.maintain));
+    case "off_lower":
+      return LOWER.filter((item) => openForOff(item.bucket, step.priority, step.maintain));
     case "days":
     case "recovery":
     case "review":
@@ -85,6 +105,11 @@ export function maintainSelection(brief: Brief | null): SchedulableBucket[] {
   );
 }
 
+export function offSelection(brief: Brief | null): SchedulableBucket[] {
+  if (!brief) return [];
+  return OFFERED.flatMap((item) => (brief.emphasis[item.bucket] === "off" ? [item.bucket] : []));
+}
+
 export function recoveryBlocked(step: ScheduleStep, picks: SchedulePicks): boolean {
   return step.kind === "recovery" && picks.recovery !== null && needsGoodRecovery(step.dayCount, picks.recovery);
 }
@@ -98,7 +123,9 @@ export function showForward(step: ScheduleStep, picks: SchedulePicks): boolean {
     step.kind === "priority_upper" ||
     step.kind === "priority_lower" ||
     step.kind === "maintain_upper" ||
-    step.kind === "maintain_lower"
+    step.kind === "maintain_lower" ||
+    step.kind === "off_upper" ||
+    step.kind === "off_lower"
   );
 }
 
@@ -122,6 +149,8 @@ function skips(step: ScheduleStep): boolean {
     case "priority_lower":
     case "maintain_upper":
     case "maintain_lower":
+    case "off_upper":
+    case "off_lower":
       return muscleChoices(step).length === 0;
     case "days":
     case "recovery":
@@ -132,6 +161,14 @@ function skips(step: ScheduleStep): boolean {
       return unreachable;
     }
   }
+}
+
+function openForOff(
+  bucket: SchedulableBucket,
+  priority: readonly SchedulableBucket[],
+  maintain: readonly SchedulableBucket[],
+): boolean {
+  return !priority.includes(bucket) && !maintain.includes(bucket);
 }
 
 function needsGoodRecovery(dayCount: DayCount, recovery: Brief["recovery"]): boolean {
@@ -157,12 +194,28 @@ function previousStep(step: ScheduleStep): ScheduleStep | null {
         recovery: step.recovery,
         priority: step.priority,
       };
-    case "review":
+    case "off_upper":
       return {
         kind: "maintain_lower",
+        dayCount: step.dayCount,
+        recovery: step.recovery,
+        priority: step.priority,
+      };
+    case "off_lower":
+      return {
+        kind: "off_upper",
+        dayCount: step.dayCount,
+        recovery: step.recovery,
+        priority: step.priority,
+        maintain: step.maintain,
+      };
+    case "review":
+      return {
+        kind: "off_lower",
         dayCount: step.brief.dayCount,
         recovery: step.brief.recovery,
         priority: step.brief.priority,
+        maintain: maintainSelection(step.brief),
       };
     default: {
       const unreachable: never = step;
@@ -196,6 +249,22 @@ function nextStep(step: ScheduleStep, picks: SchedulePicks): ScheduleStep | null
         priority: step.priority,
       };
     case "maintain_lower":
+      return {
+        kind: "off_upper",
+        dayCount: step.dayCount,
+        recovery: step.recovery,
+        priority: step.priority,
+        maintain: picks.maintain.filter((bucket) => !step.priority.includes(bucket)),
+      };
+    case "off_upper":
+      return {
+        kind: "off_lower",
+        dayCount: step.dayCount,
+        recovery: step.recovery,
+        priority: step.priority,
+        maintain: step.maintain,
+      };
+    case "off_lower":
       return reviewStep(step, picks);
     case "review":
       return null;
@@ -214,11 +283,14 @@ function reviewStep(
   },
   picks: SchedulePicks,
 ): ScheduleStep | null {
+  const maintain = picks.maintain.filter((bucket) => !step.priority.includes(bucket));
+  const taken = new Set<string>([...step.priority, ...maintain]);
   const made = makeBrief({
     dayCount: step.dayCount,
     recovery: step.recovery,
     priority: step.priority,
-    maintain: picks.maintain.filter((bucket) => !step.priority.includes(bucket)),
+    maintain,
+    off: picks.off.filter((bucket) => !taken.has(bucket)),
   });
   if (!made.ok) return null;
   const designed = designProgram(made.brief);

@@ -1,6 +1,6 @@
 # Schedule a plan
 
-Schedule a plan lets a person choose how many days they train, how well they recover, and which muscles to prioritize or maintain, then use that plan now or store it under a name.
+Schedule a plan lets a person choose how many days they train, how well they recover, and which muscles to prioritize, maintain, or skip, then use that plan now or store it under a name.
 
 ## Sub-features
 
@@ -28,7 +28,7 @@ Preconditions:
 - **Open the empty flow.** Choose `排課表`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "排課表"`. The title `每週幾天` is visible and `下一步` is not.
 - **Choose three days.** Choose `3 天`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "3 天"` and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser see --text "下一步"`. The `3 天` choice reports `true` from `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser selected --role button --name "3 天" --expect true`.
 - **Choose ordinary recovery.** Choose `下一步`, then `普通`, then `下一步`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "下一步"`, `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser see --text "恢復"`, `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "普通"`, and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "下一步"`. The title is `優先 · 上半身`.
-- **Skip the muscle steps.** Choose `下一步` four times, and require the titles `優先 · 下半身`, `維持 · 上半身`, `維持 · 下半身`, and `這一份` in that order. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "下一步"` before each `browser see --text` for those four titles. The review shows `第1天` and `全身 A`.
+- **Skip the muscle steps.** Choose `下一步` six times, and require the titles `優先 · 下半身`, `維持 · 上半身`, `維持 · 下半身`, `不練 · 上半身`, `不練 · 下半身`, and `這一份` in that order. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "下一步"` before each `browser see --text` for those six titles. The review shows `第1天` and `全身 A`.
 - **Block a long week.** From a fresh profile, open the flow, choose `5 天`, continue, and choose `普通`. Run the same click commands with `--name "5 天"` and `--name "普通"`. The sentence `5 天和 6 天要恢復好。` is visible and `下一步` is absent. Choose `好` and `下一步` appears.
 - **Adopt the three-day plan.** On `這一份`, choose `使用這份課表`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "使用這份課表"`. Home shows `重新排課`, `第1天`, `全身 A`, and `開始`. `排課表` is absent.
 - **Confirm the adopted plan.** Read the snapshot and reload. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs storage --expect "全身 A"`, `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser reload`, and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser see --text "全身 A"`. The snapshot contains `"dayCount":3` and `"label":"全身 A"`. The library array is empty.
@@ -42,7 +42,7 @@ Preconditions:
 ## Gotchas
 
 - `下一步` is absent on `每週幾天` until a day count is selected. On `恢復` it is absent until recovery is selected and the 5-day or 6-day block is clear.
-- Priority and maintain steps show `下一步` even when nothing is selected. The copy says `可以不選` on the priority steps.
+- Priority, maintain, and off steps show `下一步` even when nothing is selected. The copy says `可以不選` on those steps. `中上背` is its own choice. Selecting `背闊` on the priority step does not select `中上背`.
 - `返回` on `恢復` and the later steps goes to the previous step. `返回` on `每週幾天` leaves to home. There is no `上一步` button.
 - `使用這份課表` activates the plan and does not add a library name. `儲存課表` activates it and adds the name.
 - Names are trimmed. A name of spaces uses the empty-name message. The limit is 40 characters.

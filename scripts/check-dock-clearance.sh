@@ -33,6 +33,10 @@ cleanup
 "${verify[@]}" browser click --role button --name "下一步"
 "${verify[@]}" browser see --text "維持 · 下半身"
 "${verify[@]}" browser click --role button --name "下一步"
+"${verify[@]}" browser see --text "不練 · 上半身"
+"${verify[@]}" browser click --role button --name "下一步"
+"${verify[@]}" browser see --text "不練 · 下半身"
+"${verify[@]}" browser click --role button --name "下一步"
 "${verify[@]}" browser see --text "這一份"
 "${verify[@]}" browser screenshot --path "$FITNESS_VERIFY_EVIDENCE/dock-clearance.png"
 "${verify[@]}" browser clearance --role button --name "使用這份課表" --min 48
