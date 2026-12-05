@@ -36,6 +36,9 @@ jobs:
       - name: Check the generated program
         run: python3 scripts/emit-program.py --check
 
+      - name: Test pull request sync
+        run: node --test scripts/pr-sync.test.mjs
+
       - name: Lint workflows
         run: bash scripts/run-actionlint.sh
 

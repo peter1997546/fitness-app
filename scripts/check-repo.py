@@ -151,7 +151,9 @@ def workflow_problems(name, data):
     if data.get("permissions") != {"contents": "read"}:
         problems.append(f"{name}: permissions must set contents to read")
     jobs = data.get("jobs")
-    if not isinstance(jobs, dict) or "hygiene" not in jobs:
+    if not isinstance(jobs, dict) or not jobs:
+        problems.append(f"{name}: workflow has no jobs")
+    elif name.endswith("ci.yml") and "hygiene" not in jobs:
         problems.append(f"{name}: missing job hygiene")
     return problems
 
@@ -401,6 +403,22 @@ def self_test():
         "ci.yml",
         {"permissions": {"contents": "read"}, "jobs": {"hygiene": {}}},
     ) == []
+    assert workflow_problems(
+        ".github/workflows/ci.yml",
+        {"permissions": {"contents": "read"}, "jobs": {"sync": {}}},
+    )
+    assert workflow_problems(
+        ".github/workflows/pr-sync.yml",
+        {"permissions": {"contents": "read"}, "jobs": {"sync": {}}},
+    ) == []
+    assert workflow_problems(
+        ".github/workflows/pr-sync.yml",
+        {"permissions": {"contents": "read"}, "jobs": {}},
+    )
+    assert workflow_problems(
+        ".github/workflows/pr-sync.yml",
+        {"permissions": {"contents": "read", "pull-requests": "write"}, "jobs": {"sync": {}}},
+    )
     assert template_problems("\n".join(HEADINGS) + "\n") == []
     assert gitignore_problems(".env\n.env.*\n!.env.example\n") == []
     assert license_problems(

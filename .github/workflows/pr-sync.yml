@@ -1,0 +1,51 @@
+# PR_SYNC_TOKEN is a fine-grained PAT for this repo (contents write, pull requests write).
+# GITHUB_TOKEN does not re-run required checks, and github-actions[bot] cannot mention @cursor.
+
+name: Sync pull requests
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Sync open pull requests
+        env:
+          GH_TOKEN: ${{ secrets.PR_SYNC_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            msg="A fine-grained PAT (contents write, pull requests write, this repo only) must be saved as PR_SYNC_TOKEN. GITHUB_TOKEN does not re-run required checks, and github-actions[bot] cannot mention @cursor."
+            if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+              echo "$msg"
+              exit 0
+            fi
+            echo "::error::$msg"
+            exit 1
+          fi
+          node scripts/pr-sync.mjs --apply --summon --quiet-ms 900000
