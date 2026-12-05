@@ -373,10 +373,6 @@ export const programSource = {
               "sets": 4
             },
             {
-              "slotId": "rear_fly",
-              "sets": 2
-            },
-            {
               "slotId": "horizontal_press",
               "sets": 2
             },
@@ -386,6 +382,10 @@ export const programSource = {
             },
             {
               "slotId": "squat_pattern",
+              "sets": 2
+            },
+            {
+              "slotId": "rear_fly",
               "sets": 2
             },
             {
@@ -411,10 +411,6 @@ export const programSource = {
               "sets": 4
             },
             {
-              "slotId": "rear_fly",
-              "sets": 2
-            },
-            {
               "slotId": "incline_press",
               "sets": 2
             },
@@ -424,6 +420,10 @@ export const programSource = {
             },
             {
               "slotId": "hinge",
+              "sets": 2
+            },
+            {
+              "slotId": "rear_fly",
               "sets": 2
             },
             {
@@ -445,11 +445,11 @@ export const programSource = {
               "sets": 2
             },
             {
-              "slotId": "knee_extension",
+              "slotId": "hinge",
               "sets": 2
             },
             {
-              "slotId": "hinge",
+              "slotId": "knee_extension",
               "sets": 2
             },
             {
@@ -497,15 +497,15 @@ export const programSource = {
               "sets": 4
             },
             {
-              "slotId": "rear_fly",
-              "sets": 2
-            },
-            {
               "slotId": "horizontal_press",
               "sets": 3
             },
             {
               "slotId": "horizontal_row",
+              "sets": 2
+            },
+            {
+              "slotId": "rear_fly",
               "sets": 2
             },
             {
@@ -527,11 +527,11 @@ export const programSource = {
               "sets": 3
             },
             {
-              "slotId": "knee_extension",
+              "slotId": "hinge",
               "sets": 2
             },
             {
-              "slotId": "hinge",
+              "slotId": "knee_extension",
               "sets": 2
             },
             {
@@ -565,15 +565,15 @@ export const programSource = {
               "sets": 4
             },
             {
-              "slotId": "rear_fly",
-              "sets": 2
-            },
-            {
               "slotId": "incline_press",
               "sets": 3
             },
             {
               "slotId": "horizontal_row",
+              "sets": 2
+            },
+            {
+              "slotId": "rear_fly",
               "sets": 2
             },
             {
@@ -679,11 +679,11 @@ export const programSource = {
               "sets": 4
             },
             {
-              "slotId": "knee_extension",
+              "slotId": "hinge",
               "sets": 2
             },
             {
-              "slotId": "hinge",
+              "slotId": "knee_extension",
               "sets": 2
             },
             {
@@ -717,15 +717,15 @@ export const programSource = {
               "sets": 4
             },
             {
-              "slotId": "rear_fly",
-              "sets": 2
-            },
-            {
               "slotId": "horizontal_press",
               "sets": 2
             },
             {
               "slotId": "incline_press",
+              "sets": 2
+            },
+            {
+              "slotId": "rear_fly",
               "sets": 2
             },
             {
@@ -823,12 +823,12 @@ export const programSource = {
               "sets": 4
             },
             {
-              "slotId": "knee_extension",
-              "sets": 2
-            },
-            {
               "slotId": "hinge",
               "sets": 3
+            },
+            {
+              "slotId": "knee_extension",
+              "sets": 2
             },
             {
               "slotId": "seated_leg_curl",

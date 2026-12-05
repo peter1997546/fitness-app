@@ -98,16 +98,16 @@ def _week_ok(data):
     if profile["days"] != len(data["days"]):
         raise CheckError("example: profile days differ from listed days")
     slots = data["slots"]
-    priority = set(profile["priority"])
+    priority_list = list(profile["priority"])
+    priority = set(priority_list)
     maintain = set(profile["maintain"])
     seen = {key: 0 for key in slots}
     bucket_days = {}
     for day in data["days"]:
         total = 0
         bucket_sets = {}
-        last_role_index = {}
-        priority_open = True
-        for index, item in enumerate(day["assignments"]):
+        last_key = None
+        for item in day["assignments"]:
             slot_id = item["slot"]
             if slot_id not in slots:
                 raise CheckError(f"{day['id']}: unknown slot {slot_id}")
@@ -125,16 +125,14 @@ def _week_ok(data):
                 raise CheckError(f"{day['id']}: {item['exercise']} is not in {slot_id}")
             if item["exercise"] == slot.get("category"):
                 raise CheckError(f"{day['id']}: {slot_id} uses the category as the exercise")
-            if bucket in priority:
-                if not priority_open:
-                    raise CheckError(f"{day['id']}: priority slot after a non-priority slot")
-            else:
-                priority_open = False
             role = slot["role"]
-            previous = last_role_index.get(bucket)
-            if previous is not None and previous[0] == "isolation" and role == "compound":
-                raise CheckError(f"{day['id']}: {bucket} isolation precedes compound")
-            last_role_index[bucket] = (role, index)
+            listed = priority_list.index(bucket) if bucket in priority_list else len(priority_list)
+            key = (listed, 0 if role == "compound" else 1)
+            if last_key is not None and key < last_key:
+                if key[0] < last_key[0]:
+                    raise CheckError(f"{day['id']}: priority slot after a non-priority slot")
+                raise CheckError(f"{day['id']}: isolation precedes compound")
+            last_key = key
         if total > SESSION_CAP:
             raise CheckError(f"{day['id']}: {total} sets over {SESSION_CAP}")
         for bucket, count in bucket_sets.items():
@@ -211,6 +209,18 @@ def main():
     first_day[0], first_day[1] = first_day[1], first_day[0]
     if not any("isolation precedes compound" in item for item in week_problems(swapped)):
         problems.append("self-check: swapped order was accepted")
+    crossed = __import__("copy").deepcopy(four)
+    lower = crossed["days"][1]["assignments"]
+    hinge_at = next(index for index, item in enumerate(lower) if item["slot"] == "hinge")
+    knee_at = next(index for index, item in enumerate(lower) if item["slot"] == "knee_extension")
+    lower[hinge_at], lower[knee_at] = lower[knee_at], lower[hinge_at]
+    if not any("isolation precedes compound" in item for item in week_problems(crossed)):
+        problems.append("self-check: cross-bucket isolation was accepted")
+    buried = __import__("copy").deepcopy(four)
+    upper = buried["days"][0]["assignments"]
+    upper.append(upper.pop(0))
+    if not any("priority slot after a non-priority slot" in item for item in week_problems(buried)):
+        problems.append("self-check: buried priority was accepted")
     if problems:
         for problem in problems:
             print(problem, file=sys.stderr)
