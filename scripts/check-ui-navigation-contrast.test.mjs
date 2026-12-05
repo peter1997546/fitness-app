@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+test('the Android theme does not enforce navigation bar contrast', () => {
+  const app = JSON.parse(readFileSync(join(repoRoot, 'app.json'), 'utf8'));
+  const plugins = app.expo.plugins.map((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin));
+  assert.ok(plugins.includes('./plugins/with-navigation-contrast.js'));
+
+  const { disableNavigationBarContrast } = require(join(repoRoot, 'plugins/with-navigation-contrast.js'));
+  const styles = {
+    resources: {
+      style: [
+        {
+          $: { name: 'AppTheme', parent: 'Theme.AppCompat.DayNight.NoActionBar' },
+          item: [{ $: { name: 'android:editTextBackground' }, _: '@drawable/rn_edit_text_material' }],
+        },
+      ],
+    },
+  };
+  const next = disableNavigationBarContrast(styles);
+  const items = next.resources.style.find((style) => style.$.name === 'AppTheme').item;
+  const contrast = items.find((item) => item.$.name === 'android:enforceNavigationBarContrast');
+  assert.equal(contrast._, 'false');
+  assert.equal(
+    items.find((item) => item.$.name === 'android:editTextBackground')._,
+    '@drawable/rn_edit_text_material',
+  );
+});

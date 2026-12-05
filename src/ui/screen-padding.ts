@@ -4,6 +4,7 @@ const NAVIGATION_BAR = 48;
 
 export type ScreenPaddingInput = {
   readonly reportedBottom: number;
+  readonly startupBottom?: number;
   readonly hasDock: boolean;
 };
 
