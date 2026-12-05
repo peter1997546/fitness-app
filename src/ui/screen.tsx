@@ -1,10 +1,13 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Dimensions, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { screenPadding, type ScreenPlatform } from "./screen-padding";
 import { layout, opacity, radius, space } from "./tokens";
 import { Text } from "./text";
 import { useTheme } from "./theme";
+
+const FRAME_EDGES = ["top", "right", "left"] as const;
 
 export function Screen({
   children,
@@ -20,10 +23,23 @@ export function Screen({
   dock?: ReactNode;
 }) {
   const theme = useTheme();
+  const padding = screenPadding({
+    reportedBottom: useSafeAreaInsets().bottom,
+    platform: screenPlatform(Platform.OS),
+    screenHeight: Dimensions.get("screen").height,
+    windowHeight: Dimensions.get("window").height,
+    hasDock: dock != null,
+  });
   const scroll = (
     <ScrollView
       style={{ flex: 1, minHeight: layout.flexMin }}
-      contentContainerStyle={{ flexGrow: 1, padding: space.md, gap: space.md }}
+      contentContainerStyle={{
+        flexGrow: 1,
+        paddingTop: space.md,
+        paddingHorizontal: space.md,
+        paddingBottom: padding.scrollPaddingBottom,
+        gap: space.md,
+      }}
       keyboardShouldPersistTaps="handled"
     >
       {back ? (
@@ -43,12 +59,13 @@ export function Screen({
   const body = (
     <View style={{ flex: 1, minHeight: layout.flexMin }}>
       {scroll}
-      {dock ? (
+      {padding.hasDock ? (
         <View
+          testID="screen-dock"
           style={{
             paddingHorizontal: space.md,
             paddingTop: space.sm,
-            paddingBottom: space.md,
+            paddingBottom: padding.dockPaddingBottom,
             gap: space.sm,
             borderTopWidth: layout.line,
             borderTopColor: theme.color.border,
@@ -62,7 +79,7 @@ export function Screen({
   );
   const fill = { flex: 1, backgroundColor: theme.color.canvas };
   return (
-    <SafeAreaView style={fill} testID={testID}>
+    <SafeAreaView style={fill} testID={testID} edges={FRAME_EDGES}>
       {avoidKeyboard ? (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           {body}
@@ -140,6 +157,11 @@ export function BorderButton({
       </Text>
     </Pressable>
   );
+}
+
+function screenPlatform(os: string): ScreenPlatform {
+  if (os === "android" || os === "ios" || os === "web") return os;
+  return "other";
 }
 
 function goBack() {
