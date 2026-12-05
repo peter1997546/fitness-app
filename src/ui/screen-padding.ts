@@ -1,12 +1,9 @@
 import { space } from "./tokens";
 
-const ANDROID_NAVIGATION_BAR = 48;
-
-export type ScreenPlatform = "android" | "ios" | "web" | "other";
+const NAVIGATION_BAR = 48;
 
 export type ScreenPaddingInput = {
   readonly reportedBottom: number;
-  readonly platform: ScreenPlatform;
   readonly hasDock: boolean;
 };
 
@@ -21,15 +18,13 @@ export type ScreenPadding =
       readonly scrollPaddingBottom: number;
     };
 
-function reservedBottom(input: ScreenPaddingInput): number {
-  if (input.reportedBottom > 0) return input.reportedBottom;
-  if (input.platform !== "android") return 0;
-  return ANDROID_NAVIGATION_BAR;
+function reservedBottom(reportedBottom: number): number {
+  return Math.max(reportedBottom, NAVIGATION_BAR);
 }
 
 export function screenPadding(input: ScreenPaddingInput): ScreenPadding {
   const contentPad = space.md;
-  const bottom = reservedBottom(input);
+  const bottom = reservedBottom(input.reportedBottom);
   if (input.hasDock) {
     return {
       hasDock: true,

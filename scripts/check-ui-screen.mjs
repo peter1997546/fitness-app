@@ -58,12 +58,20 @@ function readsHeightMetric(source) {
   return /windowHeight|screenHeight|gapBelowFrame|get\(\s*["']window["']\s*\)/.test(source);
 }
 
+function splitsClearanceByPlatform(source) {
+  return source.includes('"android"') || source.includes("'android'");
+}
+
 export function lintBottomClearance(screenSource, paddingSource) {
   const problems = [];
   if (readsHeightMetric(paddingSource)) {
     problems.push('src/ui/screen-padding.ts: bottom clearance reads a height metric');
-  } else if (!paddingSource.includes('ANDROID_NAVIGATION_BAR')) {
-    problems.push('src/ui/screen-padding.ts: navigation bar reserve is missing');
+  }
+  if (splitsClearanceByPlatform(paddingSource)) {
+    problems.push('src/ui/screen-padding.ts: bottom clearance is split by platform');
+  }
+  if (!paddingSource.includes('Math.max')) {
+    problems.push('src/ui/screen-padding.ts: bottom clearance does not keep the larger inset');
   }
   if (readsHeightMetric(screenSource)) {
     problems.push('src/ui/screen.tsx: bottom clearance reads a height metric');

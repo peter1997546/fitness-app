@@ -21,10 +21,23 @@ test('a feature file that imports safe area fails the screen check', () => {
   assert.deepEqual(problems, ['src/app/Leak.tsx: imports react-native-safe-area-context']);
 });
 
+test('bottom clearance split by platform fails the screen check', () => {
+  const problems = lintBottomClearance(
+    'screenPadding(\n',
+    `
+      if (input.platform !== "android") return 0;
+      return ANDROID_NAVIGATION_BAR;
+    `,
+  );
+  assert.deepEqual(problems, [
+    'src/ui/screen-padding.ts: bottom clearance is split by platform',
+    'src/ui/screen-padding.ts: bottom clearance does not keep the larger inset',
+  ]);
+});
 test('bottom clearance that reads a height metric fails the screen check', () => {
   const problems = lintBottomClearance(
     'Dimensions.get("window")\n',
-    'ANDROID_NAVIGATION_BAR\nwindowHeight\n',
+    'Math.max(reportedBottom, NAVIGATION_BAR)\nwindowHeight\n',
   );
   assert.deepEqual(problems, [
     'src/ui/screen-padding.ts: bottom clearance reads a height metric',
