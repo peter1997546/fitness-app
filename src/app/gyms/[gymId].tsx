@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { movementsForLog } from "../../domain/gym";
 import { categoryLabel, isGymId } from "../../domain/program";
@@ -7,7 +7,7 @@ import { AddMovement } from "../../ui/add-movement";
 import { catalogRegions, categoriesIn, regionLabel, retreatCatalog, type CatalogStep } from "../../ui/catalog";
 import { Choice } from "../../ui/choice";
 import { Field } from "../../ui/field";
-import { PeerCell, PeerRow } from "../../ui/peer";
+import { FillBoard, PeerCell, PeerRow } from "../../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
 import { Stack } from "../../ui/stack";
 import { Surface } from "../../ui/surface";
@@ -72,60 +72,67 @@ export default function GymScreen() {
       <Text role="largeTitle">{current.name}</Text>
       {step.kind === "region" ? (
         <>
-          {renaming ? null : (
-            <BorderButton
-              label="改名"
-              onPress={() => {
-                setRenaming(true);
-                setRenameValue(current.name);
-                setRenameMessage(null);
-                setDeleting(false);
-              }}
-            />
-          )}
-          {renaming ? (
-            <Field
-              value={renameValue}
-              onChangeText={(value) => {
-                setRenameValue(value);
-                setRenameMessage(null);
-              }}
-              onSubmitEditing={submitRename}
-              placeholder="請輸入健身房名稱"
-            />
+          {!renaming && !deleting ? (
+            <PeerRow>
+              <PeerCell>
+                <BorderButton
+                  label="改名"
+                  onPress={() => {
+                    setRenaming(true);
+                    setRenameValue(current.name);
+                    setRenameMessage(null);
+                  }}
+                />
+              </PeerCell>
+              <PeerCell>
+                <BorderButton label="刪除" onPress={() => setDeleting(true)} />
+              </PeerCell>
+            </PeerRow>
           ) : null}
-          {renaming && renameMessage ? <Text role="body">{renameMessage}</Text> : null}
-          {deleting ? null : (
-            <BorderButton
-              label="刪除"
-              onPress={() => {
-                setDeleting(true);
-                setRenaming(false);
-              }}
-            />
-          )}
+          {renaming ? (
+            <>
+              <Field
+                value={renameValue}
+                onChangeText={(value) => {
+                  setRenameValue(value);
+                  setRenameMessage(null);
+                }}
+                onSubmitEditing={submitRename}
+                placeholder="請輸入健身房名稱"
+              />
+              {renameMessage ? <Text role="body">{renameMessage}</Text> : null}
+              <PeerRow>
+                <PeerCell>
+                  <PrimaryButton label="完成" onPress={submitRename} />
+                </PeerCell>
+                <PeerCell>
+                  <BorderButton label="取消" onPress={() => setRenaming(false)} />
+                </PeerCell>
+              </PeerRow>
+            </>
+          ) : null}
           {deleting ? (
             <>
               <Text role="body">刪除這間健身房後，動作和紀錄都還在。</Text>
               <PrimaryButton
                 label="刪除"
                 onPress={() => {
-                  removeGym({ gymId: current.id });
-                  setDeleting(false);
+                  const result = removeGym({ gymId: current.id });
+                  if (result.ok) router.back();
                 }}
               />
               <BorderButton label="取消" onPress={() => setDeleting(false)} />
             </>
           ) : null}
-          <PeerRow>
-            {catalogRegions(program.categories).map((region) => (
-              <PeerCell key={region.id}>
-                <Surface onPress={() => setStep({ kind: "category", regionId: region.id })}>
+          {!renaming && !deleting ? (
+            <FillBoard>
+              {catalogRegions(program.categories).map((region) => (
+                <Surface key={region.id} fill onPress={() => setStep({ kind: "category", regionId: region.id })}>
                   <Text role="title">{region.label}</Text>
                 </Surface>
-              </PeerCell>
-            ))}
-          </PeerRow>
+              ))}
+            </FillBoard>
+          ) : null}
         </>
       ) : null}
       {step.kind === "category" ? (

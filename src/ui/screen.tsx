@@ -22,8 +22,8 @@ export function Screen({
   const theme = useTheme();
   const scroll = (
     <ScrollView
-      style={{ flex: 1 }}
-      contentContainerStyle={{ padding: space.md, gap: space.md }}
+      style={{ flex: 1, minHeight: layout.flexMin }}
+      contentContainerStyle={{ flexGrow: 1, padding: space.md, gap: space.md }}
       keyboardShouldPersistTaps="handled"
     >
       {back ? (
@@ -41,7 +41,7 @@ export function Screen({
     </ScrollView>
   );
   const body = (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, minHeight: layout.flexMin }}>
       {scroll}
       {dock ? (
         <View

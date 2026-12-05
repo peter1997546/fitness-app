@@ -120,17 +120,27 @@ export default function Plans() {
         />
       )}
       {renaming ? (
-        <Field
-          value={renameValue}
-          onChangeText={(value) => {
-            setRenameValue(value);
-            setRenameMessage(null);
-          }}
-          onSubmitEditing={() => submitRename(entry.id)}
-          placeholder="請輸入課表名稱"
-        />
+        <>
+          <Field
+            value={renameValue}
+            onChangeText={(value) => {
+              setRenameValue(value);
+              setRenameMessage(null);
+            }}
+            onSubmitEditing={() => submitRename(entry.id)}
+            placeholder="請輸入課表名稱"
+          />
+          {renameMessage ? <Text role="body">{renameMessage}</Text> : null}
+          <PeerRow>
+            <PeerCell>
+              <PrimaryButton label="完成" onPress={() => submitRename(entry.id)} />
+            </PeerCell>
+            <PeerCell>
+              <BorderButton label="取消" onPress={() => setRenaming(false)} />
+            </PeerCell>
+          </PeerRow>
+        </>
       ) : null}
-      {renaming && renameMessage ? <Text role="body">{renameMessage}</Text> : null}
       {deleting ? null : (
         <BorderButton
           label="刪除"

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { View } from "react-native";
 import { layout, space } from "./tokens";
 
@@ -31,7 +31,28 @@ export function PeerCell({ children }: { children?: ReactNode }) {
         alignItems: "stretch",
       }}
     >
-      <View style={{ alignSelf: "stretch", alignItems: "stretch", width: "100%" }}>{children}</View>
+      <View style={{ flex: 1, alignSelf: "stretch", alignItems: "stretch", width: "100%" }}>{children}</View>
+    </View>
+  );
+}
+
+export function FillBoard({ children }: { children?: ReactNode }) {
+  const items = Children.toArray(children);
+  const rows: ReactNode[][] = [];
+  for (let index = 0; index < items.length; index += 2) {
+    rows.push(items.slice(index, index + 2));
+  }
+  return (
+    <View style={{ flex: 1, gap: space.sm, alignSelf: "stretch" }}>
+      {rows.map((row, rowIndex) => (
+        <View key={rowIndex} style={{ flex: 1, flexDirection: "row", gap: space.sm }}>
+          {row.map((child, childIndex) => (
+            <View key={childIndex} style={{ flex: 1, alignSelf: "stretch" }}>
+              {child}
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }

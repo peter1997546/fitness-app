@@ -91,7 +91,8 @@ export const layout = {
   minTouch: 44,
   line: 1,
   peerFlexBasis: "47%",
-} satisfies { minTouch: number; line: number; peerFlexBasis: "47%" };
+  flexMin: 0,
+} satisfies { minTouch: number; line: number; peerFlexBasis: "47%"; flexMin: number };
 
 export const shadow = {
   offsetX: 0,

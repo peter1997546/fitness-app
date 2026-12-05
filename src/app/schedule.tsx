@@ -216,8 +216,16 @@ function scheduleDock({
     <>
       {prior ? <BorderButton label="上一步" onPress={onBack} /> : null}
       {forward ? <PrimaryButton label="下一步" onPress={onForward} /> : null}
-      {review ? <PrimaryButton label="使用這份課表" onPress={onAdopt} /> : null}
-      {review ? <BorderButton label="儲存課表" onPress={onSave} /> : null}
+      {review ? (
+        <PeerRow>
+          <PeerCell>
+            <PrimaryButton label="使用這份課表" onPress={onAdopt} />
+          </PeerCell>
+          <PeerCell>
+            <BorderButton label="儲存課表" onPress={onSave} />
+          </PeerCell>
+        </PeerRow>
+      ) : null}
       {review && needsOverwrite ? <PrimaryButton label="覆蓋" onPress={onOverwrite} /> : null}
     </>
   );

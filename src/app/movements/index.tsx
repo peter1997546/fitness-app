@@ -6,7 +6,7 @@ import { movementProgress, type Movement } from "../../domain/session";
 import { useTraining } from "../../state/training";
 import { AddMovement } from "../../ui/add-movement";
 import { catalogRegions, categoriesIn, regionLabel, retreatCatalog, type CatalogStep } from "../../ui/catalog";
-import { PeerCell, PeerRow } from "../../ui/peer";
+import { FillBoard, PeerCell, PeerRow } from "../../ui/peer";
 import { BorderButton, Screen } from "../../ui/screen";
 import { Stack } from "../../ui/stack";
 import { Surface } from "../../ui/surface";
@@ -38,15 +38,13 @@ export default function Movements() {
     >
       <Text role="largeTitle">{titleFor(step, program)}</Text>
       {step.kind === "region" ? (
-        <PeerRow>
+        <FillBoard>
           {catalogRegions(program.categories).map((region) => (
-            <PeerCell key={region.id}>
-              <Surface onPress={() => setStep({ kind: "category", regionId: region.id })}>
-                <Text role="title">{region.label}</Text>
-              </Surface>
-            </PeerCell>
+            <Surface key={region.id} fill onPress={() => setStep({ kind: "category", regionId: region.id })}>
+              <Text role="title">{region.label}</Text>
+            </Surface>
           ))}
-        </PeerRow>
+        </FillBoard>
       ) : null}
       {step.kind === "category" ? (
         <PeerRow>
@@ -80,13 +78,19 @@ export default function Movements() {
                     {progress.trainingDate}
                   </Text>
                 ) : null}
-                <BorderButton
-                  label="編輯"
-                  onPress={() =>
-                    router.push({ pathname: "/movements/[movementId]", params: { movementId: movement.id } })
-                  }
-                />
-                <BorderButton label="移除" onPress={() => onRemove(movement.id)} />
+                <PeerRow>
+                  <PeerCell>
+                    <BorderButton
+                      label="編輯"
+                      onPress={() =>
+                        router.push({ pathname: "/movements/[movementId]", params: { movementId: movement.id } })
+                      }
+                    />
+                  </PeerCell>
+                  <PeerCell>
+                    <BorderButton label="移除" onPress={() => onRemove(movement.id)} />
+                  </PeerCell>
+                </PeerRow>
                 {blocked === movement.id ? <Text role="body">已有紀錄，不能移除</Text> : null}
               </Surface>
             );

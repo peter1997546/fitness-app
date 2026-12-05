@@ -9,10 +9,9 @@ type ChoiceProps = {
   selected: boolean;
   onPress: () => void;
   accessibilityLabel: string;
-  grow?: boolean;
 };
 
-export function Choice({ label, selected, onPress, accessibilityLabel, grow = false }: ChoiceProps) {
+export function Choice({ label, selected, onPress, accessibilityLabel }: ChoiceProps) {
   const theme = useTheme();
   const tone: TextTone = selected ? "onAccent" : "primary";
   return (
@@ -22,7 +21,7 @@ export function Choice({ label, selected, onPress, accessibilityLabel, grow = fa
       aria-selected={selected}
       onPress={onPress}
       style={({ pressed }) => ({
-        ...(grow ? { flex: 1 } : { alignSelf: "stretch" }),
+        alignSelf: "stretch",
         minHeight: layout.minTouch,
         borderRadius: radius.pill,
         backgroundColor: selected ? theme.color.accent : theme.color.surface,
