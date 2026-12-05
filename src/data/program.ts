@@ -370,7 +370,7 @@ export const programSource = {
             },
             {
               "slotId": "lateral_raise",
-              "sets": 10
+              "sets": 9
             },
             {
               "slotId": "horizontal_press",
@@ -420,7 +420,7 @@ export const programSource = {
             },
             {
               "slotId": "lateral_raise",
-              "sets": 10
+              "sets": 9
             },
             {
               "slotId": "incline_press",
@@ -498,7 +498,7 @@ export const programSource = {
             },
             {
               "slotId": "lateral_raise",
-              "sets": 10
+              "sets": 9
             },
             {
               "slotId": "horizontal_press",
@@ -570,7 +570,7 @@ export const programSource = {
             },
             {
               "slotId": "lateral_raise",
-              "sets": 10
+              "sets": 9
             },
             {
               "slotId": "incline_press",
@@ -620,7 +620,7 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "lateral_raise",
-              "sets": 10
+              "sets": 9
             },
             {
               "slotId": "horizontal_press",
@@ -706,7 +706,7 @@ export const programSource = {
             },
             {
               "slotId": "lateral_raise",
-              "sets": 10
+              "sets": 9
             },
             {
               "slotId": "horizontal_press",
@@ -752,7 +752,7 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "lateral_raise",
-              "sets": 10
+              "sets": 9
             },
             {
               "slotId": "horizontal_press",
@@ -830,7 +830,7 @@ export const programSource = {
           "blocks": [
             {
               "slotId": "lateral_raise",
-              "sets": 10
+              "sets": 9
             },
             {
               "slotId": "incline_press",

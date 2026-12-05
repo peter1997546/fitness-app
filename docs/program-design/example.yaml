@@ -224,7 +224,7 @@ weeks:
       maintain: [calves]
     slots:
       vertical_pull: 6
-      lateral_raise: 20
+      lateral_raise: 18
       horizontal_press: 6
       horizontal_row: 6
       squat_pattern: 8
@@ -243,7 +243,7 @@ weeks:
       - id: full_a
         assignments:
           - {slot: vertical_pull, sets: 3, exercise: lat_pulldown}
-          - {slot: lateral_raise, sets: 10, exercise: dumbbell_lateral_raise}
+          - {slot: lateral_raise, sets: 9, exercise: dumbbell_lateral_raise}
           - {slot: horizontal_press, sets: 6, exercise: barbell_bench}
           - {slot: incline_press, sets: 2, exercise: incline_barbell_press}
           - {slot: horizontal_row, sets: 3, exercise: chest_supported_row}
@@ -256,7 +256,7 @@ weeks:
         assignments:
           - {slot: vertical_pull, sets: 3, exercise: pullup}
           - {slot: straight_arm, sets: 4, exercise: close_grip_row}
-          - {slot: lateral_raise, sets: 10, exercise: cable_lateral_raise}
+          - {slot: lateral_raise, sets: 9, exercise: cable_lateral_raise}
           - {slot: incline_press, sets: 3, exercise: incline_barbell_press}
           - {slot: horizontal_row, sets: 3, exercise: machine_row}
           - {slot: hinge, sets: 3, exercise: romanian_deadlift}
@@ -282,7 +282,7 @@ weeks:
     slots:
       vertical_pull: 6
       straight_arm: 4
-      lateral_raise: 20
+      lateral_raise: 18
       horizontal_press: 6
       horizontal_row: 6
       rear_fly: 8
@@ -301,7 +301,7 @@ weeks:
         assignments:
           - {slot: vertical_pull, sets: 3, exercise: lat_pulldown}
           - {slot: straight_arm, sets: 4, exercise: close_grip_row}
-          - {slot: lateral_raise, sets: 10, exercise: dumbbell_lateral_raise}
+          - {slot: lateral_raise, sets: 9, exercise: dumbbell_lateral_raise}
           - {slot: horizontal_press, sets: 6, exercise: barbell_bench}
           - {slot: incline_press, sets: 2, exercise: incline_barbell_press}
           - {slot: horizontal_row, sets: 3, exercise: chest_supported_row}
@@ -320,7 +320,7 @@ weeks:
       - id: upper_b
         assignments:
           - {slot: vertical_pull, sets: 3, exercise: pullup}
-          - {slot: lateral_raise, sets: 10, exercise: cable_lateral_raise}
+          - {slot: lateral_raise, sets: 9, exercise: cable_lateral_raise}
           - {slot: incline_press, sets: 3, exercise: incline_barbell_press}
           - {slot: horizontal_row, sets: 3, exercise: machine_row}
           - {slot: rear_fly, sets: 4, exercise: cable_reverse_fly}
@@ -339,7 +339,7 @@ weeks:
       priority: [lats, side_delts]
       maintain: [calves]
     slots:
-      lateral_raise: 20
+      lateral_raise: 18
       horizontal_press: 6
       incline_press: 5
       overhead_extension: 7
@@ -358,7 +358,7 @@ weeks:
     days:
       - id: push
         assignments:
-          - {slot: lateral_raise, sets: 10, exercise: dumbbell_lateral_raise}
+          - {slot: lateral_raise, sets: 9, exercise: dumbbell_lateral_raise}
           - {slot: horizontal_press, sets: 4, exercise: barbell_bench}
           - {slot: incline_press, sets: 5, exercise: incline_barbell_press}
           - {slot: overhead_extension, sets: 4, exercise: cable_overhead_extension}
@@ -381,7 +381,7 @@ weeks:
       - id: upper
         assignments:
           - {slot: vertical_pull, sets: 3, exercise: pullup}
-          - {slot: lateral_raise, sets: 10, exercise: cable_lateral_raise}
+          - {slot: lateral_raise, sets: 9, exercise: cable_lateral_raise}
           - {slot: horizontal_press, sets: 2, exercise: dumbbell_bench}
           - {slot: rear_fly, sets: 4, exercise: cable_reverse_fly}
           - {slot: overhead_extension, sets: 3, exercise: dumbbell_overhead_extension}
@@ -399,7 +399,7 @@ weeks:
       priority: [lats, side_delts]
       maintain: [calves]
     slots:
-      lateral_raise: 20
+      lateral_raise: 18
       horizontal_press: 6
       overhead_extension: 7
       vertical_pull: 6
@@ -418,7 +418,7 @@ weeks:
     days:
       - id: push_a
         assignments:
-          - {slot: lateral_raise, sets: 10, exercise: dumbbell_lateral_raise}
+          - {slot: lateral_raise, sets: 9, exercise: dumbbell_lateral_raise}
           - {slot: horizontal_press, sets: 4, exercise: barbell_bench}
           - {slot: incline_press, sets: 2, exercise: incline_barbell_press}
           - {slot: overhead_extension, sets: 4, exercise: cable_overhead_extension}
@@ -439,7 +439,7 @@ weeks:
           - {slot: standing_calf, sets: 3, exercise: standing_calf_raise}
       - id: push_b
         assignments:
-          - {slot: lateral_raise, sets: 10, exercise: cable_lateral_raise}
+          - {slot: lateral_raise, sets: 9, exercise: cable_lateral_raise}
           - {slot: incline_press, sets: 3, exercise: incline_dumbbell_press}
           - {slot: horizontal_press, sets: 2, exercise: dumbbell_bench}
           - {slot: overhead_extension, sets: 3, exercise: dumbbell_overhead_extension}

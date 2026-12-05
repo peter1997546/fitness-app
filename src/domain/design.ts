@@ -68,10 +68,6 @@ function midpoint(band: Range): number {
   return Math.round((band[0] + band[1]) / 2);
 }
 
-function upperMidpoint(band: Range): number {
-  return Math.round((midpoint(band) + band[1]) / 2);
-}
-
 function schedulable(sets: number): number {
   if (sets >= 2) return sets;
   if (sets <= 0) return 0;
@@ -79,10 +75,11 @@ function schedulable(sets: number): number {
 }
 
 function doseRow(maintainBand: Range, adaptiveBand: Range): DoseRow {
+  const effective = schedulable(midpoint(adaptiveBand));
   return {
     maintain: schedulable(midpoint(maintainBand)),
-    effective: schedulable(midpoint(adaptiveBand)),
-    priority: schedulable(upperMidpoint(adaptiveBand)),
+    effective,
+    priority: effective + 2,
   };
 }
 
@@ -93,11 +90,10 @@ function splitBack(total: number): readonly [number, number] {
 
 const backMaintain = splitBack(schedulable(midpoint([2, 6])));
 const backEffective = splitBack(schedulable(midpoint([8, 20])));
-const backPriority = splitBack(schedulable(upperMidpoint([8, 20])));
 
 const DOSE: Record<SchedulableBucket, DoseRow> = {
-  lats: { maintain: backMaintain[0], effective: backEffective[0], priority: backPriority[0] },
-  mid_back: { maintain: backMaintain[1], effective: backEffective[1], priority: backPriority[1] },
+  lats: { maintain: backMaintain[0], effective: backEffective[0], priority: backEffective[0] + 2 },
+  mid_back: { maintain: backMaintain[1], effective: backEffective[1], priority: backEffective[1] + 2 },
   chest: doseRow([2, 4], [6, 16]),
   side_delts: doseRow([2, 6], [8, 24]),
   rear_delts: doseRow([0, 4], [4, 12]),
@@ -106,7 +102,7 @@ const DOSE: Record<SchedulableBucket, DoseRow> = {
   quads: doseRow([2, 4], [6, 14]),
   hamstrings: doseRow([0, 2], [2, 8]),
   calves: doseRow([2, 4], [6, 16]),
-  glute_med: { maintain: 4, effective: 4, priority: 10 },
+  glute_med: { maintain: 4, effective: 4, priority: 6 },
 };
 
 type SlotInfo = {

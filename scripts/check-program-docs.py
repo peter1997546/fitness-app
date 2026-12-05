@@ -231,7 +231,7 @@ def main():
     return 0
 
 
-FLOORS = {"lats": 10, "side_delts": 20, "rear_delts": 8, "glute_med": 4, "calves": 3}
+FLOORS = {"lats": 10, "side_delts": 18, "rear_delts": 8, "glute_med": 4, "calves": 3}
 CLOSED = {"front_delts", "glute_max"}
 
 
