@@ -234,6 +234,7 @@ function chromeExecutable() {
   for (const candidate of [
     "/usr/local/bin/google-chrome",
     "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
   ]) {

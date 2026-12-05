@@ -90,7 +90,7 @@ jobs:
         run: npm ci
 
       - name: Install the web client driver
-        run: npm install --prefix .cursor/skills/verify-fitness-app/scripts && npx --prefix .cursor/skills/verify-fitness-app/scripts playwright install chromium
+        run: npm install --prefix .cursor/skills/verify-fitness-app/scripts
 
       - name: Check the review dock clears the navigation bar
         run: bash scripts/check-dock-clearance.sh
