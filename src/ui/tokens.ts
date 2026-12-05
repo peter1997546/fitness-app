@@ -90,7 +90,8 @@ export type TypeRoleName = keyof typeof typeRole;
 export const layout = {
   minTouch: 44,
   line: 1,
-} satisfies { minTouch: number; line: number };
+  peerFlexBasis: "47%",
+} satisfies { minTouch: number; line: number; peerFlexBasis: "47%" };
 
 export const shadow = {
   offsetX: 0,

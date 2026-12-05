@@ -22,7 +22,7 @@ export function Choice({ label, selected, onPress, accessibilityLabel, grow = fa
       aria-selected={selected}
       onPress={onPress}
       style={({ pressed }) => ({
-        ...(grow ? { flex: 1 } : null),
+        ...(grow ? { flex: 1 } : { alignSelf: "stretch" }),
         minHeight: layout.minTouch,
         borderRadius: radius.pill,
         backgroundColor: selected ? theme.color.accent : theme.color.surface,

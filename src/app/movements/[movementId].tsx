@@ -5,6 +5,7 @@ import { Image } from "react-native";
 import { isMovementId, type PhotoId } from "../../domain/program";
 import { useTraining } from "../../state/training";
 import { Choice } from "../../ui/choice";
+import { PeerCell, PeerRow } from "../../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
 import { Stack } from "../../ui/stack";
 import { Surface } from "../../ui/surface";
@@ -73,34 +74,40 @@ export default function MovementScreen() {
           <BorderButton label="新增健身房" onPress={() => router.push({ pathname: "/gyms" })} />
         </Stack>
       ) : (
-        <Stack gap="sm">
+        <PeerRow>
           {state.gyms.map((gym) => {
             const member = current.gymIds.includes(gym.id);
             return (
-              <Choice
-                key={gym.id}
-                label={gym.name}
-                selected={member}
-                onPress={() => setMembership({ movementId: current.id, gymId: gym.id, member: !member })}
-                accessibilityLabel={gym.name}
-              />
+              <PeerCell key={gym.id}>
+                <Choice
+                  label={gym.name}
+                  selected={member}
+                  onPress={() => setMembership({ movementId: current.id, gymId: gym.id, member: !member })}
+                  accessibilityLabel={gym.name}
+                />
+              </PeerCell>
             );
           })}
-        </Stack>
+        </PeerRow>
       )}
       <PrimaryButton label="加入照片" onPress={() => void pickPhoto()} />
       {photoError ? <Text role="body">無法加入照片</Text> : null}
-      {current.photoIds.map((photoId, index) => (
-        <PhotoRow
-          key={photoId}
-          photoId={photoId}
-          showUp={index > 0}
-          showDown={index < current.photoIds.length - 1}
-          onUp={() => movePhoto({ movementId: current.id, photoId, direction: "up" })}
-          onDown={() => movePhoto({ movementId: current.id, photoId, direction: "down" })}
-          onDelete={() => void onDelete(photoId)}
-        />
-      ))}
+      {current.photoIds.length > 0 ? (
+        <PeerRow>
+          {current.photoIds.map((photoId, index) => (
+            <PeerCell key={photoId}>
+              <PhotoRow
+                photoId={photoId}
+                showUp={index > 0}
+                showDown={index < current.photoIds.length - 1}
+                onUp={() => movePhoto({ movementId: current.id, photoId, direction: "up" })}
+                onDown={() => movePhoto({ movementId: current.id, photoId, direction: "down" })}
+                onDelete={() => void onDelete(photoId)}
+              />
+            </PeerCell>
+          ))}
+        </PeerRow>
+      ) : null}
     </Screen>
   );
 }
@@ -128,7 +135,7 @@ function PhotoRow({
       ) : (
         <Image
           source={{ uri: photoUri(photoId) }}
-          style={{ width: 160, height: 160 }}
+          style={{ width: "100%", aspectRatio: 1 }}
           onError={() => setMissing(true)}
         />
       )}

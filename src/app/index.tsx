@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import type { AppState } from "../domain/session";
 import { useTraining } from "../state/training";
+import { PeerCell, PeerRow } from "../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../ui/screen";
 import { Surface } from "../ui/surface";
 import { Text } from "../ui/text";
@@ -21,9 +22,17 @@ export default function Home() {
           排完之後，打開 App 會看到正在用的這一份。已存的課表還在。
         </Text>
         <PrimaryButton label="排課表" onPress={() => router.push({ pathname: "/schedule" })} />
-        <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
-        <BorderButton label="健身房" onPress={() => router.push({ pathname: "/gyms" })} />
-        <BorderButton label="已存課表" onPress={() => router.push({ pathname: "/plans" })} />
+        <PeerRow>
+          <PeerCell>
+            <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
+          </PeerCell>
+          <PeerCell>
+            <BorderButton label="健身房" onPress={() => router.push({ pathname: "/gyms" })} />
+          </PeerCell>
+          <PeerCell>
+            <BorderButton label="已存課表" onPress={() => router.push({ pathname: "/plans" })} />
+          </PeerCell>
+        </PeerRow>
       </Screen>
     );
   }
@@ -39,23 +48,37 @@ export default function Home() {
           這次在 {currentGym}
         </Text>
       ) : null}
-      {state.plan.week.days.map((dayPlan) => (
-        <Surface key={dayPlan.id}>
-          <Text role="title">{dayPlan.label}</Text>
-          <Text role="caption" tone="secondary">
-            {dayPlan.blocks.length} 個種類
-          </Text>
-          <PrimaryButton
-            label="開始"
-            testID={`day-link-${dayPlan.id}`}
-            onPress={() => router.push({ pathname: "/day/[dayId]", params: { dayId: dayPlan.id } })}
-          />
-        </Surface>
-      ))}
-      <BorderButton label="重新排課" onPress={() => router.push({ pathname: "/schedule" })} />
-      <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
-      <BorderButton label="健身房" onPress={() => router.push({ pathname: "/gyms" })} />
-      <BorderButton label="已存課表" onPress={() => router.push({ pathname: "/plans" })} />
+      <PeerRow>
+        {state.plan.week.days.map((dayPlan) => (
+          <PeerCell key={dayPlan.id}>
+            <Surface>
+              <Text role="title">{dayPlan.label}</Text>
+              <Text role="caption" tone="secondary">
+                {dayPlan.blocks.length} 個種類
+              </Text>
+              <PrimaryButton
+                label="開始"
+                testID={`day-link-${dayPlan.id}`}
+                onPress={() => router.push({ pathname: "/day/[dayId]", params: { dayId: dayPlan.id } })}
+              />
+            </Surface>
+          </PeerCell>
+        ))}
+      </PeerRow>
+      <PeerRow>
+        <PeerCell>
+          <BorderButton label="重新排課" onPress={() => router.push({ pathname: "/schedule" })} />
+        </PeerCell>
+        <PeerCell>
+          <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
+        </PeerCell>
+        <PeerCell>
+          <BorderButton label="健身房" onPress={() => router.push({ pathname: "/gyms" })} />
+        </PeerCell>
+        <PeerCell>
+          <BorderButton label="已存課表" onPress={() => router.push({ pathname: "/plans" })} />
+        </PeerCell>
+      </PeerRow>
     </Screen>
   );
 }

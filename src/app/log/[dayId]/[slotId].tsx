@@ -10,6 +10,7 @@ import { AddMovement } from "../../../ui/add-movement";
 import { Choice } from "../../../ui/choice";
 import { localToday } from "../../../ui/date";
 import { Field } from "../../../ui/field";
+import { PeerCell, PeerRow } from "../../../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../../../ui/screen";
 import { Stack } from "../../../ui/stack";
 import { Surface } from "../../../ui/surface";
@@ -84,17 +85,18 @@ export default function LogScreen() {
           {categoryLabel(program, { categoryId: programSlot.categoryId })}
         </Text>
         {state.gyms.length > 0 ? (
-          <Stack gap="sm">
+          <PeerRow>
             {state.gyms.map((gym) => (
-              <Choice
-                key={gym.id}
-                label={gym.name}
-                selected={state.currentGymId === gym.id}
-                onPress={() => setCurrentGym({ gymId: gym.id })}
-                accessibilityLabel={gym.name}
-              />
+              <PeerCell key={gym.id}>
+                <Choice
+                  label={gym.name}
+                  selected={state.currentGymId === gym.id}
+                  onPress={() => setCurrentGym({ gymId: gym.id })}
+                  accessibilityLabel={gym.name}
+                />
+              </PeerCell>
             ))}
-          </Stack>
+          </PeerRow>
         ) : null}
         {state.currentGymId ? (
           <BorderButton label="不限健身房" onPress={() => setCurrentGym({ gymId: null })} />
@@ -102,28 +104,33 @@ export default function LogScreen() {
         {choices.length === 0 ? (
           <Text role="body">{state.currentGymId ? "這間沒有這個種類的動作" : "這種類還沒有動作"}</Text>
         ) : null}
-        {choices.map((item) => (
-          <Surface
-            key={item.id}
-            testID={`movement-${item.id}`}
-            onPress={() => {
-              chooseMovement({ visitId: visit.id, slotId: programSlot.id, movementId: item.id });
-              setPicking(false);
-            }}
-          >
-            <Text role="title">{item.name}</Text>
-            {item.bias === "shifted" ? (
-              <Text role="caption" tone="secondary">
-                偏差
-              </Text>
-            ) : null}
-            {item.id === lastUsed ? (
-              <Text role="caption" tone="accent">
-                上次使用
-              </Text>
-            ) : null}
-          </Surface>
-        ))}
+        {choices.length > 0 ? (
+          <PeerRow>
+            {choices.map((item) => (
+              <PeerCell key={item.id}>
+                <Surface
+                  testID={`movement-${item.id}`}
+                  onPress={() => {
+                    chooseMovement({ visitId: visit.id, slotId: programSlot.id, movementId: item.id });
+                    setPicking(false);
+                  }}
+                >
+                  <Text role="title">{item.name}</Text>
+                  {item.bias === "shifted" ? (
+                    <Text role="caption" tone="secondary">
+                      偏差
+                    </Text>
+                  ) : null}
+                  {item.id === lastUsed ? (
+                    <Text role="caption" tone="accent">
+                      上次使用
+                    </Text>
+                  ) : null}
+                </Surface>
+              </PeerCell>
+            ))}
+          </PeerRow>
+        ) : null}
         <AddMovement categoryId={programSlot.categoryId} gymId={state.currentGymId} />
       </Screen>
     );
@@ -132,7 +139,11 @@ export default function LogScreen() {
   const peak = peakBefore(state, { movementId: movement.id, excludingVisitId: visit.id });
 
   return (
-    <Screen back avoidKeyboard>
+    <Screen
+      back
+      avoidKeyboard
+      dock={<PrimaryButton testID="save-log" label={clean ? "已儲存" : "儲存"} onPress={() => void save()} />}
+    >
       <Text role="largeTitle">{movement.name}</Text>
       <Text role="body" tone="secondary">
         {categoryLabel(program, { categoryId: movement.categoryId })}
@@ -175,7 +186,6 @@ export default function LogScreen() {
           </Stack>
         </Surface>
       ))}
-      <PrimaryButton testID="save-log" label={clean ? "已儲存" : "儲存"} onPress={() => void save()} />
     </Screen>
   );
 }

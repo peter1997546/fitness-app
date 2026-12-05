@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type ViewStyle } from "react-native";
 import { opacity, radius, shadow, space } from "./tokens";
 import { useTheme } from "./theme";
 
@@ -11,7 +11,7 @@ type SurfaceProps = {
 
 export function Surface({ children, onPress, testID }: SurfaceProps) {
   const theme = useTheme();
-  const box = {
+  const box: ViewStyle = {
     backgroundColor: theme.color.surface,
     borderRadius: radius.md,
     padding: space.md,
@@ -21,6 +21,7 @@ export function Surface({ children, onPress, testID }: SurfaceProps) {
     shadowOpacity: shadow.opacity,
     shadowRadius: shadow.radius,
     elevation: shadow.elevation,
+    alignSelf: "stretch",
   };
   if (!onPress) {
     return (
