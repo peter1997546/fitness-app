@@ -53,3 +53,20 @@ export function lintScreenFrame(source) {
   }
   return problems;
 }
+
+function readsHeightMetric(source) {
+  return /windowHeight|screenHeight|gapBelowFrame|get\(\s*["']window["']\s*\)/.test(source);
+}
+
+export function lintBottomClearance(screenSource, paddingSource) {
+  const problems = [];
+  if (readsHeightMetric(paddingSource)) {
+    problems.push('src/ui/screen-padding.ts: bottom clearance reads a height metric');
+  } else if (!paddingSource.includes('ANDROID_NAVIGATION_BAR')) {
+    problems.push('src/ui/screen-padding.ts: navigation bar reserve is missing');
+  }
+  if (readsHeightMetric(screenSource)) {
+    problems.push('src/ui/screen.tsx: bottom clearance reads a height metric');
+  }
+  return problems;
+}
