@@ -56,7 +56,7 @@ export function Screen({
           <Pressable
             accessibilityRole="button"
             testID="screen-back"
-            onPress={typeof back === "function" ? back : goBack}
+            onPress={typeof back === "function" ? back : popRoute}
             style={{ alignSelf: "flex-start", minHeight: layout.minTouch, justifyContent: "center" }}
           >
             <Text role="control" tone="accent">
@@ -166,7 +166,7 @@ export function BorderButton({
   );
 }
 
-function goBack() {
+export function popRoute() {
   if (router.canGoBack()) router.back();
   else router.replace("/");
 }

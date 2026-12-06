@@ -544,7 +544,21 @@ function snapshotPlan(plan: Plan | null) {
   return snapshotPlanFields(plan);
 }
 
+function snapshotWeek(week: Week) {
+  return {
+    id: week.id,
+    dayCount: week.dayCount,
+    days: week.days.map((dayPlan) => ({
+      id: dayPlan.id,
+      label: dayPlan.label,
+      blocks: dayPlan.blocks.map((block) => ({ slotId: block.slotId, sets: block.sets })),
+    })),
+  };
+}
+
 function snapshotPlanFields(plan: Plan) {
+  const week = snapshotWeek(plan.week);
+  if (plan.brief === null) return { id: plan.id, placed: true, week };
   return {
     id: plan.id,
     dayCount: plan.brief.dayCount,
@@ -552,15 +566,7 @@ function snapshotPlanFields(plan: Plan) {
     priority: [...plan.brief.priority],
     maintain: [...maintainBuckets(plan.brief)],
     off: [...offBuckets(plan.brief)],
-    week: {
-      id: plan.week.id,
-      dayCount: plan.week.dayCount,
-      days: plan.week.days.map((dayPlan) => ({
-        id: dayPlan.id,
-        label: dayPlan.label,
-        blocks: dayPlan.blocks.map((block) => ({ slotId: block.slotId, sets: block.sets })),
-      })),
-    },
+    week,
   };
 }
 
@@ -587,6 +593,7 @@ function parsePlanV3(value: unknown, program: Program): Plan | null {
 
 function parsePlanBody(value: unknown, program: Program): PlanBody | null {
   if (!isRecord(value)) return null;
+  if (value.placed === true) return parsePlacedBody(value, program);
   if (typeof value.dayCount !== "number" || typeof value.recovery !== "string") return null;
   const priority = stringList(value.priority);
   const maintain = stringList(value.maintain);
@@ -603,6 +610,21 @@ function parsePlanBody(value: unknown, program: Program): PlanBody | null {
   const week = parseStoredWeek(value.week, program);
   if (!week || week.dayCount !== made.brief.dayCount) return null;
   return { brief: made.brief, week };
+}
+
+function parsePlacedBody(value: Record<string, unknown>, program: Program): PlanBody | null {
+  const week = parseStoredWeek(value.week, program);
+  if (!week || !placedSets(week)) return null;
+  return { brief: null, week };
+}
+
+function placedSets(week: Week): boolean {
+  for (const day of week.days) {
+    for (const block of day.blocks) {
+      if (block.sets < 2 || block.sets > 10) return false;
+    }
+  }
+  return true;
 }
 
 function stringList(value: unknown): string[] | null {

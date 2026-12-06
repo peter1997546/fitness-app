@@ -67,7 +67,7 @@ export type CategoryRank = {
 };
 
 export type PlanBody = {
-  readonly brief: Brief;
+  readonly brief: Brief | null;
   readonly week: Week;
 };
 
@@ -442,6 +442,9 @@ function blockOnActivePlan(state: AppState, visit: Visit, slotId: SlotId): Block
 }
 
 export function samePlanBody(left: PlanBody, right: PlanBody): boolean {
+  if (left.brief === null || right.brief === null) {
+    return left.brief === right.brief && sameWeek(left.week, right.week);
+  }
   return sameBrief(left.brief, right.brief) && sameWeek(left.week, right.week);
 }
 
