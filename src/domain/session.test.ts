@@ -11,11 +11,14 @@ import {
   initialState,
   lastMovementForSlot,
   latestPeak,
+  loadPlan,
   markSavedVisits,
   movementProgress,
   openVisit,
   peakBefore,
   removeMovement,
+  renameSavedPlan,
+  savePlan,
   type AppState,
   type Movement,
   type OpenVisitResult,
@@ -587,4 +590,49 @@ test("a movement from another category is ignored", () => {
   });
   assert.equal(rowsOf(next, opened.visitId, pull.id).length, upper.blocks[0]?.sets);
   assert.equal(next.visits[0]?.slots[0]?.movementId, null);
+});
+
+test("adopting the same placed week keeps the plan id", () => {
+  const designed = planFor(3);
+  const placed: PlanBody = { brief: null, week: designed.week };
+  const state = adoptPlan(initialState(program), placed);
+  assert.equal(state.plan?.brief, null);
+  assert.equal(adoptPlan(state, { brief: null, week: designed.week }).plan?.id, state.plan?.id);
+  assert.notEqual(adoptPlan(state, { brief: null, week: planFor(4).week }).plan?.id, state.plan?.id);
+  const replaced = adoptPlan(state, designed);
+  assert.notEqual(replaced.plan?.id, state.plan?.id);
+  assert.equal(replaced.plan?.brief?.dayCount, 3);
+});
+
+test("save, load, and rename keep a placed plan", () => {
+  const placed: PlanBody = { brief: null, week: planFor(3).week };
+  const other: PlanBody = { brief: null, week: planFor(4).week };
+  assert.deepEqual(savePlan(initialState(program), { name: "   ", overwrite: false, plan: placed }), {
+    ok: false,
+    reason: "empty_name",
+  });
+  const saved = savePlan(initialState(program), { name: "手排", overwrite: false, plan: placed });
+  if (!saved.ok) throw new Error(saved.reason);
+  assert.equal(saved.state.plan?.brief, null);
+  assert.equal(saved.state.library[0]?.name, "手排");
+  assert.equal(saved.state.library[0]?.brief, null);
+  assert.deepEqual(savePlan(saved.state, { name: "手排", overwrite: false, plan: other }), {
+    ok: false,
+    reason: "needs_overwrite",
+  });
+  const overwritten = savePlan(saved.state, { name: "手排", overwrite: true, plan: other });
+  if (!overwritten.ok) throw new Error(overwritten.reason);
+  assert.equal(overwritten.state.library.length, 1);
+  assert.equal(overwritten.state.library[0]?.brief, null);
+  assert.equal(overwritten.state.plan?.week.id, "four_day");
+  const loaded = loadPlan(adoptPlan(overwritten.state, planFor(6)), { planId: overwritten.planId, replace: true });
+  if (!loaded.ok) throw new Error(loaded.reason);
+  assert.equal(loaded.state.plan?.id, overwritten.planId);
+  assert.equal(loaded.state.plan?.brief, null);
+  assert.equal(loaded.state.plan?.week.id, "four_day");
+  const renamed = renameSavedPlan(loaded.state, { planId: overwritten.planId, name: "新手排" });
+  if (!renamed.ok) throw new Error(renamed.reason);
+  assert.equal(renamed.state.library[0]?.name, "新手排");
+  assert.equal(renamed.state.library[0]?.brief, null);
+  assert.equal(renamed.state.plan?.brief, null);
 });

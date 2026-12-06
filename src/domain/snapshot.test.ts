@@ -11,6 +11,7 @@ import {
   initialState,
   openVisit,
   removeMovement,
+  savePlan,
   type AppState,
   type OpenVisitResult,
   type PlanBody,
@@ -343,4 +344,98 @@ test("repair uses the active plan day when the visit matches that week", () => {
   const parsed = parseSnapshot(toSnapshot(opened.state), program);
   const log = parsed.visits[0]?.slots.find((item) => item.slotId === "horizontal_press");
   assert.equal(log?.rows.length, press.sets);
+});
+
+test("a placed plan snapshots id, placed, and week", () => {
+  const body: PlanBody = { brief: null, week: planFor(3).week };
+  const raw = jsonOf(adoptPlan(initialState(program), body));
+  const plan = raw.plan;
+  assert.ok(isRecord(plan));
+  assert.deepEqual(Object.keys(plan).sort(), ["id", "placed", "week"]);
+  assert.equal(plan.placed, true);
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.plan?.brief, null);
+  assert.deepEqual(parsed.plan?.week, body.week);
+  assert.deepEqual(parseSnapshot(toSnapshot(parsed), program), parsed);
+});
+
+test("a designed plan snapshot keeps the brief fields and omits placed", () => {
+  const raw = jsonOf(adoptPlan(initialState(program), planFor(3)));
+  const plan = raw.plan;
+  assert.ok(isRecord(plan));
+  assert.equal("placed" in plan, false);
+  assert.deepEqual(Object.keys(plan).sort(), ["dayCount", "id", "maintain", "off", "priority", "recovery", "week"]);
+});
+
+test("placed true ignores designed fields and keeps brief null", () => {
+  const raw = jsonOf(adoptPlan(initialState(program), { brief: null, week: planFor(3).week }));
+  const plan = raw.plan;
+  if (!isRecord(plan)) throw new Error("plan");
+  plan.dayCount = 6;
+  plan.recovery = "good";
+  plan.priority = ["lats"];
+  plan.maintain = ["calves"];
+  plan.off = [];
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.plan?.brief, null);
+  assert.equal(parsed.plan?.week.id, "three_day");
+});
+
+test("a placed week with sets outside 2 through 10 drops the plan", () => {
+  const raw = jsonOf(adoptPlan(initialState(program), { brief: null, week: planFor(3).week }));
+  const plan = raw.plan;
+  if (!isRecord(plan) || !isRecord(plan.week) || !Array.isArray(plan.week.days)) throw new Error("week");
+  const day = plan.week.days[0];
+  if (!isRecord(day) || !Array.isArray(day.blocks) || !isRecord(day.blocks[0])) throw new Error("block");
+  day.blocks[0].sets = 1;
+  assert.equal(parseSnapshot(raw, program).plan, null);
+  day.blocks[0].sets = 11;
+  assert.equal(parseSnapshot(raw, program).plan, null);
+  day.blocks[0].sets = 10;
+  const kept = parseSnapshot(raw, program);
+  assert.equal(kept.plan?.brief, null);
+  assert.equal(kept.plan?.week.days[0]?.blocks[0]?.sets, 10);
+});
+
+test("a placed week whose day count disagrees with its days drops the plan", () => {
+  const raw = jsonOf(adoptPlan(initialState(program), { brief: null, week: planFor(3).week }));
+  const plan = raw.plan;
+  if (!isRecord(plan) || !isRecord(plan.week)) throw new Error("plan");
+  plan.week.id = "four_day";
+  plan.week.dayCount = 4;
+  assert.equal(parseSnapshot(raw, program).plan, null);
+});
+
+test("a bad placed library entry is skipped and a changed active week realigns the name", () => {
+  const saved = savePlan(initialState(program), {
+    name: "手排",
+    overwrite: false,
+    plan: { brief: null, week: planFor(3).week },
+  });
+  if (!saved.ok) throw new Error(saved.reason);
+  const raw = jsonOf(saved.state);
+  if (!Array.isArray(raw.library) || !isRecord(raw.library[0])) throw new Error("library");
+  assert.deepEqual(Object.keys(raw.library[0]).sort(), ["id", "name", "placed", "week"]);
+  const aligned = jsonOf(saved.state);
+  const active = aligned.plan;
+  if (!isRecord(active) || !isRecord(active.week) || !Array.isArray(active.week.days)) throw new Error("plan");
+  const activeDay = active.week.days[0];
+  if (!isRecord(activeDay) || !Array.isArray(activeDay.blocks) || !isRecord(activeDay.blocks[0])) throw new Error("block");
+  activeDay.blocks[0].sets = 4;
+  const parsed = parseSnapshot(aligned, program);
+  assert.equal(parsed.library[0]?.name, "手排");
+  assert.equal(parsed.library[0]?.brief, null);
+  assert.equal(parsed.plan?.brief, null);
+  assert.equal(parsed.library[0]?.week.days[0]?.blocks[0]?.sets, 4);
+  assert.equal(parsed.plan?.week.days[0]?.blocks[0]?.sets, 4);
+  const libraryWeek = raw.library[0].week;
+  if (!isRecord(libraryWeek) || !Array.isArray(libraryWeek.days)) throw new Error("library week");
+  const libraryDay = libraryWeek.days[0];
+  if (!isRecord(libraryDay) || !Array.isArray(libraryDay.blocks) || !isRecord(libraryDay.blocks[0])) {
+    throw new Error("library block");
+  }
+  libraryDay.blocks[0].sets = 1;
+  const dropped = parseSnapshot(raw, program);
+  assert.equal(dropped.plan?.brief, null);
+  assert.deepEqual(dropped.library, []);
 });
