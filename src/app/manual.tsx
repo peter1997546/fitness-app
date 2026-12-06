@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { categoryLabel, slot, type DayCount } from "../domain/program";
 import { MANUAL_SETS } from "../domain/placement";
@@ -25,7 +24,7 @@ import {
 } from "../ui/manual-flow";
 import { regionLabel } from "../ui/catalog";
 import { FillBoard, PeerCell, PeerRow } from "../ui/peer";
-import { BorderButton, PrimaryButton, Screen } from "../ui/screen";
+import { BorderButton, popRoute, PrimaryButton, Screen } from "../ui/screen";
 import { Stack } from "../ui/stack";
 import { Surface } from "../ui/surface";
 import { Text } from "../ui/text";
@@ -56,7 +55,7 @@ export default function Manual() {
       }
       return;
     }
-    router.replace("/");
+    popRoute();
   }
 
   const dock = manualDock({
@@ -73,7 +72,7 @@ export default function Manual() {
     onAdopt: () => {
       if (step.kind !== "review") return;
       adoptPlan({ brief: null, week: step.week });
-      router.replace("/");
+      popRoute();
     },
     onSave: () => storePlan(false),
     onOverwrite: () => storePlan(true),

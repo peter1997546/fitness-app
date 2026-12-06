@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 import type { Brief, SchedulableBucket } from "../domain/design";
 import { categoryLabel, slot, type DayCount } from "../domain/program";
@@ -18,7 +17,7 @@ import {
   type SchedulePicks,
   type ScheduleStep,
 } from "../ui/schedule-flow";
-import { BorderButton, PrimaryButton, Screen } from "../ui/screen";
+import { BorderButton, popRoute, PrimaryButton, Screen } from "../ui/screen";
 import { Surface } from "../ui/surface";
 import { Text } from "../ui/text";
 
@@ -54,7 +53,7 @@ export default function Schedule() {
       }
       return;
     }
-    router.replace("/");
+    popRoute();
   }
 
   const prior = retreat(step);
@@ -74,7 +73,7 @@ export default function Schedule() {
     onAdopt: () => {
       if (step.kind !== "review") return;
       adoptPlan({ brief: step.brief, week: step.week });
-      router.replace("/");
+      popRoute();
     },
     onSave: () => storePlan(false),
     onOverwrite: () => storePlan(true),

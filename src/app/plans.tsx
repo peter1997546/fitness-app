@@ -1,10 +1,9 @@
-import { router } from "expo-router";
 import { useState } from "react";
 import type { PlanId } from "../domain/program";
 import { useTraining } from "../state/training";
 import { Field } from "../ui/field";
 import { PeerCell, PeerRow } from "../ui/peer";
-import { BorderButton, PrimaryButton, Screen } from "../ui/screen";
+import { BorderButton, popRoute, PrimaryButton, Screen } from "../ui/screen";
 import { Surface } from "../ui/surface";
 import { Text } from "../ui/text";
 
@@ -27,7 +26,7 @@ export default function Plans() {
       if (result.reason === "unsaved_active") setConfirmLoad(true);
       return;
     }
-    router.replace("/");
+    popRoute();
   }
 
   function submitRename(planId: PlanId) {
