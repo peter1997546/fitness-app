@@ -9,9 +9,10 @@ type ChoiceProps = {
   selected: boolean;
   onPress: () => void;
   accessibilityLabel: string;
+  testID?: string;
 };
 
-export function Choice({ label, selected, onPress, accessibilityLabel }: ChoiceProps) {
+export function Choice({ label, selected, onPress, accessibilityLabel, testID }: ChoiceProps) {
   const theme = useTheme();
   const tone: TextTone = selected ? "onAccent" : "primary";
   return (
@@ -19,6 +20,7 @@ export function Choice({ label, selected, onPress, accessibilityLabel }: ChoiceP
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       aria-selected={selected}
+      testID={testID}
       onPress={onPress}
       style={({ pressed }) => ({
         alignSelf: "stretch",

@@ -22,6 +22,7 @@ export default function Home() {
           排完之後，打開 App 會看到正在用的這一份。已存的課表還在。
         </Text>
         <PrimaryButton label="排課表" onPress={() => router.push({ pathname: "/schedule" })} />
+        <BorderButton label="手動排" onPress={() => router.push({ pathname: "/manual" })} />
         <PeerRow>
           <PeerCell>
             <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
@@ -65,6 +66,7 @@ export default function Home() {
           </PeerCell>
         ))}
       </PeerRow>
+      <BorderButton label="手動排" onPress={() => router.push({ pathname: "/manual" })} />
       <PeerRow>
         <PeerCell>
           <BorderButton label="重新排課" onPress={() => router.push({ pathname: "/schedule" })} />
