@@ -347,6 +347,60 @@ export function peakBefore(
   return [...bestByIndex.values()].map((item) => item.set).sort((left, right) => left.index - right.index);
 }
 
+export type SlotSession = {
+  readonly visitId: VisitId;
+  readonly trainingDate: string;
+  readonly updatedAt: string;
+  readonly movementId: MovementId;
+  readonly sets: readonly PositionalSet[];
+};
+
+export function recentSessions(
+  state: AppState,
+  input: {
+    planId: PlanId;
+    dayId: DayId;
+    blockId: BlockId;
+    excludingVisitId: VisitId;
+    limit?: number;
+  },
+): readonly SlotSession[] {
+  const limit = input.limit ?? 10;
+  const found: (Recency & SlotSession)[] = [];
+  for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
+    const visit = state.visits[visitIndex];
+    if (!visit || visit.id === input.excludingVisitId) continue;
+    if (visit.planId !== input.planId || visit.dayId !== input.dayId) continue;
+    for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+      const log = visit.slots[slotIndex];
+      if (!log || log.blockId !== input.blockId || log.movementId === null) continue;
+      const sets = completedSets(log.rows);
+      if (sets.length === 0) continue;
+      found.push({
+        updatedAt: visit.updatedAt,
+        visitIndex,
+        slotIndex,
+        visitId: visit.id,
+        trainingDate: visit.trainingDate,
+        movementId: log.movementId,
+        sets,
+      });
+    }
+  }
+  found.sort((left, right) => {
+    if (laterThan(left, right)) return -1;
+    if (laterThan(right, left)) return 1;
+    return 0;
+  });
+  return found.slice(0, limit).map((item) => ({
+    visitId: item.visitId,
+    trainingDate: item.trainingDate,
+    updatedAt: item.updatedAt,
+    movementId: item.movementId,
+    sets: item.sets,
+  }));
+}
+
 export function latestPeak(state: AppState, movementId: MovementId): readonly PositionalSet[] {
   return movementProgress(state, movementId)?.sets ?? [];
 }
