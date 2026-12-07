@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
 import { placedWeek } from "../domain/placed-week";
-import { isMuscleId, loadProgram, type CategoryId, type DayCount, type Week } from "../domain/program";
-import { regionIdForCategory, type RegionId } from "./catalog";
+import { isMuscleId, loadProgram, type BlockId, type CategoryId, type DayCount, type Week } from "../domain/program";
+import { catalogRegions, regionIdForCategory, type RegionId } from "./catalog";
 import {
   adjustSets,
   changeDays,
   chooseDayCount,
   dropCategory,
+  editReps,
   forward,
   moveCategory,
   offeredCategories,
@@ -17,6 +18,7 @@ import {
   openManual,
   openRegions,
   placeCategory,
+  repDraftsReady,
   retreat,
   selectDay,
   showForward,
@@ -140,15 +142,18 @@ test("placing an offered category stays on that region and a foreign category do
   );
   assert.equal(
     offeredCategories(program, placed.board, placed.dayIndex, muscle("chest")).some((item) => item.id === "chest_horizontal"),
-    false,
+    true,
   );
-  assert.equal(placeCategory(program, placed, categoryNamed("chest_horizontal")), placed);
-  const region = retreat(placed);
+  const repeated = placeCategory(program, placed, categoryNamed("chest_horizontal"));
+  assert.equal(repeated.kind, "category");
+  if (repeated.kind !== "category") return;
+  assert.equal(repeated.board.days[1]?.blocks.length, 2);
+  const region = retreat(repeated);
   const again = region && retreat(region);
   assert.equal(again?.kind, "board");
   if (again?.kind !== "board") return;
   assert.equal(again.dayIndex, 1);
-  assert.equal(again.board.days[1]?.blocks.length, 1);
+  assert.equal(again.board.days[1]?.blocks.length, 2);
   assert.equal(showForward(again), true);
 });
 
@@ -160,37 +165,60 @@ function placeOnBoard(step: Extract<ManualStep, { kind: "board" }>, categoryId: 
   return board;
 }
 
+function blockOn(step: Extract<ManualStep, { kind: "board" }>, categoryId: CategoryId): BlockId {
+  const block = step.board.days[step.dayIndex]?.blocks.find((item) => item.categoryId === categoryId);
+  if (!block) throw new Error(categoryId);
+  return block.id;
+}
+
 test("sets, order, and remove on the board follow the placement rules", () => {
   const start = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   const flat = categoryNamed("chest_horizontal");
   const incline = categoryNamed("chest_incline");
   const step = placeOnBoard(placeOnBoard(start, flat), incline);
   assert.equal(showForward(step), true);
-  const once = boardStep(adjustSets(step, flat, -1));
-  const down = boardStep(adjustSets(once, flat, -1));
+  const flatId = blockOn(step, flat);
+  const inclineId = blockOn(step, incline);
+  const once = boardStep(adjustSets(step, flatId, -1));
+  const down = boardStep(adjustSets(once, flatId, -1));
   assert.equal(down.board.days[0]?.blocks[0]?.sets, 2);
-  assert.equal(boardStep(adjustSets(down, flat, -1)).board.days[0]?.blocks[0]?.sets, 2);
-  const moved = boardStep(moveCategory(step, incline, -1));
+  assert.equal(boardStep(adjustSets(down, flatId, -1)).board.days[0]?.blocks[0]?.sets, 2);
+  const moved = boardStep(moveCategory(step, inclineId, -1));
   assert.deepEqual(
     moved.board.days[0]?.blocks.map((block) => block.categoryId),
     ["chest_incline", "chest_horizontal"],
   );
   assert.deepEqual(
-    boardStep(moveCategory(moved, incline, -1)).board.days[0]?.blocks.map((block) => block.categoryId),
+    boardStep(moveCategory(moved, blockOn(moved, incline), -1)).board.days[0]?.blocks.map((block) => block.categoryId),
     ["chest_incline", "chest_horizontal"],
   );
-  const removed = boardStep(dropCategory(moved, flat));
+  const removed = boardStep(dropCategory(moved, blockOn(moved, flat)));
   assert.deepEqual(
     removed.board.days[0]?.blocks.map((block) => block.categoryId),
     ["chest_incline"],
   );
   assert.deepEqual(
-    boardStep(dropCategory(removed, flat)).board.days[0]?.blocks.map((block) => block.categoryId),
+    boardStep(dropCategory(removed, flatId)).board.days[0]?.blocks.map((block) => block.categoryId),
     ["chest_incline"],
   );
 });
 
-test("a day that already holds every category offers no region", () => {
+test("a rep draft that does not match the stored range is not ready", () => {
+  const start = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
+  const step = placeOnBoard(start, categoryNamed("chest_horizontal"));
+  const block = step.board.days[0]?.blocks[0];
+  if (!block) throw new Error("block");
+  assert.equal(repDraftsReady(step.board, {}), true);
+  assert.equal(repDraftsReady(step.board, { [block.id]: { low: "6", high: "10" } }), true);
+  assert.equal(repDraftsReady(step.board, { [block.id]: { low: "", high: "10" } }), false);
+  assert.equal(repDraftsReady(step.board, { [block.id]: { low: "8", high: "12" } }), false);
+  const edited = editReps(step, block.id, [8, 12]);
+  if (edited.kind !== "board") throw new Error(edited.kind);
+  assert.deepEqual(edited.board.days[0]?.blocks[0]?.reps, [8, 12]);
+  assert.equal(repDraftsReady(edited.board, { [block.id]: { low: "8", high: "12" } }), true);
+});
+
+test("a day that already holds every category still offers every region", () => {
   let step = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   for (const category of program.categories) {
     const placed = placeCategory(program, openCategories(program, openRegions(step), regionIdForCategory(program, category.id)), category.id);
@@ -198,11 +226,20 @@ test("a day that already holds every category offers no region", () => {
     step = { kind: "board", board: placed.board, dayIndex: placed.dayIndex, fromDays: placed.fromDays };
   }
   assert.equal(step.board.days[0]?.blocks.length, program.categories.length);
-  assert.deepEqual(offeredRegions(program, step.board, 0), []);
-  assert.equal(showForward(openRegions(step)), false);
+  assert.deepEqual(
+    offeredRegions(program, step.board, 0).map((region) => region.id),
+    catalogRegions(program).map((region) => region.id),
+  );
+  const chest = openCategories(program, openRegions(step), regionIdForCategory(program, categoryNamed("chest_horizontal")));
+  assert.equal(chest.kind, "category");
+  if (chest.kind !== "category") return;
+  assert.equal(
+    offeredCategories(program, chest.board, chest.dayIndex, chest.regionId).some((item) => item.id === "chest_horizontal"),
+    true,
+  );
 });
 
-test("chest offers its three variants until they are placed", () => {
+test("chest offers its three variants", () => {
   const opened = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   assert.deepEqual(
     offeredCategories(program, opened.board, 0, muscle("chest")).map((item) => item.id),

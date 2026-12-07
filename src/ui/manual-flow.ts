@@ -4,11 +4,13 @@ import {
   boardWeek,
   emptyBoard,
   removeCategory,
+  repRangeFromText,
+  setBlockReps,
   shiftCategory,
   stepSets,
   type ManualBoard,
 } from "../domain/placement";
-import type { Category, CategoryId, DayCount, Program, Week } from "../domain/program";
+import type { BlockId, Category, CategoryId, DayCount, Program, Range, Week } from "../domain/program";
 import { catalogRegions, categoriesIn, type CatalogRegion, type RegionId } from "./catalog";
 
 export type ManualStep =
@@ -69,25 +71,47 @@ export function placeCategory(program: Program, step: ManualStep, categoryId: Ca
   return { ...step, board };
 }
 
-export function adjustSets(step: ManualStep, categoryId: CategoryId, direction: -1 | 1): ManualStep {
+export function adjustSets(step: ManualStep, blockId: BlockId, direction: -1 | 1): ManualStep {
   if (step.kind !== "board") return step;
-  const board = stepSets(step.board, { dayIndex: step.dayIndex, categoryId, direction });
+  const board = stepSets(step.board, { dayIndex: step.dayIndex, blockId, direction });
   if (board === step.board) return step;
   return { ...step, board };
 }
 
-export function moveCategory(step: ManualStep, categoryId: CategoryId, direction: -1 | 1): ManualStep {
+export function moveCategory(step: ManualStep, blockId: BlockId, direction: -1 | 1): ManualStep {
   if (step.kind !== "board") return step;
-  const board = shiftCategory(step.board, { dayIndex: step.dayIndex, categoryId, direction });
+  const board = shiftCategory(step.board, { dayIndex: step.dayIndex, blockId, direction });
   if (board === step.board) return step;
   return { ...step, board };
 }
 
-export function dropCategory(step: ManualStep, categoryId: CategoryId): ManualStep {
+export function dropCategory(step: ManualStep, blockId: BlockId): ManualStep {
   if (step.kind !== "board") return step;
-  const board = removeCategory(step.board, { dayIndex: step.dayIndex, categoryId });
+  const board = removeCategory(step.board, { dayIndex: step.dayIndex, blockId });
   if (board === step.board) return step;
   return { ...step, board };
+}
+
+export function editReps(step: ManualStep, blockId: BlockId, reps: Range): ManualStep {
+  if (step.kind !== "board") return step;
+  const board = setBlockReps(step.board, { dayIndex: step.dayIndex, blockId, reps });
+  if (board === step.board) return step;
+  return { ...step, board };
+}
+
+export function repDraftsReady(
+  board: ManualBoard,
+  drafts: Readonly<Record<string, { readonly low: string; readonly high: string }>>,
+): boolean {
+  for (const day of board.days) {
+    for (const block of day.blocks) {
+      const draft = drafts[block.id];
+      if (!draft) continue;
+      const parsed = repRangeFromText(draft.low, draft.high);
+      if (!parsed || parsed[0] !== block.reps[0] || parsed[1] !== block.reps[1]) return false;
+    }
+  }
+  return true;
 }
 
 export function showForward(step: ManualStep): boolean {
@@ -143,18 +167,9 @@ export function offeredRegions(
 
 export function offeredCategories(
   program: Program,
-  board: ManualBoard,
-  dayIndex: number,
+  _board: ManualBoard,
+  _dayIndex: number,
   regionId: RegionId,
 ): readonly Category[] {
-  const placed = placedIds(board, dayIndex);
-  return categoriesIn(program, regionId).filter((item) => !placed.has(item.id));
-}
-
-function placedIds(board: ManualBoard, dayIndex: number): ReadonlySet<string> {
-  const day = board.days[dayIndex];
-  const ids = new Set<string>();
-  if (!day) return ids;
-  for (const block of day.blocks) ids.add(block.categoryId);
-  return ids;
+  return categoriesIn(program, regionId);
 }

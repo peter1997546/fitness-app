@@ -1,11 +1,15 @@
 import {
   category,
+  isBlockId,
+  nextBlockId,
   week as catalogWeek,
   weekIdForDayCount,
+  type BlockId,
   type CategoryId,
   type Day,
   type DayCount,
   type Program,
+  type Range,
   type Week,
 } from "./program";
 
@@ -15,6 +19,8 @@ export type ManualBoard = {
   readonly dayCount: DayCount;
   readonly days: readonly Day[];
 };
+
+const REP_END = /^\d+$/;
 
 function dayAt(board: ManualBoard, dayIndex: number): Day | null {
   if (!Number.isInteger(dayIndex) || dayIndex < 0 || dayIndex >= board.days.length) return null;
@@ -38,12 +44,51 @@ function weekFromDays(dayCount: DayCount, days: readonly Day[]): Week | null {
   throw new Error(unreachable);
 }
 
+function copyRange(range: Range): Range {
+  return [range[0], range[1]];
+}
+
 function copyDays(days: readonly Day[]): Day[] {
   return days.map((day) => ({
     id: day.id,
     label: day.label,
-    blocks: day.blocks.map((block) => ({ categoryId: block.categoryId, sets: block.sets })),
+    blocks: day.blocks.map((block) => ({
+      id: block.id,
+      categoryId: block.categoryId,
+      sets: block.sets,
+      reps: copyRange(block.reps),
+    })),
   }));
+}
+
+function blockIdsOn(board: ManualBoard): string[] {
+  const ids: string[] = [];
+  for (const day of board.days) {
+    for (const block of day.blocks) ids.push(block.id);
+  }
+  return ids;
+}
+
+function manualReps(reps: Range): boolean {
+  const low = reps[0];
+  const high = reps[1];
+  return Number.isInteger(low) && Number.isInteger(high) && low >= 1 && high <= 99 && low <= high;
+}
+
+export function repRangeFromText(low: string, high: string): Range | null {
+  const left = repEnd(low);
+  const right = repEnd(high);
+  if (left === null || right === null || left > right) return null;
+  const range: Range = [left, right];
+  return range;
+}
+
+function repEnd(text: string): number | null {
+  const trimmed = text.trim();
+  if (!REP_END.test(trimmed)) return null;
+  const value = Number(trimmed);
+  if (!Number.isInteger(value) || value < 1 || value > 99) return null;
+  return value;
 }
 
 export function emptyBoard(program: Program, dayCount: DayCount): ManualBoard {
@@ -57,16 +102,17 @@ export function emptyBoard(program: Program, dayCount: DayCount): ManualBoard {
 export function boardFromWeek(program: Program, source: Week): ManualBoard | null {
   const catalog = catalogWeek(program, { weekId: source.id });
   if (catalog.dayCount !== source.dayCount || catalog.days.length !== source.days.length) return null;
+  const seenIds = new Set<string>();
   for (let index = 0; index < source.days.length; index += 1) {
     const day = source.days[index];
     const model = catalog.days[index];
     if (!day || !model || day.id !== model.id || day.label !== model.label) return null;
-    const seen = new Set<string>();
     for (const block of day.blocks) {
       if (!category(program, { categoryId: block.categoryId })) return null;
-      if (seen.has(block.categoryId)) return null;
-      seen.add(block.categoryId);
+      if (!isBlockId(block.id) || seenIds.has(block.id)) return null;
+      seenIds.add(block.id);
       if (!Number.isInteger(block.sets) || block.sets < MANUAL_SETS.min || block.sets > MANUAL_SETS.max) return null;
+      if (!manualReps(block.reps)) return null;
     }
   }
   return { dayCount: source.dayCount, days: copyDays(source.days) };
@@ -83,33 +129,37 @@ export function addCategory(
   input: { dayIndex: number; categoryId: CategoryId },
 ): ManualBoard {
   const day = dayAt(board, input.dayIndex);
-  if (!day || !category(program, { categoryId: input.categoryId })) return board;
-  if (day.blocks.some((block) => block.categoryId === input.categoryId)) return board;
+  const found = day ? category(program, { categoryId: input.categoryId }) : null;
+  if (!day || !found) return board;
+  const id = nextBlockId(blockIdsOn(board));
   return replaceDay(board, input.dayIndex, {
     id: day.id,
     label: day.label,
-    blocks: [...day.blocks, { categoryId: input.categoryId, sets: MANUAL_SETS.start }],
+    blocks: [
+      ...day.blocks,
+      { id, categoryId: input.categoryId, sets: MANUAL_SETS.start, reps: copyRange(found.reps) },
+    ],
   });
 }
 
 export function removeCategory(
   board: ManualBoard,
-  input: { dayIndex: number; categoryId: CategoryId },
+  input: { dayIndex: number; blockId: BlockId },
 ): ManualBoard {
   const day = dayAt(board, input.dayIndex);
   if (!day) return board;
-  const blocks = day.blocks.filter((block) => block.categoryId !== input.categoryId);
+  const blocks = day.blocks.filter((block) => block.id !== input.blockId);
   if (blocks.length === day.blocks.length) return board;
   return replaceDay(board, input.dayIndex, { id: day.id, label: day.label, blocks });
 }
 
 export function shiftCategory(
   board: ManualBoard,
-  input: { dayIndex: number; categoryId: CategoryId; direction: -1 | 1 },
+  input: { dayIndex: number; blockId: BlockId; direction: -1 | 1 },
 ): ManualBoard {
   const day = dayAt(board, input.dayIndex);
   if (!day) return board;
-  const index = day.blocks.findIndex((block) => block.categoryId === input.categoryId);
+  const index = day.blocks.findIndex((block) => block.id === input.blockId);
   const next = index + input.direction;
   if (index < 0 || next < 0 || next >= day.blocks.length) return board;
   const blocks = [...day.blocks];
@@ -123,17 +173,30 @@ export function shiftCategory(
 
 export function stepSets(
   board: ManualBoard,
-  input: { dayIndex: number; categoryId: CategoryId; direction: -1 | 1 },
+  input: { dayIndex: number; blockId: BlockId; direction: -1 | 1 },
 ): ManualBoard {
   const day = dayAt(board, input.dayIndex);
   if (!day) return board;
-  const index = day.blocks.findIndex((block) => block.categoryId === input.categoryId);
+  const index = day.blocks.findIndex((block) => block.id === input.blockId);
   const block = day.blocks[index];
   if (!block) return board;
   const sets = block.sets + input.direction;
   if (sets < MANUAL_SETS.min || sets > MANUAL_SETS.max) return board;
-  const blocks = day.blocks.map((item, itemIndex) =>
-    itemIndex === index ? { categoryId: item.categoryId, sets } : item,
-  );
+  const blocks = day.blocks.map((item, itemIndex) => (itemIndex === index ? { ...item, sets } : item));
+  return replaceDay(board, input.dayIndex, { id: day.id, label: day.label, blocks });
+}
+
+export function setBlockReps(
+  board: ManualBoard,
+  input: { dayIndex: number; blockId: BlockId; reps: Range },
+): ManualBoard {
+  const day = dayAt(board, input.dayIndex);
+  if (!day) return board;
+  const index = day.blocks.findIndex((block) => block.id === input.blockId);
+  const block = day.blocks[index];
+  if (!block) return board;
+  if (block.reps[0] === input.reps[0] && block.reps[1] === input.reps[1]) return board;
+  const reps = copyRange(input.reps);
+  const blocks = day.blocks.map((item, itemIndex) => (itemIndex === index ? { ...item, reps } : item));
   return replaceDay(board, input.dayIndex, { id: day.id, label: day.label, blocks });
 }

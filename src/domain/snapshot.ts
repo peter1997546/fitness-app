@@ -3,6 +3,7 @@ import {
   category,
   cleanName,
   day,
+  isBlockId,
   isCategoryId,
   isDayId,
   isGymId,
@@ -11,7 +12,9 @@ import {
   isPlanId,
   isVisitId,
   isWeekId,
+  nextBlockId,
   type Block,
+  type BlockId,
   type CategoryId,
   type Day,
   type DayId,
@@ -20,6 +23,7 @@ import {
   type PhotoId,
   type PlanId,
   type Program,
+  type Range,
   type Week,
   type WeekId,
 } from "./program";
@@ -138,6 +142,7 @@ export function toSnapshot(state: AppState) {
       trainingDate: visit.trainingDate,
       updatedAt: visit.updatedAt,
       slots: visit.slots.map((log) => ({
+        blockId: log.blockId,
         categoryId: log.categoryId,
         movementId: log.movementId,
         rows: log.rows.map((row) => ({ weight: row.weight, reps: row.reps })),
@@ -543,22 +548,39 @@ function catalogDay(program: Program, weekId: WeekId, dayId: DayId): Day | null 
 
 function keepKnownSlots(value: unknown, program: Program, movements: readonly Movement[]): VisitSlot[] {
   if (!Array.isArray(value)) return [];
-  const slots: VisitSlot[] = [];
-  const seen = new Set<string>();
+  const kept: { categoryId: CategoryId; blockId: BlockId | null; item: Record<string, unknown> }[] = [];
+  const seenBlock = new Set<string>();
+  const seenCategory = new Set<string>();
   for (const item of value) {
     if (!isRecord(item)) continue;
     const categoryId = readBlockCategory(item, program);
-    if (!categoryId || categoryId === "skip" || seen.has(categoryId)) continue;
-    seen.add(categoryId);
-    const movement = movementOnSlot(item.movementId, categoryId, movements);
-    const rows = Array.isArray(item.rows) ? item.rows : [];
-    slots.push({
-      categoryId,
-      movementId: movement?.id ?? null,
-      rows: movement ? repairRows(item.rows, rows.length) : rows.map(() => ({ weight: "", reps: "" })),
-    });
+    if (!categoryId || categoryId === "skip") continue;
+    const blockId = readStoredBlockId(item);
+    if (blockId) {
+      if (seenBlock.has(blockId)) continue;
+      seenBlock.add(blockId);
+      kept.push({ categoryId, blockId, item });
+      continue;
+    }
+    if (seenCategory.has(categoryId)) continue;
+    seenCategory.add(categoryId);
+    kept.push({ categoryId, blockId: null, item });
   }
-  return slots;
+  const ids: string[] = [];
+  for (const slot of kept) {
+    if (slot.blockId) ids.push(slot.blockId);
+  }
+  return kept.map((slot) => {
+    const blockId = slot.blockId ?? takeBlockId(ids);
+    const movement = movementOnSlot(slot.item.movementId, slot.categoryId, movements);
+    const rows = Array.isArray(slot.item.rows) ? slot.item.rows : [];
+    return {
+      blockId,
+      categoryId: slot.categoryId,
+      movementId: movement?.id ?? null,
+      rows: movement ? repairRows(slot.item.rows, rows.length) : rows.map(() => ({ weight: "", reps: "" })),
+    };
+  });
 }
 
 function repairSlots(
@@ -567,32 +589,35 @@ function repairSlots(
   program: Program,
   movements: readonly Movement[],
 ): VisitSlot[] {
-  const rawSlots = Array.isArray(value) ? value : [];
-  return dayPlan.blocks.map((block) =>
-    repairSlot(findRawSlot(rawSlots, block.categoryId), block.categoryId, block.sets, movements),
-  );
-}
-
-function findRawSlot(rawSlots: readonly unknown[], categoryId: CategoryId): Record<string, unknown> | undefined {
-  for (const item of rawSlots) {
-    if (!isRecord(item)) continue;
-    if (item.categoryId === categoryId) return item;
-    if (typeof item.slotId === "string" && LEGACY_SLOT[item.slotId] === categoryId) return item;
-  }
-  return undefined;
+  const rawSlots = Array.isArray(value) ? value.filter(isRecord) : [];
+  const used = new Set<Record<string, unknown>>();
+  return dayPlan.blocks.map((block) => {
+    const matched =
+      rawSlots.find((item) => !used.has(item) && readStoredBlockId(item) === block.id) ??
+      rawSlots.find((item) => {
+        if (used.has(item) || readStoredBlockId(item)) return false;
+        return readBlockCategory(item, program) === block.categoryId;
+      });
+    if (matched) used.add(matched);
+    return repairSlot(matched, block, movements);
+  });
 }
 
 function repairSlot(
   raw: Record<string, unknown> | undefined,
-  categoryId: CategoryId,
-  sets: number,
+  block: Block,
   movements: readonly Movement[],
 ): VisitSlot {
-  const blank = blankSlot(categoryId, sets);
+  const blank = blankSlot(block);
   if (!raw) return blank;
-  const movement = movementOnSlot(raw.movementId, categoryId, movements);
+  const movement = movementOnSlot(raw.movementId, block.categoryId, movements);
   if (!movement) return blank;
-  return { categoryId, movementId: movement.id, rows: repairRows(raw.rows, sets) };
+  return {
+    blockId: block.id,
+    categoryId: block.categoryId,
+    movementId: movement.id,
+    rows: repairRows(raw.rows, block.sets),
+  };
 }
 
 function movementOnSlot(
@@ -623,10 +648,16 @@ function repairRows(value: unknown, sets: number): SetRow[] {
   return rows;
 }
 
-function blankSlot(categoryId: CategoryId, sets: number): VisitSlot {
+function blankSlot(block: Block): VisitSlot {
   const rows: SetRow[] = [];
-  for (let index = 0; index < sets; index += 1) rows.push({ weight: "", reps: "" });
-  return { categoryId, movementId: null, rows };
+  for (let index = 0; index < block.sets; index += 1) rows.push({ weight: "", reps: "" });
+  return { blockId: block.id, categoryId: block.categoryId, movementId: null, rows };
+}
+
+function takeBlockId(ids: string[]): BlockId {
+  const id = nextBlockId(ids);
+  ids.push(id);
+  return id;
 }
 
 function snapshotPlan(plan: Plan | null) {
@@ -641,7 +672,12 @@ function snapshotWeek(week: Week) {
     days: week.days.map((dayPlan) => ({
       id: dayPlan.id,
       label: dayPlan.label,
-      blocks: dayPlan.blocks.map((block) => ({ categoryId: block.categoryId, sets: block.sets })),
+      blocks: dayPlan.blocks.map((block) => ({
+        id: block.id,
+        categoryId: block.categoryId,
+        sets: block.sets,
+        reps: [block.reps[0], block.reps[1]],
+      })),
     })),
   };
 }
@@ -694,20 +730,33 @@ function parseStoredWeek(value: unknown, program: Program, manual: boolean): Wee
   return null;
 }
 
+type StoredBlockDraft = {
+  readonly categoryId: CategoryId;
+  readonly sets: number;
+  readonly id: BlockId | null;
+  readonly reps: Range;
+};
+
+type StoredDayDraft = {
+  readonly id: DayId;
+  readonly label: string;
+  readonly blocks: readonly StoredBlockDraft[];
+};
+
 function parseStoredDays(value: unknown, program: Program, manual: boolean): Day[] | null {
   if (!Array.isArray(value)) return null;
   const seen = new Set<string>();
-  const days: Day[] = [];
+  const days: StoredDayDraft[] = [];
   for (const item of value) {
     const parsed = parseStoredDay(item, program, manual);
     if (!parsed || seen.has(parsed.id)) return null;
     seen.add(parsed.id);
     days.push(parsed);
   }
-  return days;
+  return assignBlockIds(days);
 }
 
-function parseStoredDay(value: unknown, program: Program, manual: boolean): Day | null {
+function parseStoredDay(value: unknown, program: Program, manual: boolean): StoredDayDraft | null {
   if (!isRecord(value)) return null;
   const id = value.id;
   const label = value.label;
@@ -718,23 +767,79 @@ function parseStoredDay(value: unknown, program: Program, manual: boolean): Day 
   return { id, label, blocks };
 }
 
-function parseStoredBlocks(value: unknown, program: Program, manual: boolean): Block[] | null {
+function parseStoredBlocks(value: unknown, program: Program, manual: boolean): StoredBlockDraft[] | null {
   if (!Array.isArray(value)) return null;
-  const seen = new Set<string>();
-  const blocks: Block[] = [];
+  const blocks: StoredBlockDraft[] = [];
   for (const item of value) {
     if (!isRecord(item)) return null;
-    const categoryId = readBlockCategory(item, program);
-    if (categoryId === "skip") continue;
-    if (!categoryId) return null;
-    const sets = item.sets;
-    if (typeof sets !== "number" || !Number.isInteger(sets) || sets < 1) return null;
-    if (manual && (sets < 2 || sets > 10)) return null;
-    if (seen.has(categoryId)) return null;
-    seen.add(categoryId);
-    blocks.push({ categoryId, sets });
+    const parsed = parseStoredBlock(item, program, manual);
+    if (parsed === null) return null;
+    if (parsed === "skip") continue;
+    blocks.push(parsed);
   }
   return blocks;
+}
+
+function parseStoredBlock(
+  item: Record<string, unknown>,
+  program: Program,
+  manual: boolean,
+): StoredBlockDraft | "skip" | null {
+  const categoryId = readBlockCategory(item, program);
+  if (categoryId === "skip") return "skip";
+  if (!categoryId) return null;
+  const found = category(program, { categoryId });
+  if (!found) return null;
+  const sets = item.sets;
+  if (typeof sets !== "number" || !Number.isInteger(sets) || sets < 1) return null;
+  if (manual && (sets < 2 || sets > 10)) return null;
+  return { categoryId, sets, id: readStoredBlockId(item), reps: readStoredReps(item.reps, found.reps) };
+}
+
+function assignBlockIds(days: readonly StoredDayDraft[]): Day[] {
+  const counts = new Map<string, number>();
+  for (const dayPlan of days) {
+    for (const block of dayPlan.blocks) {
+      if (!block.id) continue;
+      counts.set(block.id, (counts.get(block.id) ?? 0) + 1);
+    }
+  }
+  const reserved: string[] = [];
+  for (const dayPlan of days) {
+    for (const block of dayPlan.blocks) {
+      if (block.id && counts.get(block.id) === 1) reserved.push(block.id);
+    }
+  }
+  const assigned = reserved.slice();
+  return days.map((dayPlan) => ({
+    id: dayPlan.id,
+    label: dayPlan.label,
+    blocks: dayPlan.blocks.map((block) => {
+      if (block.id && counts.get(block.id) === 1) {
+        return { id: block.id, categoryId: block.categoryId, sets: block.sets, reps: block.reps };
+      }
+      const id = takeBlockId(assigned);
+      return { id, categoryId: block.categoryId, sets: block.sets, reps: block.reps };
+    }),
+  }));
+}
+
+function readStoredBlockId(item: Record<string, unknown>): BlockId | null {
+  if (typeof item.blockId !== "string" || !isBlockId(item.blockId)) {
+    if (typeof item.id !== "string" || !isBlockId(item.id)) return null;
+    return item.id;
+  }
+  return item.blockId;
+}
+
+function readStoredReps(value: unknown, fallback: Range): Range {
+  const copy: Range = [fallback[0], fallback[1]];
+  if (!Array.isArray(value) || value.length !== 2) return copy;
+  const low = value[0];
+  const high = value[1];
+  if (typeof low !== "number" || typeof high !== "number") return copy;
+  if (!Number.isInteger(low) || !Number.isInteger(high) || low < 1 || high > 99 || low > high) return copy;
+  return [low, high];
 }
 
 function readBlockCategory(item: Record<string, unknown>, program: Program): CategoryId | "skip" | null {

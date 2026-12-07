@@ -7,18 +7,23 @@ import {
   boardWeek,
   emptyBoard,
   removeCategory,
+  repRangeFromText,
+  setBlockReps,
   shiftCategory,
   stepSets,
   type ManualBoard,
 } from "./placement";
 import {
+  isBlockId,
   isCategoryId,
   loadProgram,
   week,
   weekIdForDayCount,
   type Block,
+  type BlockId,
   type CategoryId,
   type DayCount,
+  type Range,
   type Week,
 } from "./program";
 
@@ -34,6 +39,15 @@ function categoryNamed(id: string): CategoryId {
 function brand(id: string): CategoryId {
   if (!isCategoryId(id)) throw new Error(id);
   return id;
+}
+
+function blockNamed(id: string): BlockId {
+  if (!isBlockId(id)) throw new Error(id);
+  return id;
+}
+
+function placedBlock(categoryId: CategoryId, sets: number, id: string, reps: Range = [6, 10]): Block {
+  return { id: blockNamed(id), categoryId, sets, reps };
 }
 
 function bareWeek(dayCount: DayCount, blocksForDay: (index: number) => readonly Block[]): Week {
@@ -53,6 +67,19 @@ function blockIds(board: ManualBoard, dayIndex: number): readonly string[] {
   const day = board.days[dayIndex];
   if (!day) return [];
   return day.blocks.map((block) => `${block.categoryId}:${block.sets}`);
+}
+
+function onlyId(board: ManualBoard, dayIndex: number, categoryId: CategoryId): BlockId {
+  const matches = board.days[dayIndex]?.blocks.filter((block) => block.categoryId === categoryId) ?? [];
+  const block = matches.length === 1 ? matches[0] : undefined;
+  if (!block) throw new Error(categoryId);
+  return block.id;
+}
+
+function weekWithId(source: Week, id: string): Week {
+  const clone = JSON.parse(JSON.stringify(source));
+  clone.days[0].blocks[0].id = id;
+  return clone;
 }
 
 const flat = categoryNamed("chest_horizontal");
@@ -91,79 +118,151 @@ test("adding a category appends it at 3 sets, including the same category on ano
   );
 });
 
-test("an unknown category, a repeat, or a bad day index is left off the board", () => {
+test("two adds of chest horizontal on one day get two ids, 3 sets, and 6 to 10 reps", () => {
+  const once = addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: flat });
+  const twice = addCategory(program, once, { dayIndex: 0, categoryId: flat });
+  const blocks = twice.days[0]?.blocks ?? [];
+  assert.deepEqual(
+    blocks.map((block) => ({ id: block.id, sets: block.sets, reps: block.reps })),
+    [
+      { id: "block_1", sets: 3, reps: [6, 10] },
+      { id: "block_2", sets: 3, reps: [6, 10] },
+    ],
+  );
+  assert.equal(blocks[0]?.categoryId, flat);
+  assert.equal(blocks[1]?.categoryId, flat);
+});
+
+test("an unknown category or a bad day index is left off the board", () => {
   const board = emptyBoard(program, 3);
   const missing = brand("not_a_category");
   const stripped = {
     ...program,
     categories: program.categories.filter((item) => item.id !== flat),
   };
-  assert.deepEqual(addCategory(stripped, board, { dayIndex: 0, categoryId: flat }).days, board.days);
-  assert.deepEqual(addCategory(program, board, { dayIndex: 0, categoryId: missing }).days, board.days);
-  const placed = addCategory(program, board, { dayIndex: 0, categoryId: flat });
-  assert.deepEqual(addCategory(program, placed, { dayIndex: 0, categoryId: flat }).days, placed.days);
-  assert.deepEqual(addCategory(program, board, { dayIndex: -1, categoryId: flat }).days, board.days);
-  assert.deepEqual(addCategory(program, board, { dayIndex: 3, categoryId: flat }).days, board.days);
+  assert.equal(addCategory(stripped, board, { dayIndex: 0, categoryId: flat }), board);
+  assert.equal(addCategory(program, board, { dayIndex: 0, categoryId: missing }), board);
+  assert.equal(addCategory(program, board, { dayIndex: -1, categoryId: flat }), board);
+  assert.equal(addCategory(program, board, { dayIndex: 3, categoryId: flat }), board);
 });
 
-test("remove drops that category on that day and leaves a missing category or a bad index", () => {
+test("remove drops that block and leaves a missing id or a bad index", () => {
   const board = addCategory(
     program,
     addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: flat }),
     { dayIndex: 1, categoryId: flat },
   );
-  const removed = removeCategory(board, { dayIndex: 0, categoryId: flat });
+  const removed = removeCategory(board, { dayIndex: 0, blockId: onlyId(board, 0, flat) });
   assert.deepEqual(blockIds(removed, 0), []);
   assert.deepEqual(blockIds(removed, 1), [`${flat}:3`]);
-  assert.deepEqual(removeCategory(removed, { dayIndex: 0, categoryId: flat }).days, removed.days);
-  assert.deepEqual(removeCategory(board, { dayIndex: 4, categoryId: flat }).days, board.days);
+  assert.equal(removeCategory(removed, { dayIndex: 0, blockId: onlyId(board, 0, flat) }), removed);
+  assert.equal(removeCategory(board, { dayIndex: 4, blockId: onlyId(board, 0, flat) }), board);
 });
 
-test("shift moves a category one place and leaves the ends, a miss, and a bad index", () => {
+test("shift moves a block one place and leaves the ends, a miss, and a bad index", () => {
   let board = emptyBoard(program, 3);
   board = addCategory(program, board, { dayIndex: 0, categoryId: flat });
   board = addCategory(program, board, { dayIndex: 0, categoryId: incline });
   board = addCategory(program, board, { dayIndex: 0, categoryId: squat });
-  assert.deepEqual(shiftCategory(board, { dayIndex: 0, categoryId: flat, direction: -1 }).days, board.days);
-  assert.deepEqual(shiftCategory(board, { dayIndex: 0, categoryId: squat, direction: 1 }).days, board.days);
-  assert.deepEqual(
-    shiftCategory(board, { dayIndex: 0, categoryId: categoryNamed("biceps_isolation"), direction: 1 }).days,
-    board.days,
-  );
-  assert.deepEqual(shiftCategory(board, { dayIndex: -1, categoryId: incline, direction: -1 }).days, board.days);
-  const earlier = shiftCategory(board, { dayIndex: 0, categoryId: incline, direction: -1 });
+  const flatId = onlyId(board, 0, flat);
+  const inclineId = onlyId(board, 0, incline);
+  const squatId = onlyId(board, 0, squat);
+  assert.equal(shiftCategory(board, { dayIndex: 0, blockId: flatId, direction: -1 }), board);
+  assert.equal(shiftCategory(board, { dayIndex: 0, blockId: squatId, direction: 1 }), board);
+  assert.equal(shiftCategory(board, { dayIndex: 0, blockId: blockNamed("block_9"), direction: 1 }), board);
+  assert.equal(shiftCategory(board, { dayIndex: -1, blockId: inclineId, direction: -1 }), board);
+  const earlier = shiftCategory(board, { dayIndex: 0, blockId: inclineId, direction: -1 });
   assert.deepEqual(blockIds(earlier, 0), [`${incline}:3`, `${flat}:3`, `${squat}:3`]);
-  const later = shiftCategory(board, { dayIndex: 0, categoryId: incline, direction: 1 });
+  const later = shiftCategory(board, { dayIndex: 0, blockId: inclineId, direction: 1 });
   assert.deepEqual(blockIds(later, 0), [`${flat}:3`, `${squat}:3`, `${incline}:3`]);
 });
 
 test("sets step by one inside 2 through 10 and stay put past either end", () => {
   let board = addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: flat });
-  board = stepSets(board, { dayIndex: 0, categoryId: flat, direction: -1 });
+  const flatId = onlyId(board, 0, flat);
+  board = stepSets(board, { dayIndex: 0, blockId: flatId, direction: -1 });
   assert.deepEqual(blockIds(board, 0), [`${flat}:2`]);
-  assert.deepEqual(stepSets(board, { dayIndex: 0, categoryId: flat, direction: -1 }).days, board.days);
+  assert.equal(stepSets(board, { dayIndex: 0, blockId: flatId, direction: -1 }), board);
   for (let sets = 2; sets < 10; sets += 1) {
-    board = stepSets(board, { dayIndex: 0, categoryId: flat, direction: 1 });
+    board = stepSets(board, { dayIndex: 0, blockId: flatId, direction: 1 });
   }
   assert.deepEqual(blockIds(board, 0), [`${flat}:10`]);
-  assert.deepEqual(stepSets(board, { dayIndex: 0, categoryId: flat, direction: 1 }).days, board.days);
-  assert.deepEqual(stepSets(board, { dayIndex: 0, categoryId: incline, direction: -1 }).days, board.days);
-  assert.deepEqual(stepSets(board, { dayIndex: 8, categoryId: flat, direction: -1 }).days, board.days);
+  assert.equal(stepSets(board, { dayIndex: 0, blockId: flatId, direction: 1 }), board);
+  assert.equal(stepSets(board, { dayIndex: 0, blockId: blockNamed("block_9"), direction: -1 }), board);
+  assert.equal(stepSets(board, { dayIndex: 8, blockId: flatId, direction: -1 }), board);
 });
 
-test("a week is a board only when days, known categories, and sets 2 through 10 hold", () => {
-  const good = bareWeek(3, (index) => (index === 0 ? [{ categoryId: flat, sets: 2 }, { categoryId: incline, sets: 10 }] : []));
+test("editing one repeated block leaves the other block's reps and sets", () => {
+  let board = addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: flat });
+  board = addCategory(program, board, { dayIndex: 0, categoryId: flat });
+  const first = board.days[0]?.blocks[0];
+  const second = board.days[0]?.blocks[1];
+  if (!first || !second) throw new Error("blocks");
+  assert.equal(setBlockReps(board, { dayIndex: 0, blockId: second.id, reps: [6, 10] }), board);
+  const widened = setBlockReps(board, { dayIndex: 0, blockId: second.id, reps: [8, 12] });
+  assert.deepEqual(widened.days[0]?.blocks[0]?.reps, [6, 10]);
+  assert.deepEqual(widened.days[0]?.blocks[1]?.reps, [8, 12]);
+  assert.equal(setBlockReps(widened, { dayIndex: 0, blockId: blockNamed("block_9"), reps: [4, 6] }), widened);
+  const stepped = stepSets(widened, { dayIndex: 0, blockId: second.id, direction: 1 });
+  assert.equal(stepped.days[0]?.blocks[0]?.sets, 3);
+  assert.deepEqual(stepped.days[0]?.blocks[0]?.reps, [6, 10]);
+  assert.equal(stepped.days[0]?.blocks[1]?.sets, 4);
+  const shifted = shiftCategory(stepped, { dayIndex: 0, blockId: second.id, direction: -1 });
+  assert.equal(shifted.days[0]?.blocks[0]?.id, second.id);
+  assert.deepEqual(shifted.days[0]?.blocks[0]?.reps, [8, 12]);
+  assert.equal(shifted.days[0]?.blocks[0]?.sets, 4);
+  assert.equal(shifted.days[0]?.blocks[1]?.id, first.id);
+  assert.deepEqual(shifted.days[0]?.blocks[1]?.reps, [6, 10]);
+  assert.equal(shifted.days[0]?.blocks[1]?.sets, 3);
+  const removed = removeCategory(shifted, { dayIndex: 0, blockId: second.id });
+  assert.deepEqual(
+    removed.days[0]?.blocks.map((block) => ({ id: block.id, sets: block.sets, reps: [...block.reps] })),
+    [{ id: first.id, sets: 3, reps: [6, 10] }],
+  );
+});
+
+test("rep text keeps integers from 1 through 99 when the low end is first", () => {
+  assert.deepEqual(repRangeFromText("6", "10"), [6, 10]);
+  assert.deepEqual(repRangeFromText(" 8 ", "8"), [8, 8]);
+  assert.deepEqual(repRangeFromText("1", "99"), [1, 99]);
+  assert.equal(repRangeFromText("", "10"), null);
+  assert.equal(repRangeFromText("0", "10"), null);
+  assert.equal(repRangeFromText("6", "100"), null);
+  assert.equal(repRangeFromText("10", "6"), null);
+  assert.deepEqual(repRangeFromText("01", "8"), [1, 8]);
+});
+
+test("a week is a board when days, known categories, distinct block ids, sets, and reps hold", () => {
+  const good = bareWeek(3, (index) =>
+    index === 0
+      ? [placedBlock(flat, 2, "block_1", [6, 8]), placedBlock(incline, 10, "block_2")]
+      : [],
+  );
   const board = boardFromWeek(program, good);
   assert.ok(board);
   assert.deepEqual(boardWeek(board), good);
-  assert.equal(boardFromWeek(program, bareWeek(3, () => [{ categoryId: flat, sets: 1 }])), null);
-  assert.equal(boardFromWeek(program, bareWeek(3, () => [{ categoryId: flat, sets: 11 }])), null);
-  assert.equal(boardFromWeek(program, bareWeek(3, () => [{ categoryId: flat, sets: 2.5 }])), null);
+  const repeated = bareWeek(3, (index) =>
+    index === 0
+      ? [placedBlock(flat, 3, "block_1", [6, 8]), placedBlock(flat, 4, "block_2", [8, 12])]
+      : [],
+  );
+  const repeatedBoard = boardFromWeek(program, repeated);
+  assert.ok(repeatedBoard);
+  assert.deepEqual(boardWeek(repeatedBoard), repeated);
+  assert.equal(boardFromWeek(program, bareWeek(3, () => [placedBlock(flat, 1, "block_1")])), null);
+  assert.equal(boardFromWeek(program, bareWeek(3, () => [placedBlock(flat, 11, "block_1")])), null);
+  assert.equal(boardFromWeek(program, bareWeek(3, () => [placedBlock(flat, 2.5, "block_1")])), null);
   assert.equal(
-    boardFromWeek(program, bareWeek(3, () => [{ categoryId: flat, sets: 3 }, { categoryId: flat, sets: 4 }])),
+    boardFromWeek(program, bareWeek(3, () => [placedBlock(flat, 3, "block_1"), placedBlock(incline, 4, "block_1")])),
     null,
   );
-  assert.equal(boardFromWeek(program, bareWeek(3, () => [{ categoryId: brand("missing_category"), sets: 3 }])), null);
+  assert.equal(boardFromWeek(program, weekWithId(good, "block_0")), null);
+  assert.equal(boardFromWeek(program, weekWithId(good, "nope")), null);
+  assert.equal(boardFromWeek(program, bareWeek(3, () => [placedBlock(flat, 3, "block_1", [0, 10])])), null);
+  assert.equal(boardFromWeek(program, bareWeek(3, () => [placedBlock(flat, 3, "block_1", [1, 100])])), null);
+  assert.equal(boardFromWeek(program, bareWeek(3, () => [placedBlock(flat, 3, "block_1", [10, 6])])), null);
+  assert.equal(boardFromWeek(program, bareWeek(3, () => [placedBlock(flat, 3, "block_1", [6.5, 10])])), null);
+  assert.equal(boardFromWeek(program, bareWeek(3, () => [placedBlock(brand("missing_category"), 3, "block_1")])), null);
   const labeled = bareWeek(3, () => []);
   const renamed = {
     ...labeled,
