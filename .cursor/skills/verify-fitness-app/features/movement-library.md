@@ -24,7 +24,7 @@ Preconditions:
 - No movement is named `暫停臥推` or `窄握臥推`.
 - No gym is named `北區`.
 
-- **Open the library.** Choose `動作庫`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "動作庫"`. The title is `動作庫`, and `胸`, `三頭`, `前三角`, `臀`, `背闊`, `中上背`, `二頭`, `股四`, `腿後`, `側三角`, and `後三角` are visible.
+- **Open the library.** Choose `動作庫`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "動作庫"`. The title is `動作庫`, and `胸`, `三頭`, `前三角`, `臀`, `背闊`, `中上背`, `二頭`, `股四`, `腿後`, `側三角`, `後三角`, and `腹` are visible.
 - **Open chest.** Choose `胸`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "胸"`. The title is `胸`, and `水平推` is visible.
 - **Open the horizontal press category.** Choose `水平推`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "水平推"`. The title is `胸 · 水平推`, `槓鈴臥推` is visible, and `尚無紀錄` is visible. The placeholder `請輸入動作名稱` is absent. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser absent --text "請輸入動作名稱"`. The dock button is `加入動作`.
 - **Open the add form.** Choose `加入動作`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "加入動作"`. The title is `加入動作`. `胸 · 水平推` is visible.

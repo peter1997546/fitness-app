@@ -43,6 +43,10 @@ export const programSource = {
     {
       "id": "rear_delts",
       "label": "後三角"
+    },
+    {
+      "id": "abs",
+      "label": "腹"
     }
   ],
   "categories": [
@@ -342,6 +346,23 @@ export const programSource = {
       "reps": [
         12,
         20
+      ],
+      "rir": [
+        1,
+        2
+      ],
+      "restSec": [
+        60,
+        90
+      ]
+    },
+    {
+      "id": "abs_isolation",
+      "muscleId": "abs",
+      "label": "孤立",
+      "reps": [
+        10,
+        15
       ],
       "rir": [
         1,

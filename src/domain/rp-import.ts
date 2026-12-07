@@ -73,6 +73,7 @@ const CREDIT_PRESETS: readonly {
   { signature: "glutes:500,quads:1000", muscleId: "quads", categoryId: "quad_squat" },
   { signature: "quads:1000", muscleId: "quads", categoryId: "quad_isolation" },
   { signature: "biceps:1000", muscleId: "biceps", categoryId: "biceps_isolation" },
+  { signature: "abs:1000", muscleId: "abs", categoryId: "abs_isolation" },
   { signature: "side_delts:1000", muscleId: "side_delts", categoryId: "side_delt_isolation" },
   { signature: "rear_delts:1000", muscleId: "rear_delts", categoryId: "rear_delt_isolation" },
 ];

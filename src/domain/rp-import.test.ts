@@ -476,6 +476,54 @@ test("the other preset rows and the remaining categorized rows stay on the table
   }
 });
 
+test("an abs exercise with a null category and abs 1000 lands on 腹", () => {
+  const before = initialState(program);
+  const planned = plan(
+    backup([
+      exercise({
+        id: "crunch",
+        name: "  捲腹  ",
+        tags: [{ muscleId: "abs", categoryId: null }],
+        credits: [
+          { muscleId: "quads", milli: 0 },
+          { muscleId: "abs", milli: 1000 },
+        ],
+      }),
+      exercise({
+        id: "half",
+        name: "半腹",
+        tags: [{ muscleId: "abs", categoryId: null }],
+        credits: [{ muscleId: "abs", milli: 500 }],
+      }),
+      exercise({
+        id: "mixed",
+        name: "腹加股",
+        tags: [{ muscleId: "abs", categoryId: null }],
+        credits: [
+          { muscleId: "abs", milli: 1000 },
+          { muscleId: "quads", milli: 1000 },
+        ],
+      }),
+      exercise({
+        id: "tagged",
+        name: "有分類的腹",
+        tags: [{ muscleId: "abs", categoryId: "flexion" }],
+        credits: [{ muscleId: "abs", milli: 1000 }],
+      }),
+    ]),
+  );
+  const movement = movementFor(planned.state, "crunch");
+  assert.deepEqual(planned.skipped, [
+    { name: "半腹", reason: "unmapped" },
+    { name: "腹加股", reason: "unmapped" },
+    { name: "有分類的腹", reason: "unmapped" },
+  ]);
+  assert.equal(movement?.name, "捲腹");
+  assert.equal(movement?.categoryId, "abs_isolation");
+  assert.equal(planned.state.movements.length, before.movements.length + 1);
+  assert.equal(planned.state.rpLinks.length, 1);
+});
+
 test("a missing exercise does not null the manifest", () => {
   const manifest = parseRpManifest(
     backup([
