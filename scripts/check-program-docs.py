@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Check program-design citations and the live muscle list."""
 
 import re
 import sys
