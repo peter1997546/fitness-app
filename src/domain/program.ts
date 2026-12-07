@@ -130,10 +130,9 @@ export function nextBlockId(ids: readonly string[]): BlockId {
 
 export function cleanName(
   input: string,
-): { readonly ok: true; readonly name: string } | { readonly ok: false; readonly reason: "empty_name" | "name_too_long" } {
+): { readonly ok: true; readonly name: string } | { readonly ok: false; readonly reason: "empty_name" } {
   const name = input.trim();
   if (name.length === 0) return { ok: false, reason: "empty_name" };
-  if (name.length > 40) return { ok: false, reason: "name_too_long" };
   return { ok: true, name };
 }
 

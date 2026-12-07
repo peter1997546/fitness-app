@@ -40,5 +40,5 @@ Preconditions:
 - `載入` is hidden for the plan that is already `使用中`.
 - `使用這份課表` does not create a library entry. Loading any saved plan then asks `目前這份還沒存` until `仍要載入` or the active plan is saved.
 - `返回` on the open plan returns to the list. It does not go straight home.
-- Empty, blank, and 41-character names show `請輸入課表名稱` or `名稱太長`.
+- An empty or blank name shows `請輸入課表名稱`. A longer name is stored after trim.
 - Deleting a name removes the library entry and keeps visits. Assert the name is gone and the visit is still in `storage`.

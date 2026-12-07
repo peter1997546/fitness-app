@@ -3,11 +3,11 @@ import type { AppState, CategoryRank, Gym, Movement } from "./session";
 
 export type AddGymResult =
   | { readonly ok: true; readonly state: AppState; readonly gymId: GymId }
-  | { readonly ok: false; readonly reason: "empty_name" | "name_too_long" };
+  | { readonly ok: false; readonly reason: "empty_name" };
 
 export type RenameGymResult =
   | { readonly ok: true; readonly state: AppState }
-  | { readonly ok: false; readonly reason: "unknown_gym" | "empty_name" | "name_too_long" };
+  | { readonly ok: false; readonly reason: "unknown_gym" | "empty_name" };
 
 export type RemoveGymResult =
   | { readonly ok: true; readonly state: AppState }

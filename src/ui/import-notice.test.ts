@@ -13,14 +13,14 @@ test("a clean read has no popup", () => {
   );
 });
 
-test("a long name opens a popup that names the miss", () => {
+test("a skipped name opens a popup that names the miss", () => {
   const notice = importNotice({
     failed: null,
     summary: "讀入 1 個動作、0 間健身房。略過 1 個。",
-    lines: ["這是一個很長的動作名稱 名稱太長"],
+    lines: ["空白 沒有名稱"],
   });
   assert.equal(notice?.title, "讀入沒有完成");
-  assert.match(notice?.body ?? "", /名稱太長/);
+  assert.match(notice?.body ?? "", /沒有名稱/);
   assert.match(notice?.body ?? "", /略過 1 個/);
 });
 

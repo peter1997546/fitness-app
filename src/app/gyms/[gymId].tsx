@@ -48,7 +48,6 @@ export default function GymScreen() {
     const result = renameGym({ gymId: current.id, name: renameValue });
     if (!result.ok) {
       if (result.reason === "empty_name") setRenameMessage("請輸入健身房名稱");
-      else if (result.reason === "name_too_long") setRenameMessage("名稱太長");
       return;
     }
     setRenaming(false);

@@ -31,8 +31,8 @@ export type RpManifest = {
   readonly gyms: readonly RpGym[];
 };
 
-type SkipReason = "skipped_kind" | "ambiguous" | "unmapped" | "name_too_long" | "empty_name";
-type GymSkipReason = "name_too_long" | "empty_name";
+type SkipReason = "skipped_kind" | "ambiguous" | "unmapped" | "empty_name";
+type GymSkipReason = "empty_name";
 
 export type RpImportPlan = {
   readonly state: AppState;

@@ -15,7 +15,6 @@ export function AddMovement({ categoryId, gymId }: { categoryId: CategoryId; gym
     const result = addMovement({ categoryId, name, gymId });
     if (!result.ok) {
       if (result.reason === "empty_name") setMessage("請輸入動作名稱");
-      else if (result.reason === "name_too_long") setMessage("名稱太長");
       return;
     }
     setName("");

@@ -18,7 +18,7 @@ export default function Gyms() {
   function submit() {
     const result = addGym({ name });
     if (!result.ok) {
-      setMessage(result.reason === "empty_name" ? "請輸入健身房名稱" : "名稱太長");
+      setMessage("請輸入健身房名稱");
       return;
     }
     setName("");

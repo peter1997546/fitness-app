@@ -90,7 +90,6 @@ export function MovementDraft({
         const result = addMovement({ categoryId, name, gymId: gymIds[0] ?? null });
         if (!result.ok) {
           if (result.reason === "empty_name") setMessage("請輸入動作名稱");
-          else if (result.reason === "name_too_long") setMessage("名稱太長");
           else setMessage(null);
           return;
         }

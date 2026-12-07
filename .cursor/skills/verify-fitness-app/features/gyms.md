@@ -40,6 +40,6 @@ Preconditions:
 - `使用這間` is the accessible name of every gym's choice. Scope it with `--in-button` and the gym name. After more than one gym exists, an unscoped click fails.
 - The gym name itself is a button. `使用這間` is a sibling, not the name button.
 - `返回` on a region or category inside the gym steps back through that catalog. On the gym title it returns to the gym list. On the list it returns home.
-- Empty and 41-character names show `請輸入健身房名稱` and `名稱太長`. The stored name is trimmed.
+- An empty name shows `請輸入健身房名稱`. A longer name is stored after trim.
 - Deleting a gym does not delete movements or saved sets. The confirmation sentence is the proof of that copy; the movement library is the proof of the remaining exercise.
 - Home shows `這次在 <name>` only while that gym is current and a plan is active. The gym screen itself shows `不限健身房`.
