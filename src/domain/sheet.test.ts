@@ -42,6 +42,14 @@ test("the six day sheet builds one board and a second build matches it", () => {
   assert.deepEqual(setsOf("push_b"), [3, 2, 2, 2, 2, 5]);
   assert.deepEqual(categoriesOf("pull_a"), categoriesOf("pull_b"));
   assert.deepEqual(setsOf("pull_a"), [3, 3, 3, 4, 4, 3]);
+  assert.deepEqual(categoriesOf("legs_a"), [
+    "quad_squat",
+    "glute_lunge",
+    "glute_compound",
+    "quad_isolation",
+    "hamstring_isolation",
+    "abs_isolation",
+  ]);
   assert.deepEqual(setsOf("legs_a"), [2, 2, 3, 2, 2, 4]);
   assert.deepEqual(setsOf("legs_b"), [2, 2, 3, 2, 2, 4]);
   const flat = first?.days[0]?.blocks[0];
