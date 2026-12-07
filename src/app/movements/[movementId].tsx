@@ -1,16 +1,16 @@
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { Image } from "react-native";
 import { isMovementId, type PhotoId } from "../../domain/program";
 import { useTraining } from "../../state/training";
 import { Choice } from "../../ui/choice";
+import { MovementPhoto } from "../../ui/movement-photos";
 import { PeerCell, PeerRow } from "../../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
 import { Stack } from "../../ui/stack";
 import { Surface } from "../../ui/surface";
 import { Text } from "../../ui/text";
-import { deletePhoto, photoUri, writePhoto } from "../../storage/photos";
+import { deletePhoto, writePhoto } from "../../storage/photos";
 
 export default function MovementScreen() {
   const params = useLocalSearchParams<{ movementId?: string | string[] }>();
@@ -127,18 +127,9 @@ function PhotoRow({
   onDown: () => void;
   onDelete: () => void;
 }) {
-  const [missing, setMissing] = useState(false);
   return (
     <Surface>
-      {missing ? (
-        <Text role="body">找不到這張照片</Text>
-      ) : (
-        <Image
-          source={{ uri: photoUri(photoId) }}
-          style={{ width: "100%", aspectRatio: 1 }}
-          onError={() => setMissing(true)}
-        />
-      )}
+      <MovementPhoto photoId={photoId} />
       {showUp ? <BorderButton label="上移" onPress={onUp} /> : null}
       {showDown ? <BorderButton label="下移" onPress={onDown} /> : null}
       <BorderButton label="刪除" onPress={onDelete} />
