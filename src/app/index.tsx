@@ -33,6 +33,7 @@ export default function Home() {
             <BorderButton label="已存課表" onPress={() => router.push({ pathname: "/plans" })} />
           </PeerCell>
         </PeerRow>
+        <BorderButton label="讀入 RP 備份" onPress={() => router.push({ pathname: "/import-rp" })} />
       </Screen>
     );
   }
@@ -77,6 +78,7 @@ export default function Home() {
           <BorderButton label="已存課表" onPress={() => router.push({ pathname: "/plans" })} />
         </PeerCell>
       </PeerRow>
+      <BorderButton label="讀入 RP 備份" onPress={() => router.push({ pathname: "/import-rp" })} />
     </Screen>
   );
 }

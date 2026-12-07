@@ -54,6 +54,7 @@ import {
   type RenameSavedPlanResult,
   type SavePlanResult,
 } from "../domain/session";
+import { planRpImport, rpImportCounts, type RpImportPlan, type RpManifest } from "../domain/rp-import";
 import { toSnapshot } from "../domain/snapshot";
 import { loadTraining, saveTraining } from "../storage/snapshot";
 import { useTheme } from "../ui/theme";
@@ -89,7 +90,16 @@ type Training = {
   loadPlan: (input: { planId: PlanId; replace: boolean }) => LoadPlanResult;
   renameSavedPlan: (input: { planId: PlanId; name: string }) => RenameSavedPlanResult;
   removeSavedPlan: (input: { planId: PlanId }) => RemoveSavedPlanResult;
+  importRp: (manifest: RpManifest) => ImportedRp | null;
   save: () => Promise<void>;
+};
+
+type ImportedRp = {
+  readonly movementCount: number;
+  readonly gymCount: number;
+  readonly photos: RpImportPlan["photos"];
+  readonly skipped: RpImportPlan["skipped"];
+  readonly gymsSkipped: RpImportPlan["gymsSkipped"];
 };
 
 const TrainingContext = createContext<Training | null>(null);
@@ -401,6 +411,24 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     [commitSaved],
   );
 
+  const importRp = useCallback(
+    (manifest: RpManifest): ImportedRp | null => {
+      const current = stateRef.current;
+      if (!current) return null;
+      const plan = planRpImport(program, current, manifest);
+      const counts = rpImportCounts(current, plan.state);
+      commitSaved(plan.state);
+      return {
+        movementCount: counts.movementCount,
+        gymCount: counts.gymCount,
+        photos: plan.photos,
+        skipped: plan.skipped,
+        gymsSkipped: plan.gymsSkipped,
+      };
+    },
+    [commitSaved],
+  );
+
   if (!state) return <View style={{ flex: 1, backgroundColor: theme.color.canvas }} />;
 
   const value: Training = {
@@ -427,6 +455,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     loadPlan,
     renameSavedPlan,
     removeSavedPlan,
+    importRp,
     save,
   };
 
