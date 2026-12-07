@@ -35,6 +35,7 @@ import {
   editSet as editSetInState,
   loadPlan as loadPlanInState,
   markSavedVisits,
+  storedVisits,
   movePhoto as movePhotoInState,
   openVisit as openVisitInState,
   removeMovement as removeMovementFromState,
@@ -98,6 +99,7 @@ type Training = {
 type ImportedRp = {
   readonly movementCount: number;
   readonly gymCount: number;
+  readonly logCount: number;
   readonly photos: RpImportPlan["photos"];
   readonly skipped: RpImportPlan["skipped"];
   readonly gymsSkipped: RpImportPlan["gymsSkipped"];
@@ -110,13 +112,7 @@ function snapshotText(state: AppState): string {
 }
 
 function withoutUnsavedVisits(saved: AppState, next: AppState): AppState {
-  const savedById = new Map(saved.visits.map((visit) => [visit.id, visit]));
-  const visits = next.visits.flatMap((visit) => {
-    const prior = savedById.get(visit.id);
-    if (!prior) return [];
-    if (JSON.stringify(prior.slots) !== JSON.stringify(visit.slots)) return [prior];
-    return [visit];
-  });
+  const visits = storedVisits(saved, next);
   if (visits.length === next.visits.length && visits.every((visit, index) => visit === next.visits[index])) {
     return next;
   }
@@ -422,6 +418,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       return {
         movementCount: counts.movementCount,
         gymCount: counts.gymCount,
+        logCount: counts.logCount,
         photos: plan.photos,
         skipped: plan.skipped,
         gymsSkipped: plan.gymsSkipped,

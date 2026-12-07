@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
+import { formatTrainingDate } from "./format";
 import { addGym, moveInRank, setMembership } from "./gym";
+import { placedWeek } from "./placed-week";
 import { isCategoryId, isMovementId, loadProgram, type CategoryId, type MovementId } from "./program";
 import { parseRpManifest, planRpImport, rpImportCounts, type RpImportPlan, type RpManifest } from "./rp-import";
-import { addPhoto, addMovement, initialState, removeMovement, type AppState } from "./session";
+import {
+  addPhoto,
+  addMovement,
+  adoptPlan,
+  findVisit,
+  initialState,
+  movementProgress,
+  openVisit,
+  peakBefore,
+  removeMovement,
+  type AppState,
+} from "./session";
+import { parseSnapshot, toSnapshot } from "./snapshot";
 
 const program = loadProgram(programSource);
 const chestPress = { muscleId: "chest", categoryId: "horizontal_press" };
@@ -14,8 +28,12 @@ const chestCredits = [
   { muscleId: "triceps", milli: 500 },
 ];
 
-function backup(exercises: readonly unknown[], gyms: readonly unknown[] = []): unknown {
-  return { format: 1, exercises, gyms, program: [], slots: [], logs: [], ranks: [], savedPrograms: [] };
+function backup(
+  exercises: readonly unknown[],
+  gyms: readonly unknown[] = [],
+  logs: readonly unknown[] = [],
+): unknown {
+  return { format: 1, exercises, gyms, program: [], slots: [], logs, ranks: [], savedPrograms: [] };
 }
 
 function exercise(input: {
@@ -542,6 +560,361 @@ test("format other than 1 returns null", () => {
   assert.equal(parseRpManifest({ format: 1, exercises: {}, gyms: [] }), null);
   assert.equal(parseRpManifest({ format: 1, exercises: [], gyms: null }), null);
   assert.equal(parseRpManifest(null), null);
+});
+
+function chestExercise(id = "press", name = "自訂平推"): unknown {
+  return exercise({ id, name, tags: [chestPress], credits: chestCredits });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function localDay(ms: number): string {
+  const date = new Date(ms);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+test("a kg log becomes that movement's latest session", () => {
+  const recordedAt = Date.UTC(2026, 5, 15, 12, 0, 0);
+  const planned = plan(
+    backup(
+      [chestExercise()],
+      [],
+      [
+        {
+          rowId: 9,
+          exerciseId: "press",
+          rangeName: "ignored",
+          recordedAt,
+          sets: [
+            { setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" },
+            { setIndex: 2, reps: 6, weightHundredths: 8050, unit: "kg" },
+            { setIndex: 3, reps: 5, weightHundredths: 8010, unit: "kg" },
+          ],
+        },
+      ],
+    ),
+  );
+  const movement = movementFor(planned.state, "press");
+  if (!movement) throw new Error("movement");
+  assert.deepEqual(movementProgress(planned.state, movement.id), {
+    trainingDate: localDay(recordedAt),
+    sets: [
+      { index: 0, weight: 80, reps: 8 },
+      { index: 1, weight: 80.5, reps: 6 },
+      { index: 2, weight: 80.1, reps: 5 },
+    ],
+  });
+  const visit = planned.state.visits[0];
+  assert.equal(visit?.id, "visit_1");
+  assert.equal(visit?.rpLogId, "9");
+  assert.equal(visit?.planId, "plan_legacy_six_day");
+  assert.equal(visit?.weekId, "six_day");
+  assert.equal(visit?.dayId, "rp_log");
+  assert.equal(visit?.updatedAt, new Date(recordedAt).toISOString());
+  assert.deepEqual(visit?.slots[0]?.rows, [
+    { weight: "80", reps: "8" },
+    { weight: "80.5", reps: "6" },
+    { weight: "80.1", reps: "5" },
+  ]);
+});
+
+test("a later log wins over an earlier one and an undated log does not", () => {
+  const earlier = Date.UTC(2026, 5, 15, 12, 0, 0);
+  const later = Date.UTC(2026, 5, 16, 12, 0, 0);
+  const planned = plan(
+    backup(
+      [chestExercise()],
+      [],
+      [
+        {
+          rowId: 1,
+          exerciseId: "press",
+          recordedAt: null,
+          sets: [{ setIndex: 1, reps: 12, weightHundredths: 10000, unit: "kg" }],
+        },
+        {
+          rowId: 3,
+          exerciseId: "press",
+          recordedAt: later,
+          sets: [{ setIndex: 1, reps: 5, weightHundredths: 9000, unit: "kg" }],
+        },
+        {
+          rowId: 2,
+          exerciseId: "press",
+          recordedAt: earlier,
+          sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
+        },
+      ],
+    ),
+  );
+  const movement = movementFor(planned.state, "press");
+  if (!movement) throw new Error("movement");
+  assert.deepEqual(movementProgress(planned.state, movement.id), {
+    trainingDate: localDay(later),
+    sets: [{ index: 0, weight: 90, reps: 5 }],
+  });
+  assert.deepEqual(
+    planned.state.visits.map((visit) => visit.rpLogId),
+    ["1", "2", "3"],
+  );
+});
+
+test("an undated log exposes 1970-01-01 and reads as previously recorded", () => {
+  const planned = plan(
+    backup(
+      [chestExercise()],
+      [],
+      [
+        {
+          rowId: 4,
+          exerciseId: "press",
+          recordedAt: null,
+          sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
+        },
+      ],
+    ),
+  );
+  const movement = movementFor(planned.state, "press");
+  if (!movement) throw new Error("movement");
+  const progress = movementProgress(planned.state, movement.id);
+  assert.equal(progress?.trainingDate, "1970-01-01");
+  assert.equal(formatTrainingDate(progress?.trainingDate ?? ""), "先前記下的");
+  assert.equal(planned.state.visits[0]?.updatedAt, "1970-01-01T00:00:00.000Z");
+});
+
+test("100.00 lb shows as weight 45.36", () => {
+  const planned = plan(
+    backup(
+      [chestExercise()],
+      [],
+      [
+        {
+          rowId: 1,
+          exerciseId: "press",
+          recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+          sets: [{ setIndex: 1, reps: 8, weightHundredths: 10000, unit: "lb" }],
+        },
+      ],
+    ),
+  );
+  const movement = movementFor(planned.state, "press");
+  if (!movement) throw new Error("movement");
+  assert.equal(planned.state.visits[0]?.slots[0]?.rows[0]?.weight, "45.36");
+  assert.deepEqual(movementProgress(planned.state, movement.id)?.sets, [{ index: 0, weight: 45.36, reps: 8 }]);
+});
+
+test("a legacy log with top-level reps and weight is set 1", () => {
+  const planned = plan(
+    backup(
+      [chestExercise()],
+      [],
+      [
+        {
+          rowId: 1,
+          exerciseId: "press",
+          recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+          reps: 8,
+          weightHundredths: 8000,
+        },
+      ],
+    ),
+  );
+  const movement = movementFor(planned.state, "press");
+  if (!movement) throw new Error("movement");
+  assert.deepEqual(planned.state.visits[0]?.slots[0]?.rows, [{ weight: "80", reps: "8" }]);
+  assert.deepEqual(movementProgress(planned.state, movement.id)?.sets, [{ index: 0, weight: 80, reps: 8 }]);
+});
+
+test("set indexes 1 and 3 leave index 1 empty", () => {
+  const planned = plan(
+    backup(
+      [chestExercise()],
+      [],
+      [
+        {
+          rowId: 1,
+          exerciseId: "press",
+          recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+          sets: [
+            { setIndex: 3, reps: 6, weightHundredths: 7000, unit: "kg" },
+            { setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" },
+          ],
+        },
+      ],
+    ),
+  );
+  const movement = movementFor(planned.state, "press");
+  if (!movement) throw new Error("movement");
+  assert.deepEqual(planned.state.visits[0]?.slots[0]?.rows, [
+    { weight: "80", reps: "8" },
+    { weight: "", reps: "" },
+    { weight: "70", reps: "6" },
+  ]);
+  assert.deepEqual(movementProgress(planned.state, movement.id)?.sets, [
+    { index: 0, weight: 80, reps: 8 },
+    { index: 2, weight: 70, reps: 6 },
+  ]);
+});
+
+test("a log for an unmapped exercise adds no visit", () => {
+  const planned = plan(
+    backup(
+      [exercise({ id: "nope", name: "對不上", tags: [] })],
+      [],
+      [
+        {
+          rowId: 1,
+          exerciseId: "nope",
+          recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+          sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
+        },
+      ],
+    ),
+  );
+  assert.equal(planned.state.visits.length, 0);
+  assert.equal(planned.skipped.find((item) => item.name === "對不上")?.reason, "unmapped");
+});
+
+test("a manifest with no logs key still imports the exercise", () => {
+  const exercises = [chestExercise()];
+  const planned = plan({ format: 1, exercises, gyms: [] });
+  assert.equal(movementFor(planned.state, "press")?.name, "自訂平推");
+  assert.equal(planned.state.visits.length, 0);
+  const weird = plan({ format: 1, exercises, gyms: [], logs: { rowId: 1 } });
+  assert.equal(movementFor(weird.state, "press")?.name, "自訂平推");
+  assert.equal(weird.state.visits.length, 0);
+});
+
+test("a second import of the same manifest adds no visit", () => {
+  const raw = backup(
+    [chestExercise()],
+    [],
+    [
+      {
+        rowId: 1,
+        exerciseId: "press",
+        recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+        sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
+      },
+    ],
+  );
+  const before = initialState(program);
+  const first = plan(raw, before);
+  const second = planRpImport(program, first.state, manifestFrom(raw));
+  assert.equal(first.state.visits.length, 1);
+  assert.equal(rpImportCounts(before, first.state).logCount, 1);
+  assert.equal(second.state.visits.length, 1);
+  assert.equal(rpImportCounts(first.state, second.state).logCount, 0);
+});
+
+test("a history visit with more sets than a block round-trips and does not import again", () => {
+  const raw = backup(
+    [chestExercise()],
+    [],
+    [
+      {
+        rowId: 6,
+        exerciseId: "press",
+        recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+        sets: [1, 2, 3, 4].map((setIndex) => ({
+          setIndex,
+          reps: 8,
+          weightHundredths: 8000,
+          unit: "kg",
+        })),
+      },
+    ],
+  );
+  const planned = plan(raw);
+  const movement = movementFor(planned.state, "press");
+  if (!movement) throw new Error("movement");
+  const peak = movementProgress(planned.state, movement.id);
+  assert.equal(peak?.sets.length, 4);
+  const roundTrip = parseSnapshot(toSnapshot(planned.state), program);
+  assert.deepEqual(movementProgress(roundTrip, movement.id), peak);
+  assert.equal(roundTrip.visits[0]?.slots[0]?.rows.length, 4);
+  const again = planRpImport(program, roundTrip, manifestFrom(raw));
+  assert.equal(again.state.visits.length, roundTrip.visits.length);
+  assert.equal(rpImportCounts(roundTrip, again.state).logCount, 0);
+  const stored: unknown = JSON.parse(JSON.stringify(toSnapshot(planned.state)));
+  if (!isRecord(stored) || !Array.isArray(stored.visits) || !isRecord(stored.visits[0])) throw new Error("snapshot");
+  assert.equal(stored.visits[0].rpLogId, "6");
+  stored.visits[0].rpLogId = "nope";
+  const broken = parseSnapshot(stored, program);
+  assert.equal(broken.visits[0]?.rpLogId, undefined);
+  assert.deepEqual(movementProgress(broken, movement.id), peak);
+  delete stored.visits[0].rpLogId;
+  assert.deepEqual(movementProgress(parseSnapshot(stored, program), movement.id), peak);
+});
+
+test("two stored visits that share one rp log id keep the first", () => {
+  const planned = plan(
+    backup(
+      [chestExercise()],
+      [],
+      [
+        {
+          rowId: 2,
+          exerciseId: "press",
+          recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+          sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
+        },
+      ],
+    ),
+  );
+  const stored: unknown = JSON.parse(JSON.stringify(toSnapshot(planned.state)));
+  if (!isRecord(stored) || !Array.isArray(stored.visits) || !isRecord(stored.visits[0])) throw new Error("snapshot");
+  stored.visits = [stored.visits[0], { ...stored.visits[0], id: "visit_2" }];
+  const parsed = parseSnapshot(stored, program);
+  assert.equal(parsed.visits.length, 1);
+  assert.equal(parsed.visits[0]?.id, "visit_1");
+  assert.equal(parsed.visits[0]?.rpLogId, "2");
+});
+
+test("findVisit for an adopted day does not return the history visit", () => {
+  const week = placedWeek(program, 4);
+  const upper = week.days.find((day) => day.id === "upper_a");
+  if (!upper) throw new Error("day");
+  const opened = openVisit(adoptPlan(initialState(program), { week }), {
+    dayId: upper.id,
+    today: "2026-12-04",
+    now: "2026-12-04T08:00:00.000Z",
+  });
+  if (!opened.ok) throw new Error(opened.reason);
+  const recordedAt = Date.UTC(2026, 5, 15, 12, 0, 0);
+  const planned = planRpImport(
+    program,
+    opened.state,
+    manifestFrom(
+      backup(
+        [chestExercise()],
+        [],
+        [
+          {
+            rowId: 5,
+            exerciseId: "press",
+            recordedAt,
+            sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
+          },
+        ],
+      ),
+    ),
+  );
+  const history = planned.state.visits.find((visit) => visit.rpLogId === "5");
+  const movement = movementFor(planned.state, "press");
+  if (!movement) throw new Error("movement");
+  assert.equal(history?.id, "visit_2");
+  assert.deepEqual(peakBefore(planned.state, { movementId: movement.id, excludingVisitId: opened.visitId }), [
+    { index: 0, weight: 80, reps: 8 },
+  ]);
+  assert.equal(findVisit(planned.state, { dayId: upper.id, today: localDay(recordedAt) }), null);
+  assert.equal(findVisit(planned.state, { dayId: upper.id, today: "2026-12-04" })?.id, opened.visitId);
+  const blockIds = week.days.flatMap((day) => day.blocks.map((block) => block.id));
+  assert.equal(blockIds.includes(history?.slots[0]?.blockId ?? "block_1"), false);
 });
 
 test("removing a linked movement drops that rp link", () => {

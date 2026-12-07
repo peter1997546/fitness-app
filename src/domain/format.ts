@@ -16,6 +16,11 @@ export function formatRest(range: Range): string {
   return `休息 ${lo} 到 ${hi} 秒`;
 }
 
+export function formatTrainingDate(trainingDate: string): string {
+  if (trainingDate === "1970-01-01") return "先前記下的";
+  return trainingDate;
+}
+
 export function formatPeak(sets: readonly PositionalSet[]): string {
   const ordered = [...sets].sort((left, right) => left.index - right.index);
   return ordered

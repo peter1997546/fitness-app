@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { formatPeak } from "../../domain/format";
+import { formatPeak, formatTrainingDate } from "../../domain/format";
 import { categoryLabel, type MovementId } from "../../domain/program";
 import { movementProgress, type Movement } from "../../domain/session";
 import { useTraining } from "../../state/training";
@@ -94,7 +94,7 @@ export default function Movements() {
                 <Text role="body">{progress ? formatPeak(progress.sets) : "尚無紀錄"}</Text>
                 {progress ? (
                   <Text role="caption" tone="secondary">
-                    {progress.trainingDate}
+                    {formatTrainingDate(progress.trainingDate)}
                   </Text>
                 ) : null}
                 <PeerRow>

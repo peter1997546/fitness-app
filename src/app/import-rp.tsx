@@ -111,7 +111,7 @@ export default function ImportRp() {
         ...applied.gymsSkipped.map((item) => `健身房名稱不讀入：${item.name}`),
         ...missedPhotos.map((fileName) => `照片沒讀入：${fileName}`),
       ];
-      const nextSummary = `讀入 ${applied.movementCount} 個動作、${applied.gymCount} 間健身房。略過 ${nextLines.length} 個。`;
+      const nextSummary = `讀入 ${applied.movementCount} 個動作、${applied.gymCount} 間健身房、${applied.logCount} 筆紀錄。略過 ${nextLines.length} 個。`;
       setSummary(nextSummary);
       setLines(nextLines);
       setNotice(importNotice({ failed: null, summary: nextSummary, lines: nextLines }));
@@ -126,7 +126,7 @@ export default function ImportRp() {
         <Stack gap="md">
           <Text role="largeTitle">讀入 RP 備份</Text>
           <Text role="body">
-            選擇手機上的 rp-fitness-backup.zip。這個畫面讀備份裡的動作、健身房和照片。
+            選擇手機上的 rp-fitness-backup.zip。這個畫面讀備份裡的動作、健身房、照片和訓練紀錄。
           </Text>
           <PrimaryButton label="選擇備份" onPress={() => void pick()} />
           {summary ? <Text role="body">{summary}</Text> : null}
