@@ -53,6 +53,8 @@ export type Movement = {
   readonly photoIds: readonly PhotoId[];
 };
 
+export type RpLink = { readonly rpId: string; readonly movementId: MovementId };
+
 export type Gym = {
   readonly id: GymId;
   readonly name: string;
@@ -83,6 +85,7 @@ export type AppState = {
   readonly gyms: readonly Gym[];
   readonly ranks: readonly CategoryRank[];
   readonly movements: readonly Movement[];
+  readonly rpLinks: readonly RpLink[];
   readonly visits: readonly Visit[];
 };
 
@@ -150,6 +153,7 @@ export function initialState(program: Program): AppState {
       gymIds: [],
       photoIds: [],
     })),
+    rpLinks: [],
     visits: [],
   };
 }
@@ -278,6 +282,7 @@ export function removeMovement(state: AppState, input: { movementId: MovementId 
       ...state,
       movements: state.movements.filter((item) => item.id !== input.movementId),
       ranks: ranksDroppingMovement(state.ranks, input.movementId),
+      rpLinks: state.rpLinks.filter((link) => link.movementId !== input.movementId),
     },
   };
 }
@@ -635,7 +640,7 @@ function nextPhotoId(state: AppState): PhotoId {
   return nextCountedId("photo", ids, isPhotoId);
 }
 
-function nextUserMovementId(movements: readonly Movement[]): MovementId {
+export function nextUserMovementId(movements: readonly Movement[]): MovementId {
   let max = 0;
   for (const movement of movements) {
     const match = /^user_([1-9][0-9]*)$/.exec(movement.id);
