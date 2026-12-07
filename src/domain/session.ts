@@ -330,7 +330,21 @@ export function peakBefore(
   state: AppState,
   input: { movementId: MovementId; excludingVisitId: VisitId },
 ): readonly PositionalSet[] {
-  return winningPeak(state, input.movementId, input.excludingVisitId)?.sets ?? [];
+  const bestByIndex = new Map<number, Recency & { readonly set: PositionalSet }>();
+  for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
+    const visit = state.visits[visitIndex];
+    if (!visit || visit.id === input.excludingVisitId) continue;
+    for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+      const log = visit.slots[slotIndex];
+      if (!log || log.movementId !== input.movementId) continue;
+      for (const set of completedSets(log.rows)) {
+        const candidate = { updatedAt: visit.updatedAt, visitIndex, slotIndex, set };
+        const current = bestByIndex.get(set.index);
+        if (!current || betterSet(candidate, current)) bestByIndex.set(set.index, candidate);
+      }
+    }
+  }
+  return [...bestByIndex.values()].map((item) => item.set).sort((left, right) => left.index - right.index);
 }
 
 export function latestPeak(state: AppState, movementId: MovementId): readonly PositionalSet[] {
@@ -429,6 +443,15 @@ function winningPeak(
   }
   if (!best) return null;
   return { trainingDate: best.trainingDate, sets: best.sets };
+}
+
+function betterSet(
+  candidate: Recency & { readonly set: PositionalSet },
+  best: Recency & { readonly set: PositionalSet },
+): boolean {
+  if (candidate.set.weight !== best.set.weight) return candidate.set.weight > best.set.weight;
+  if (candidate.set.reps !== best.set.reps) return candidate.set.reps > best.set.reps;
+  return laterThan(candidate, best);
 }
 
 function completedSets(rows: readonly SetRow[]): PositionalSet[] {

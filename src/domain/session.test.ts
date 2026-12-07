@@ -509,6 +509,87 @@ test("editSet on the current visit does not change peakBefore", () => {
   assert.deepEqual(rowsOf(state, first.visitId)[0], { weight: "80", reps: "8" });
 });
 
+function mixedPull(): { state: AppState; visitId: VisitId } {
+  let state = adoptPlan(initialState(program), planFor(3));
+  const lat = movementNamed(state, "高位下拉");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
+  const other = dayLabeled(4, "上肢 B");
+  const first = mustOpen(
+    openVisit(state, { dayId: full.id, today: "2026-12-01", now: "2026-12-01T08:00:00.000Z" }),
+  );
+  state = chooseMovement(program, first.state, {
+    visitId: first.visitId,
+    blockId: pullBlockId(first.state, first.visitId),
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: first.visitId,
+    blockId: pullBlockId(state, first.visitId),
+    index: 0,
+    weight: "80",
+    reps: "8",
+  });
+  state = editSet(state, {
+    visitId: first.visitId,
+    blockId: pullBlockId(state, first.visitId),
+    index: 1,
+    weight: "60",
+    reps: "10",
+  });
+  state = adoptPlan(state, planFor(4));
+  const second = mustOpen(
+    openVisit(state, { dayId: upper.id, today: "2026-12-02", now: "2026-12-02T08:00:00.000Z" }),
+  );
+  state = chooseMovement(program, second.state, {
+    visitId: second.visitId,
+    blockId: pullBlockId(second.state, second.visitId),
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: second.visitId,
+    blockId: pullBlockId(state, second.visitId),
+    index: 0,
+    weight: "80",
+    reps: "10",
+  });
+  state = editSet(state, {
+    visitId: second.visitId,
+    blockId: pullBlockId(state, second.visitId),
+    index: 1,
+    weight: "50",
+    reps: "12",
+  });
+  const third = mustOpen(
+    openVisit(state, { dayId: other.id, today: "2026-12-03", now: "2026-12-03T08:00:00.000Z" }),
+  );
+  return { state: third.state, visitId: third.visitId };
+}
+
+test("peakBefore keeps the heavier set at each index when visits disagree", () => {
+  const mixed = mixedPull();
+  const lat = movementNamed(mixed.state, "高位下拉");
+  assert.deepEqual(peakBefore(mixed.state, { movementId: lat.id, excludingVisitId: mixed.visitId }), [
+    { index: 0, weight: 80, reps: 10 },
+    { index: 1, weight: 60, reps: 10 },
+  ]);
+});
+
+test("chooseMovement seeds each set from that per-index peak", () => {
+  const mixed = mixedPull();
+  const lat = movementNamed(mixed.state, "高位下拉");
+  const state = chooseMovement(program, mixed.state, {
+    visitId: mixed.visitId,
+    blockId: pullBlockId(mixed.state, mixed.visitId),
+    movementId: lat.id,
+  });
+  assert.deepEqual(rowsOf(state, mixed.visitId), [
+    { weight: "80", reps: "10" },
+    { weight: "60", reps: "10" },
+    { weight: "", reps: "" },
+  ]);
+});
+
 test("an empty row does not create a peak", () => {
   let state = adoptPlan(initialState(program), planFor(4));
   const lat = movementNamed(state, "高位下拉");
