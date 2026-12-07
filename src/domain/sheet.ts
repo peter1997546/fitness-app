@@ -89,7 +89,7 @@ export const sixDaySheet: PlanSheet = {
     dayBlocks("pull_a", pullBlocks),
     dayBlocks("legs_a", [
       ["quad_squat", 2],
-      ["quad_squat", 2],
+      ["glute_lunge", 2],
       ["glute_compound", 3],
       ["quad_isolation", 2],
       ["hamstring_isolation", 2],
