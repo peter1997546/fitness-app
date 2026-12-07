@@ -1,4 +1,5 @@
 import { compareMovements } from "./gym";
+import { boardFromWeek, type ManualBoard } from "./placement";
 import {
   category,
   cleanName,
@@ -13,6 +14,7 @@ import {
   isVisitId,
   isWeekId,
   nextBlockId,
+  weekIdForDayCount,
   type Block,
   type BlockId,
   type CategoryId,
@@ -136,6 +138,7 @@ export function toSnapshot(state: AppState) {
       photoIds: [...movement.photoIds],
     })),
     rpLinks: state.rpLinks.map((link) => ({ rpId: link.rpId, movementId: link.movementId })),
+    draft: snapshotDraft(state.draft),
     visits: state.visits.map((visit) => {
       const stored = {
         id: visit.id,
@@ -180,6 +183,7 @@ function parseVersion3(input: Record<string, unknown>, program: Program): AppSta
     movements,
     rpLinks: parseRpLinks(input.rpLinks, movements),
     visits: parseVisitsV3(input.visits, program, movements, plan, library),
+    draft: parseDraft(input.draft, program),
   };
 }
 
@@ -213,6 +217,7 @@ function migrateLegacy(legacy: { plan: PlanBody | null; movements: Movement[]; v
     ranks: [],
     movements: legacy.movements.map((movement) => ({ ...movement, gymIds: emptyGyms, photoIds: emptyPhotos })),
     rpLinks: [],
+    draft: null,
     visits: legacy.visits.map((visit) => ({
       ...visit,
       planId: plan && visit.weekId === plan.week.id ? plan.id : legacyPlanId(visit.weekId),
@@ -693,6 +698,36 @@ function takeBlockId(ids: string[]): BlockId {
   const id = nextBlockId(ids);
   ids.push(id);
   return id;
+}
+
+function snapshotDraft(draft: ManualBoard | null) {
+  if (!draft) return null;
+  return {
+    dayCount: draft.dayCount,
+    days: draft.days.map((dayPlan) => ({
+      id: dayPlan.id,
+      label: dayPlan.label,
+      blocks: dayPlan.blocks.map((block) => ({
+        id: block.id,
+        categoryId: block.categoryId,
+        sets: block.sets,
+        reps: [block.reps[0], block.reps[1]],
+      })),
+    })),
+  };
+}
+
+function parseDraft(value: unknown, program: Program): ManualBoard | null {
+  if (!isRecord(value)) return null;
+  const dayCount = value.dayCount;
+  if (dayCount !== 3 && dayCount !== 4 && dayCount !== 5 && dayCount !== 6) return null;
+  const week = parseStoredWeek(
+    { id: weekIdForDayCount(dayCount), dayCount, days: value.days },
+    program,
+    true,
+  );
+  if (!week) return null;
+  return boardFromWeek(program, week);
 }
 
 function snapshotPlan(plan: Plan | null) {

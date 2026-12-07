@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
 import { placedWeek } from "../domain/placed-week";
+import { addCategory, emptyBoard } from "../domain/placement";
 import { isMuscleId, loadProgram, type BlockId, type CategoryId, type DayCount, type Week } from "../domain/program";
 import { catalogRegions, regionIdForCategory, type RegionId } from "./catalog";
 import {
@@ -22,6 +23,7 @@ import {
   retreat,
   selectDay,
   showForward,
+  stepForDraft,
   type ManualStep,
 } from "./manual-flow";
 
@@ -245,4 +247,17 @@ test("chest offers its three variants", () => {
     offeredCategories(program, opened.board, 0, muscle("chest")).map((item) => item.id),
     ["chest_horizontal", "chest_incline", "chest_isolation"],
   );
+});
+
+test("a stored board opens on day one and back leaves the screen", () => {
+  const chest = program.categories.find((item) => item.id === "chest_horizontal");
+  if (!chest) throw new Error("chest");
+  const board = addCategory(program, emptyBoard(program, 6), { dayIndex: 0, categoryId: chest.id });
+  const step = stepForDraft(board);
+  assert.equal(step.kind, "board");
+  if (step.kind !== "board") return;
+  assert.equal(step.dayIndex, 0);
+  assert.equal(step.fromDays, false);
+  assert.equal(retreat(step), null);
+  assert.equal(step.board.days[0]?.blocks[0]?.categoryId, chest.id);
 });

@@ -22,6 +22,11 @@ export default function Home() {
           自己排這週要練的種類。進場再選動作。
         </Text>
         <PrimaryButton label="排課表" onPress={() => router.push({ pathname: "/manual" })} />
+        <BorderButton
+          label="載入六日課表"
+          testID="load-six-day"
+          onPress={() => router.push({ pathname: "/manual", params: { load: "six" } })}
+        />
         <PeerRow>
           <PeerCell>
             <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
@@ -67,6 +72,11 @@ export default function Home() {
         ))}
       </PeerRow>
       <BorderButton label="調整課表" onPress={() => router.push({ pathname: "/manual" })} />
+      <BorderButton
+        label="載入六日課表"
+        testID="load-six-day"
+        onPress={() => router.push({ pathname: "/manual", params: { load: "six" } })}
+      />
       <PeerRow>
         <PeerCell>
           <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />

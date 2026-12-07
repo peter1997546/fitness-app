@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { programSource } from "../data/program";
 import { addGym } from "./gym";
 import { placedWeek } from "./placed-week";
+import { addCategory, emptyBoard } from "./placement";
 import { loadProgram, type Day, type DayCount, type VisitId } from "./program";
 import {
   addMovement,
@@ -13,6 +14,7 @@ import {
   openVisit,
   removeMovement,
   savePlan,
+  setDraft,
   type AppState,
   type OpenVisitResult,
   type PlanBody,
@@ -588,4 +590,22 @@ test("a stored block without an id or reps loads a stable id and the category re
   assert.equal(written[1]?.id, "block_4");
   assert.deepEqual(written[1]?.reps, [6, 10]);
   assert.deepEqual(parseSnapshot(jsonOf(once), program).plan?.week, once.plan?.week);
+});
+
+test("a draft round-trips and a broken draft is dropped", () => {
+  const chest = program.categories.find((item) => item.id === "chest_horizontal");
+  if (!chest) throw new Error("chest");
+  const board = addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: chest.id });
+  const state = setDraft(adoptPlan(initialState(program), planFor(4)), board);
+  assert.deepEqual(parseSnapshot(toSnapshot(state), program).draft, board);
+  const raw = jsonOf(state);
+  const missing = { ...raw };
+  delete missing.draft;
+  const kept = parseSnapshot(missing, program);
+  assert.equal(kept.draft, null);
+  assert.equal(kept.plan?.id, state.plan?.id);
+  const broken = parseSnapshot({ ...raw, draft: { dayCount: 9, days: [] } }, program);
+  assert.equal(broken.draft, null);
+  assert.equal(broken.plan?.id, state.plan?.id);
+  assert.equal(broken.movements.length, state.movements.length);
 });

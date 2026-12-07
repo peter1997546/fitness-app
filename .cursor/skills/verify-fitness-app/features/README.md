@@ -45,3 +45,4 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Movement library](./movement-library.md) covers region and category browsing, adding a movement, and removal.
 - [Gyms](./gyms.md) covers adding a gym, choosing it, renaming it, and deleting it.
 - [Saved plans](./saved-plans.md) covers the library list, rename, delete, and replacing an unsaved active plan.
+- [Six-day sheet](./six-day-sheet.md) covers loading the bundled six-day board without replacing the active plan until it is adopted.

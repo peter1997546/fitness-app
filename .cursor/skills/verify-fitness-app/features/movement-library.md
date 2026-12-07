@@ -46,5 +46,6 @@ Preconditions:
 - A name of spaces is empty and shows `請輸入動作名稱`. A longer name is stored after trim.
 - A movement card shows that movement's photos in stored order. The first photo is the front photo. A missing file says `找不到這張照片`.
 - The name, chosen gyms, and chosen photos are saved when `加入` succeeds. That step does not use the log screen's `儲存` button. The caption lists the selected gyms in the order they were turned on.
+- With no gyms, a category says `排名需要一間健身房` and lists every movement. With gyms, a `Choice` per gym starts on the current gym, or the first gym when none is current. Members of that gym are listed in that gym's rank. `上移` and `下移` call that rank and are absent at the ends. Movements that are not members sit under `不在這間` and have no rank buttons. The choice does not change the current gym.
 - `加入照片` on the add form and on the editor asks for the photo library. On this web harness the permission is not granted, the screen does not say `無法加入照片`, and no photo is stored. Do not treat that click as a completed photo add.
 - Seeded names such as `槓鈴臥推` are already present. Adding the same visible name creates another movement. Assert the new name, not a count of one.

@@ -21,6 +21,7 @@ import {
   removeMovement,
   renameSavedPlan,
   savePlan,
+  setDraft,
   storedVisits,
   type AppState,
   type Movement,
@@ -81,6 +82,7 @@ test("fresh state has no plan", () => {
   assert.deepEqual(state.gyms, []);
   assert.deepEqual(state.ranks, []);
   assert.deepEqual(state.visits, []);
+  assert.equal(state.draft, null);
   assert.equal(
     state.movements.every((item) => item.gymIds.length === 0 && item.photoIds.length === 0),
     true,
@@ -715,4 +717,66 @@ test("save, load, and rename keep a plan", () => {
   if (!renamed.ok) throw new Error(renamed.reason);
   assert.equal(renamed.state.library[0]?.name, "新手排");
   assert.equal(renamed.state.plan?.week.id, "four_day");
+});
+
+function chestBoard() {
+  return addCategory(program, emptyBoard(program, 3), {
+    dayIndex: 0,
+    categoryId: categoryNamed("chest_horizontal"),
+  });
+}
+
+test("an equal draft write keeps the state and adopting that board clears the draft", () => {
+  const board = chestBoard();
+  const drafted = setDraft(initialState(program), board);
+  assert.equal(drafted.draft, board);
+  const copy = {
+    dayCount: board.dayCount,
+    days: board.days.map((dayPlan) => ({
+      id: dayPlan.id,
+      label: dayPlan.label,
+      blocks: dayPlan.blocks.map((block) => ({
+        id: block.id,
+        categoryId: block.categoryId,
+        sets: block.sets,
+        reps: [block.reps[0], block.reps[1]] as const,
+      })),
+    })),
+  };
+  assert.equal(setDraft(drafted, copy), drafted);
+  const week = boardWeek(board);
+  if (!week) throw new Error("week");
+  const adopted = adoptPlan(drafted, { week });
+  assert.equal(adopted.draft, null);
+  assert.equal(adopted.plan?.week.days[0]?.blocks[0]?.sets, 3);
+});
+
+test("saving clears a draft, reloading the active plan keeps one, and loading another plan drops it", () => {
+  const board = chestBoard();
+  const week = boardWeek(board);
+  if (!week) throw new Error("week");
+  const drafted = setDraft(initialState(program), board);
+  const failed = savePlan(drafted, { name: " ", overwrite: false, plan: { week } });
+  assert.equal(failed.ok, false);
+  assert.equal(drafted.draft, board);
+  const saved = savePlan(drafted, { name: "甲", overwrite: false, plan: { week } });
+  if (!saved.ok) throw new Error(saved.reason);
+  assert.equal(saved.state.draft, null);
+  const edited = setDraft(saved.state, board);
+  const reloaded = loadPlan(edited, { planId: saved.planId, replace: false });
+  if (!reloaded.ok) throw new Error(reloaded.reason);
+  assert.equal(reloaded.state, edited);
+  const otherBoard = addCategory(program, emptyBoard(program, 4), {
+    dayIndex: 0,
+    categoryId: categoryNamed("lat_vertical"),
+  });
+  const otherWeek = boardWeek(otherBoard);
+  if (!otherWeek) throw new Error("other");
+  const other = savePlan(reloaded.state, { name: "乙", overwrite: false, plan: { week: otherWeek } });
+  if (!other.ok) throw new Error(other.reason);
+  const withDraft = setDraft(other.state, board);
+  const loaded = loadPlan(withDraft, { planId: saved.planId, replace: false });
+  if (!loaded.ok) throw new Error(loaded.reason);
+  assert.equal(loaded.state.draft, null);
+  assert.equal(loaded.state.plan?.id, saved.planId);
 });

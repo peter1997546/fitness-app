@@ -23,6 +23,7 @@ import {
   type WeekId,
 } from "./program";
 import { ranksAfterJoin, ranksDroppingMovement } from "./gym";
+import type { ManualBoard } from "./placement";
 
 export type SetRow = {
   readonly weight: string;
@@ -90,6 +91,7 @@ export type AppState = {
   readonly movements: readonly Movement[];
   readonly rpLinks: readonly RpLink[];
   readonly visits: readonly Visit[];
+  readonly draft: ManualBoard | null;
 };
 
 export type OpenVisitResult =
@@ -158,12 +160,18 @@ export function initialState(program: Program): AppState {
     })),
     rpLinks: [],
     visits: [],
+    draft: null,
   };
 }
 
 export function adoptPlan(state: AppState, plan: PlanBody): AppState {
-  if (state.plan && samePlanBody(state.plan, plan)) return state;
-  return { ...state, plan: { id: nextPlanId(state), week: plan.week } };
+  if (state.plan && samePlanBody(state.plan, plan)) return dropDraft(state);
+  return { ...state, plan: { id: nextPlanId(state), week: plan.week }, draft: null };
+}
+
+export function setDraft(state: AppState, draft: ManualBoard | null): AppState {
+  if (sameDraft(state.draft, draft)) return state;
+  return { ...state, draft };
 }
 
 export function findVisit(state: AppState, input: { dayId: DayId; today: string }): Visit | null {
@@ -477,6 +485,21 @@ function sameWeek(left: Week, right: Week): boolean {
   });
 }
 
+function dropDraft(state: AppState): AppState {
+  if (state.draft === null) return state;
+  return { ...state, draft: null };
+}
+
+function sameDraft(left: ManualBoard | null, right: ManualBoard | null): boolean {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  if (left.dayCount !== right.dayCount || left.days.length !== right.days.length) return false;
+  return left.days.every((dayPlan, index) => {
+    const other = right.days[index];
+    return other !== undefined && sameDay(dayPlan, other);
+  });
+}
+
 function sameDay(left: Day, right: Day): boolean {
   if (left.id !== right.id || left.label !== right.label || left.blocks.length !== right.blocks.length) return false;
   return left.blocks.every((block, index) => {
@@ -493,6 +516,15 @@ function sameDay(left: Day, right: Day): boolean {
 }
 
 export function savePlan(
+  state: AppState,
+  input: { name: string; overwrite: boolean; plan: PlanBody },
+): SavePlanResult {
+  const saved = saveNamedPlan(state, input);
+  if (!saved.ok) return saved;
+  return { ok: true, state: dropDraft(saved.state), planId: saved.planId };
+}
+
+function saveNamedPlan(
   state: AppState,
   input: { name: string; overwrite: boolean; plan: PlanBody },
 ): SavePlanResult {
@@ -550,7 +582,7 @@ export function loadPlan(state: AppState, input: { planId: PlanId; replace: bool
   if (unsaved && !input.replace) return { ok: false, reason: "unsaved_active" };
   return {
     ok: true,
-    state: { ...state, plan: { id: entry.id, week: entry.week } },
+    state: { ...state, plan: { id: entry.id, week: entry.week }, draft: null },
   };
 }
 

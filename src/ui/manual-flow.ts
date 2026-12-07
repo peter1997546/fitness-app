@@ -20,6 +20,10 @@ export type ManualStep =
   | { kind: "category"; board: ManualBoard; dayIndex: number; fromDays: boolean; regionId: RegionId }
   | { kind: "review"; board: ManualBoard; week: Week; fromDays: boolean };
 
+export function stepForDraft(draft: ManualBoard): ManualStep {
+  return { kind: "board", board: draft, dayIndex: 0, fromDays: false };
+}
+
 export function openManual(program: Program, seed: Week | null): ManualStep {
   if (seed) {
     const board = boardFromWeek(program, seed);
