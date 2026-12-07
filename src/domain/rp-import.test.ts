@@ -287,6 +287,17 @@ test("a seed with the same trimmed name and category gets the link", () => {
   assert.equal(rpImportCounts(before, planned.state).gymCount, 0);
 });
 
+test("a gym with no deprecatedIds still grants membership", () => {
+  const planned = plan(
+    backup(
+      [exercise({ id: "press", name: "自訂平推", tags: [chestPress] })],
+      [{ id: "home", name: "北館", exerciseIds: ["press"] }],
+    ),
+  );
+  assert.deepEqual(movementFor(planned.state, "press")?.gymIds, ["gym_1"]);
+  assert.deepEqual(planned.gymsSkipped, []);
+});
+
 test("a deprecated gym does not add membership and a gym name over 40 is skipped", () => {
   const before = initialState(program);
   const longName = "館".repeat(41);

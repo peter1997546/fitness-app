@@ -434,12 +434,14 @@ function parseGym(value: unknown): RpGym | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== "string" || value.id.length === 0) return null;
   if (typeof value.name !== "string") return null;
-  if (!Array.isArray(value.exerciseIds) || !Array.isArray(value.deprecatedIds)) return null;
+  if (!Array.isArray(value.exerciseIds)) return null;
+  const deprecatedIds = value.deprecatedIds === undefined ? [] : value.deprecatedIds;
+  if (!Array.isArray(deprecatedIds)) return null;
   return {
     id: value.id,
     name: value.name,
     exerciseIds: parseStrings(value.exerciseIds),
-    deprecatedIds: parseStrings(value.deprecatedIds),
+    deprecatedIds: parseStrings(deprecatedIds),
   };
 }
 
