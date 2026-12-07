@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
-import { designProgram, makeBrief } from "../domain/design";
-import { isSlotId, loadProgram, type CategoryId, type DayCount, type Program } from "../domain/program";
-import { regionIdForCategory } from "./catalog";
+import { placedWeek } from "../domain/placed-week";
+import { isMuscleId, loadProgram, type CategoryId, type DayCount, type Week } from "../domain/program";
+import { regionIdForCategory, type RegionId } from "./catalog";
 import {
   adjustSets,
   changeDays,
@@ -25,6 +25,11 @@ import {
 
 const program = loadProgram(programSource);
 
+function muscle(id: string): RegionId {
+  if (!isMuscleId(id)) throw new Error(id);
+  return id;
+}
+
 function categoryNamed(id: string): CategoryId {
   const found = program.categories.find((item) => item.id === id);
   if (!found) throw new Error(id);
@@ -36,17 +41,8 @@ function boardStep(step: ManualStep): Extract<ManualStep, { kind: "board" }> {
   return step;
 }
 
-function designedWeek(dayCount: DayCount) {
-  const made = makeBrief({
-    dayCount,
-    recovery: dayCount === 5 || dayCount === 6 ? "good" : "ordinary",
-    priority: ["lats", "side_delts"],
-    maintain: ["calves"],
-  });
-  if (!made.ok) throw new Error("invalid_brief");
-  const designed = designProgram(made.brief);
-  if (!designed.ok) throw new Error("needs_good_recovery");
-  return designed.week;
+function designedWeek(dayCount: DayCount): Week {
+  return placedWeek(program, dayCount);
 }
 
 test("a missing seed opens days, and a readable week opens the board", () => {
@@ -130,23 +126,23 @@ test("placing an offered category stays on that region and a foreign category do
   const dayTwo = selectDay(board, 1);
   const regions = openRegions(dayTwo);
   assert.equal(regions.kind, "region");
-  const chest = openCategories(program, regions, regionIdForCategory(categoryNamed("flat_press")));
+  const chest = openCategories(program, regions, regionIdForCategory(program, categoryNamed("chest_horizontal")));
   assert.equal(chest.kind, "category");
   if (chest.kind !== "category") return;
-  assert.equal(placeCategory(program, chest, categoryNamed("squat")), chest);
-  const placed = placeCategory(program, chest, categoryNamed("flat_press"));
+  assert.equal(placeCategory(program, chest, categoryNamed("quad_squat")), chest);
+  const placed = placeCategory(program, chest, categoryNamed("chest_horizontal"));
   assert.equal(placed.kind, "category");
   if (placed.kind !== "category") return;
   assert.equal(placed.regionId, "chest");
   assert.deepEqual(
-    placed.board.days[1]?.blocks.map((block) => `${block.slotId}:${block.sets}`),
-    ["horizontal_press:3"],
+    placed.board.days[1]?.blocks.map((block) => `${block.categoryId}:${block.sets}`),
+    ["chest_horizontal:3"],
   );
   assert.equal(
-    offeredCategories(program, placed.board, placed.dayIndex, "chest").some((item) => item.id === "flat_press"),
+    offeredCategories(program, placed.board, placed.dayIndex, muscle("chest")).some((item) => item.id === "chest_horizontal"),
     false,
   );
-  assert.equal(placeCategory(program, placed, categoryNamed("flat_press")), placed);
+  assert.equal(placeCategory(program, placed, categoryNamed("chest_horizontal")), placed);
   const region = retreat(placed);
   const again = region && retreat(region);
   assert.equal(again?.kind, "board");
@@ -157,7 +153,7 @@ test("placing an offered category stays on that region and a foreign category do
 });
 
 function placeOnBoard(step: Extract<ManualStep, { kind: "board" }>, categoryId: CategoryId) {
-  const placed = placeCategory(program, openCategories(program, openRegions(step), "chest"), categoryId);
+  const placed = placeCategory(program, openCategories(program, openRegions(step), muscle("chest")), categoryId);
   const region = retreat(placed);
   const board = region && retreat(region);
   if (!board || board.kind !== "board") throw new Error(categoryId);
@@ -166,8 +162,8 @@ function placeOnBoard(step: Extract<ManualStep, { kind: "board" }>, categoryId: 
 
 test("sets, order, and remove on the board follow the placement rules", () => {
   const start = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
-  const flat = categoryNamed("flat_press");
-  const incline = categoryNamed("incline_press");
+  const flat = categoryNamed("chest_horizontal");
+  const incline = categoryNamed("chest_incline");
   const step = placeOnBoard(placeOnBoard(start, flat), incline);
   assert.equal(showForward(step), true);
   const once = boardStep(adjustSets(step, flat, -1));
@@ -176,28 +172,28 @@ test("sets, order, and remove on the board follow the placement rules", () => {
   assert.equal(boardStep(adjustSets(down, flat, -1)).board.days[0]?.blocks[0]?.sets, 2);
   const moved = boardStep(moveCategory(step, incline, -1));
   assert.deepEqual(
-    moved.board.days[0]?.blocks.map((block) => block.slotId),
-    ["incline_press", "horizontal_press"],
+    moved.board.days[0]?.blocks.map((block) => block.categoryId),
+    ["chest_incline", "chest_horizontal"],
   );
   assert.deepEqual(
-    boardStep(moveCategory(moved, incline, -1)).board.days[0]?.blocks.map((block) => block.slotId),
-    ["incline_press", "horizontal_press"],
+    boardStep(moveCategory(moved, incline, -1)).board.days[0]?.blocks.map((block) => block.categoryId),
+    ["chest_incline", "chest_horizontal"],
   );
   const removed = boardStep(dropCategory(moved, flat));
   assert.deepEqual(
-    removed.board.days[0]?.blocks.map((block) => block.slotId),
-    ["incline_press"],
+    removed.board.days[0]?.blocks.map((block) => block.categoryId),
+    ["chest_incline"],
   );
   assert.deepEqual(
-    boardStep(dropCategory(removed, flat)).board.days[0]?.blocks.map((block) => block.slotId),
-    ["incline_press"],
+    boardStep(dropCategory(removed, flat)).board.days[0]?.blocks.map((block) => block.categoryId),
+    ["chest_incline"],
   );
 });
 
 test("a day that already holds every category offers no region", () => {
   let step = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   for (const category of program.categories) {
-    const placed = placeCategory(program, openCategories(program, openRegions(step), regionIdForCategory(category.id)), category.id);
+    const placed = placeCategory(program, openCategories(program, openRegions(step), regionIdForCategory(program, category.id)), category.id);
     if (placed.kind !== "category") throw new Error(category.id);
     step = { kind: "board", board: placed.board, dayIndex: placed.dayIndex, fromDays: placed.fromDays };
   }
@@ -206,13 +202,10 @@ test("a day that already holds every category offers no region", () => {
   assert.equal(showForward(openRegions(step)), false);
 });
 
-test("a category with two slots is not offered", () => {
-  const press = program.slots.find((item) => item.id === "horizontal_press");
-  const extra = "flat_press_extra";
-  if (!press || !isSlotId(extra)) throw new Error("slot");
-  const doubled: Program = { ...program, slots: [...program.slots, { ...press, id: extra }] };
-  const opened = boardStep(forward(doubled, chooseDayCount(openManual(doubled, null), 3)) ?? openManual(doubled, null));
-  const chest = offeredCategories(doubled, opened.board, 0, "chest").map((item) => item.id);
-  assert.equal(chest.includes(categoryNamed("flat_press")), false);
-  assert.equal(chest.includes(categoryNamed("incline_press")), true);
+test("chest offers its three variants until they are placed", () => {
+  const opened = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
+  assert.deepEqual(
+    offeredCategories(program, opened.board, 0, muscle("chest")).map((item) => item.id),
+    ["chest_horizontal", "chest_incline", "chest_isolation"],
+  );
 });

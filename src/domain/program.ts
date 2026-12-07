@@ -1,34 +1,32 @@
 export type CategoryId = string & { readonly __brand: "CategoryId" };
+export type MuscleId = string & { readonly __brand: "MuscleId" };
 export type MovementId = string & { readonly __brand: "MovementId" };
-export type SlotId = string & { readonly __brand: "SlotId" };
 export type DayId = string & { readonly __brand: "DayId" };
 export type VisitId = string & { readonly __brand: "VisitId" };
 export type GymId = string & { readonly __brand: "GymId" };
 export type PhotoId = string & { readonly __brand: "PhotoId" };
 export type PlanId = string & { readonly __brand: "PlanId" };
 export type WeekId = "three_day" | "four_day" | "five_day" | "six_day";
-export type Role = "compound" | "isolation";
 export type Bias = "match" | "shifted";
 export type Range = readonly [number, number];
 export type DayCount = 3 | 4 | 5 | 6;
 
-export type Category = {
-  readonly id: CategoryId;
+export type Muscle = {
+  readonly id: MuscleId;
   readonly label: string;
 };
 
-export type Slot = {
-  readonly id: SlotId;
-  readonly bucket: string;
-  readonly role: Role;
-  readonly categoryId: CategoryId;
+export type Category = {
+  readonly id: CategoryId;
+  readonly muscleId: MuscleId;
+  readonly label: string;
   readonly reps: Range;
   readonly rir: Range;
   readonly restSec: Range;
 };
 
 export type Block = {
-  readonly slotId: SlotId;
+  readonly categoryId: CategoryId;
   readonly sets: number;
 };
 
@@ -52,8 +50,8 @@ export type SeedMovement = {
 };
 
 export type Program = {
+  readonly muscles: readonly Muscle[];
   readonly categories: readonly Category[];
-  readonly slots: readonly Slot[];
   readonly weeks: readonly Week[];
   readonly seedMovements: readonly SeedMovement[];
 };
@@ -66,11 +64,11 @@ export function isCategoryId(value: string): value is CategoryId {
   return isSnakeId(value);
 }
 
-export function isMovementId(value: string): value is MovementId {
+export function isMuscleId(value: string): value is MuscleId {
   return isSnakeId(value);
 }
 
-export function isSlotId(value: string): value is SlotId {
+export function isMovementId(value: string): value is MovementId {
   return isSnakeId(value);
 }
 
@@ -197,13 +195,13 @@ function parseCategoryId(value: unknown): CategoryId {
   return value;
 }
 
-function parseMovementId(value: unknown): MovementId {
-  if (typeof value !== "string" || !isMovementId(value)) bad("movement");
+function parseMuscleId(value: unknown): MuscleId {
+  if (typeof value !== "string" || !isMuscleId(value)) bad("muscle");
   return value;
 }
 
-function parseSlotId(value: unknown): SlotId {
-  if (typeof value !== "string" || !isSlotId(value)) bad("slot");
+function parseMovementId(value: unknown): MovementId {
+  if (typeof value !== "string" || !isMovementId(value)) bad("movement");
   return value;
 }
 
@@ -222,11 +220,6 @@ function parseDayCount(value: unknown): DayCount {
   return bad("day count");
 }
 
-function parseRole(value: unknown): Role {
-  if (value === "compound" || value === "isolation") return value;
-  return bad("role");
-}
-
 function parseBias(value: unknown): Bias {
   if (value === "match" || value === "shifted") return value;
   return bad("bias");
@@ -237,29 +230,28 @@ function claim(seen: Set<string>, id: string, label: string): void {
   seen.add(id);
 }
 
-function parseCategories(value: unknown): Category[] {
+function parseMuscles(value: unknown): Muscle[] {
   const seen = new Set<string>();
-  return parseList(value, "categories").map((item) => {
-    const raw = parseObject(item, ["id", "label"], "category");
-    const id = parseCategoryId(raw.id);
-    claim(seen, id, "category");
-    return { id, label: parseLabel(raw.label, "category label") };
+  return parseList(value, "muscles").map((item) => {
+    const raw = parseObject(item, ["id", "label"], "muscle");
+    const id = parseMuscleId(raw.id);
+    claim(seen, id, "muscle");
+    return { id, label: parseLabel(raw.label, "muscle label") };
   });
 }
 
-function parseSlots(value: unknown, categoryIds: ReadonlySet<string>): Slot[] {
+function parseCategories(value: unknown, muscleIds: ReadonlySet<string>): Category[] {
   const seen = new Set<string>();
-  return parseList(value, "slots").map((item) => {
-    const raw = parseObject(item, ["id", "bucket", "role", "categoryId", "reps", "rir", "restSec"], "slot");
-    const id = parseSlotId(raw.id);
-    claim(seen, id, "slot");
-    const categoryId = parseCategoryId(raw.categoryId);
-    if (!categoryIds.has(categoryId)) bad("slot category");
+  return parseList(value, "categories").map((item) => {
+    const raw = parseObject(item, ["id", "muscleId", "label", "reps", "rir", "restSec"], "category");
+    const id = parseCategoryId(raw.id);
+    claim(seen, id, "category");
+    const muscleId = parseMuscleId(raw.muscleId);
+    if (!muscleIds.has(muscleId)) bad("category muscle");
     return {
       id,
-      bucket: parseLabel(raw.bucket, "bucket"),
-      role: parseRole(raw.role),
-      categoryId,
+      muscleId,
+      label: parseLabel(raw.label, "category label"),
       reps: parseRange(raw.reps, "reps"),
       rir: parseRange(raw.rir, "rir"),
       restSec: parseRange(raw.restSec, "rest"),
@@ -267,18 +259,18 @@ function parseSlots(value: unknown, categoryIds: ReadonlySet<string>): Slot[] {
   });
 }
 
-function parseBlocks(value: unknown, slotIds: ReadonlySet<string>): Block[] {
+function parseBlocks(value: unknown, categoryIds: ReadonlySet<string>): Block[] {
   const seen = new Set<string>();
   return parseList(value, "blocks").map((item) => {
-    const raw = parseObject(item, ["slotId", "sets"], "block");
-    const slotId = parseSlotId(raw.slotId);
-    if (!slotIds.has(slotId)) bad("block slot");
-    claim(seen, slotId, "block");
-    return { slotId, sets: parsePositiveInt(raw.sets, "sets") };
+    const raw = parseObject(item, ["categoryId", "sets"], "block");
+    const categoryId = parseCategoryId(raw.categoryId);
+    if (!categoryIds.has(categoryId)) bad("block category");
+    claim(seen, categoryId, "block");
+    return { categoryId, sets: parsePositiveInt(raw.sets, "sets") };
   });
 }
 
-function parseDays(value: unknown, slotIds: ReadonlySet<string>): Day[] {
+function parseDays(value: unknown, categoryIds: ReadonlySet<string>): Day[] {
   const seen = new Set<string>();
   return parseList(value, "days").map((item) => {
     const raw = parseObject(item, ["id", "label", "blocks"], "day");
@@ -287,7 +279,7 @@ function parseDays(value: unknown, slotIds: ReadonlySet<string>): Day[] {
     return {
       id,
       label: parseLabel(raw.label, "day label"),
-      blocks: parseBlocks(raw.blocks, slotIds),
+      blocks: parseBlocks(raw.blocks, categoryIds),
     };
   });
 }
@@ -300,13 +292,13 @@ function finishWeek(dayCount: DayCount, days: readonly Day[]): Week {
   return { id: "six_day", dayCount, days };
 }
 
-function parseWeeks(value: unknown, slotIds: ReadonlySet<string>): Week[] {
+function parseWeeks(value: unknown, categoryIds: ReadonlySet<string>): Week[] {
   const seen = new Set<string>();
   const weeks = parseList(value, "weeks").map((item) => {
     const raw = parseObject(item, ["id", "dayCount", "days"], "week");
     const id = parseWeekId(raw.id);
     const dayCount = parseDayCount(raw.dayCount);
-    const week = finishWeek(dayCount, parseDays(raw.days, slotIds));
+    const week = finishWeek(dayCount, parseDays(raw.days, categoryIds));
     if (week.id !== id) bad("week id");
     claim(seen, week.id, "week");
     return week;
@@ -333,15 +325,15 @@ function parseSeedMovements(value: unknown, categoryIds: ReadonlySet<string>): S
 }
 
 export function loadProgram(input: unknown): Program {
-  const root = parseObject(input, ["categories", "slots", "weeks", "seedMovements"], "program");
-  const categories = parseCategories(root.categories);
+  const root = parseObject(input, ["muscles", "categories", "weeks", "seedMovements"], "program");
+  const muscles = parseMuscles(root.muscles);
+  const muscleIds = new Set<string>(muscles.map((item) => item.id));
+  const categories = parseCategories(root.categories, muscleIds);
   const categoryIds = new Set<string>(categories.map((item) => item.id));
-  const slots = parseSlots(root.slots, categoryIds);
-  const slotIds = new Set<string>(slots.map((item) => item.id));
   return {
+    muscles,
     categories,
-    slots,
-    weeks: parseWeeks(root.weeks, slotIds),
+    weeks: parseWeeks(root.weeks, categoryIds),
     seedMovements: parseSeedMovements(root.seedMovements, categoryIds),
   };
 }
@@ -357,12 +349,14 @@ export function day(program: Program, input: { weekId: WeekId; dayId: DayId }): 
   return found ?? null;
 }
 
-export function slot(program: Program, input: { slotId: SlotId }): Slot | null {
-  return program.slots.find((item) => item.id === input.slotId) ?? null;
+export function category(program: Program, input: { categoryId: CategoryId }): Category | null {
+  return program.categories.find((item) => item.id === input.categoryId) ?? null;
 }
 
 export function categoryLabel(program: Program, input: { categoryId: CategoryId }): string {
-  const found = program.categories.find((item) => item.id === input.categoryId);
+  const found = category(program, input);
   if (!found) throw new Error("unknown category");
-  return found.label;
+  const muscle = program.muscles.find((item) => item.id === found.muscleId);
+  if (!muscle) throw new Error("unknown muscle");
+  return `${muscle.label} · ${found.label}`;
 }

@@ -100,7 +100,7 @@ Buttons and fields used by the map:
 | `screen-back` | The `返回` control. On a wizard it steps back in the screen; on the first step it leaves the route |
 | `screen-dock` | The dock under the scroll view |
 | `day-link-<dayId>` | Home `開始` for that day. The empty-priority 3-day plan uses `day-link-full_a` for `第1天` / `全身 A` |
-| `slot-<slotId>` | A category row on the day. `slot-vertical_pull` is `肩內收垂直拉` |
+| `category-<categoryId>` | A category row on the day. `category-lat_vertical` is `背闊 · 垂直拉` |
 | `movement-<movementId>` | A choice in the log picker. `movement-lat_pulldown` is `高位下拉` |
 | `set-weight-<index>`, `set-reps-<index>` | The set fields. Index 0 is `第1組` |
 | `save-log` | The log dock button. Its visible label is `儲存`, then `已儲存` |
@@ -155,7 +155,7 @@ node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs cleanup
 
 Browser actions: `open`, `click`, `fill`, `value`, `selected`, `see`, `absent`, `reload`, `url`, `snapshot`, `screenshot`, `clearance`.
 
-`clearance --min 48` measures one control and fails when its bottom edge is closer than that many pixels to the viewport bottom. `scripts/check-dock-clearance.sh` opens the schedule review screen and runs it on `使用這份課表`. CI runs that script. A passing `screenPadding` unit test is not a substitute.
+`clearance --min 48` measures one control and fails when its bottom edge is closer than that many pixels to the viewport bottom. `scripts/check-dock-clearance.sh` opens the manual review screen and runs it on `使用這份課表`. CI runs that script. A passing `screenPadding` unit test is not a substitute.
 
 Exit code `0` is success. Doctor prints `ok=true` or exits `1`. A failed browser command prints the URL, the visible text, the button names, and the test ids to stderr.
 

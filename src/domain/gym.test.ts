@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
-import { designProgram, makeBrief } from "./design";
+import { placedWeek } from "./placed-week";
 import {
   addGym,
   moveInRank,
@@ -10,7 +10,7 @@ import {
   setCurrentGym,
   setMembership,
 } from "./gym";
-import { loadProgram, type DayCount } from "./program";
+import { isCategoryId, loadProgram, type CategoryId, type DayCount } from "./program";
 import {
   addMovement,
   adoptPlan,
@@ -26,17 +26,13 @@ import {
 
 const program = loadProgram(programSource);
 
-function planFor(dayCount: DayCount, priority: readonly string[] = ["lats", "side_delts"]): PlanBody {
-  const made = makeBrief({
-    dayCount,
-    recovery: dayCount === 5 || dayCount === 6 ? "good" : "ordinary",
-    priority,
-    maintain: ["calves"],
-  });
-  if (!made.ok) throw new Error("invalid_brief");
-  const designed = designProgram(made.brief);
-  if (!designed.ok) throw new Error("needs_good_recovery");
-  return { brief: made.brief, week: designed.week };
+function planFor(dayCount: DayCount, categoryId: CategoryId = categoryNamed("lat_vertical")): PlanBody {
+  return { week: placedWeek(program, dayCount, { categoryId }) };
+}
+
+function categoryNamed(id: string): CategoryId {
+  if (!isCategoryId(id)) throw new Error(id);
+  return id;
 }
 
 function stateOf(result: { ok: true; state: AppState } | { ok: false; reason: string }): AppState {
@@ -46,7 +42,7 @@ function stateOf(result: { ok: true; state: AppState } | { ok: false; reason: st
 
 test("two saved 4-day plans keep both names and do not share a visit", () => {
   const planA = planFor(4);
-  const planB = planFor(4, ["chest", "side_delts"]);
+  const planB = planFor(4, categoryNamed("chest_horizontal"));
   const upper = planA.week.days.find((item) => item.label === "上肢 A");
   if (!upper) throw new Error("day");
   assert.equal(

@@ -28,7 +28,7 @@ export default function Movements() {
     );
   }
 
-  const prior = retreatCatalog(step);
+  const prior = retreatCatalog(step, program);
 
   function onRemove(movementId: MovementId) {
     const result = removeMovement({ movementId });
@@ -55,7 +55,7 @@ export default function Movements() {
       <Text role="largeTitle">{titleFor(step, program)}</Text>
       {step.kind === "region" ? (
         <FillBoard>
-          {catalogRegions(program.categories).map((region) => (
+          {catalogRegions(program).map((region) => (
             <Surface key={region.id} fill onPress={() => setStep({ kind: "category", regionId: region.id })}>
               <Text role="title">{region.label}</Text>
             </Surface>
@@ -64,7 +64,7 @@ export default function Movements() {
       ) : null}
       {step.kind === "category" ? (
         <PeerRow>
-          {categoriesIn(program.categories, step.regionId).map((category) => (
+          {categoriesIn(program, step.regionId).map((category) => (
             <PeerCell key={category.id}>
               <Surface onPress={() => setStep({ kind: "detail", categoryId: category.id })}>
                 <Text role="title">{category.label}</Text>
@@ -123,7 +123,7 @@ function titleFor(
   program: Parameters<typeof categoryLabel>[0],
 ): string {
   if (step.kind === "region") return "動作庫";
-  if (step.kind === "category") return regionLabel(step.regionId);
+  if (step.kind === "category") return regionLabel(program, step.regionId);
   return categoryLabel(program, { categoryId: step.categoryId });
 }
 

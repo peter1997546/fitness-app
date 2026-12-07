@@ -1,13 +1,12 @@
-import { schedulableBuckets, type Brief, type SchedulableBucket } from "./design";
 import { completedInRow, formatWeight, type PositionalSet } from "./entry";
 import {
+  category,
   cleanName,
   isMovementId,
   isPhotoId,
   isPlanId,
   isVisitId,
   nextCountedId,
-  slot,
   type Bias,
   type Block,
   type CategoryId,
@@ -18,7 +17,6 @@ import {
   type PhotoId,
   type PlanId,
   type Program,
-  type SlotId,
   type VisitId,
   type Week,
   type WeekId,
@@ -31,7 +29,7 @@ export type SetRow = {
 };
 
 export type VisitSlot = {
-  readonly slotId: SlotId;
+  readonly categoryId: CategoryId;
   readonly movementId: MovementId | null;
   readonly rows: readonly SetRow[];
 };
@@ -67,7 +65,6 @@ export type CategoryRank = {
 };
 
 export type PlanBody = {
-  readonly brief: Brief | null;
   readonly week: Week;
 };
 
@@ -159,7 +156,7 @@ export function initialState(program: Program): AppState {
 
 export function adoptPlan(state: AppState, plan: PlanBody): AppState {
   if (state.plan && samePlanBody(state.plan, plan)) return state;
-  return { ...state, plan: { id: nextPlanId(state), brief: plan.brief, week: plan.week } };
+  return { ...state, plan: { id: nextPlanId(state), week: plan.week } };
 }
 
 export function findVisit(state: AppState, input: { dayId: DayId; today: string }): Visit | null {
@@ -190,7 +187,7 @@ export function openVisit(
     trainingDate: input.today,
     updatedAt: input.now,
     slots: dayPlan.blocks.map((block) => ({
-      slotId: block.slotId,
+      categoryId: block.categoryId,
       movementId: null,
       rows: blankRows(block.sets),
     })),
@@ -205,26 +202,26 @@ export function openVisit(
 export function chooseMovement(
   program: Program,
   state: AppState,
-  input: { visitId: VisitId; slotId: SlotId; movementId: MovementId },
+  input: { visitId: VisitId; categoryId: CategoryId; movementId: MovementId },
 ): AppState {
   const movement = state.movements.find((item) => item.id === input.movementId);
   if (!movement) return state;
-  const programSlot = slot(program, { slotId: input.slotId });
-  if (!programSlot || programSlot.categoryId !== movement.categoryId) return state;
-  return replaceSlot(state, input.visitId, input.slotId, (visit, log) => {
+  const found = category(program, { categoryId: input.categoryId });
+  if (!found || found.id !== movement.categoryId) return state;
+  return replaceSlot(state, input.visitId, input.categoryId, (visit, log) => {
     if (log.movementId === input.movementId) return log;
-    const block = blockOnActivePlan(state, visit, input.slotId);
+    const block = blockOnActivePlan(state, visit, input.categoryId);
     if (!block) return log;
     const peak = peakBefore(state, { movementId: input.movementId, excludingVisitId: visit.id });
-    return { slotId: log.slotId, movementId: input.movementId, rows: rowsFromPeak(block.sets, peak) };
+    return { categoryId: log.categoryId, movementId: input.movementId, rows: rowsFromPeak(block.sets, peak) };
   });
 }
 
 export function editSet(
   state: AppState,
-  input: { visitId: VisitId; slotId: SlotId; index: number; weight: string; reps: string },
+  input: { visitId: VisitId; categoryId: CategoryId; index: number; weight: string; reps: string },
 ): AppState {
-  return replaceSlot(state, input.visitId, input.slotId, (_visit, log) => {
+  return replaceSlot(state, input.visitId, input.categoryId, (_visit, log) => {
     if (!Number.isInteger(input.index) || input.index < 0 || input.index >= log.rows.length) return log;
     const current = log.rows[input.index];
     if (!current || (current.weight === input.weight && current.reps === input.reps)) return log;
@@ -316,9 +313,9 @@ export function movementProgress(
   return winningPeak(state, movementId, null);
 }
 
-export function lastMovementForSlot(
+export function lastMovementForCategory(
   state: AppState,
-  input: { slotId: SlotId; excludingVisitId: VisitId },
+  input: { categoryId: CategoryId; excludingVisitId: VisitId },
 ): MovementId | null {
   let best: (Recency & { readonly movementId: MovementId }) | null = null;
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
@@ -326,7 +323,7 @@ export function lastMovementForSlot(
     if (!visit || visit.id === input.excludingVisitId) continue;
     for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
       const log = visit.slots[slotIndex];
-      if (!log || log.slotId !== input.slotId || log.movementId === null) continue;
+      if (!log || log.categoryId !== input.categoryId || log.movementId === null) continue;
       const candidate = {
         updatedAt: visit.updatedAt,
         visitIndex,
@@ -408,7 +405,7 @@ function blankRows(sets: number): SetRow[] {
 function replaceSlot(
   state: AppState,
   visitId: VisitId,
-  slotId: SlotId,
+  categoryId: CategoryId,
   update: (visit: Visit, log: VisitSlot) => VisitSlot,
 ): AppState {
   let changed = false;
@@ -416,7 +413,7 @@ function replaceSlot(
     if (visit.id !== visitId) return visit;
     let slotChanged = false;
     const slots = visit.slots.map((log) => {
-      if (log.slotId !== slotId) return log;
+      if (log.categoryId !== categoryId) return log;
       const next = update(visit, log);
       if (next !== log) slotChanged = true;
       return next;
@@ -433,30 +430,16 @@ function dayOnPlan(plan: Plan, dayId: DayId): Day | null {
   return plan.week.days.find((item) => item.id === dayId) ?? null;
 }
 
-function blockOnActivePlan(state: AppState, visit: Visit, slotId: SlotId): Block | null {
+function blockOnActivePlan(state: AppState, visit: Visit, categoryId: CategoryId): Block | null {
   const plan = state.plan;
   if (!plan || plan.id !== visit.planId) return null;
   const dayPlan = dayOnPlan(plan, visit.dayId);
   if (!dayPlan) return null;
-  return dayPlan.blocks.find((item) => item.slotId === slotId) ?? null;
+  return dayPlan.blocks.find((item) => item.categoryId === categoryId) ?? null;
 }
 
 export function samePlanBody(left: PlanBody, right: PlanBody): boolean {
-  if (left.brief === null || right.brief === null) {
-    return left.brief === right.brief && sameWeek(left.week, right.week);
-  }
-  return sameBrief(left.brief, right.brief) && sameWeek(left.week, right.week);
-}
-
-function sameBrief(left: Brief, right: Brief): boolean {
-  if (left.dayCount !== right.dayCount || left.recovery !== right.recovery) return false;
-  if (!sameBuckets(left.priority, right.priority)) return false;
-  return schedulableBuckets.every((bucket) => left.emphasis[bucket] === right.emphasis[bucket]);
-}
-
-function sameBuckets(left: readonly SchedulableBucket[], right: readonly SchedulableBucket[]): boolean {
-  if (left.length !== right.length) return false;
-  return left.every((bucket, index) => bucket === right[index]);
+  return sameWeek(left.week, right.week);
 }
 
 function sameWeek(left: Week, right: Week): boolean {
@@ -471,7 +454,7 @@ function sameDay(left: Day, right: Day): boolean {
   if (left.id !== right.id || left.label !== right.label || left.blocks.length !== right.blocks.length) return false;
   return left.blocks.every((block, index) => {
     const other = right.blocks[index];
-    return other !== undefined && other.slotId === block.slotId && other.sets === block.sets;
+    return other !== undefined && other.categoryId === block.categoryId && other.sets === block.sets;
   });
 }
 
@@ -488,23 +471,23 @@ export function savePlan(
   const adopted: Plan =
     state.plan && samePlanBody(state.plan, input.plan)
       ? state.plan
-      : { id: nextPlanId(state), brief: input.plan.brief, week: input.plan.week };
+      : { id: nextPlanId(state), week: input.plan.week };
   const planned = state.plan === adopted ? state : { ...state, plan: adopted };
   const adoptedIndex = planned.library.findIndex((item) => item.id === adopted.id);
 
   if (namedIndex < 0) {
     if (adoptedIndex < 0) {
-      const entry: SavedPlan = { id: adopted.id, brief: adopted.brief, week: adopted.week, name };
+      const entry: SavedPlan = { id: adopted.id, week: adopted.week, name };
       return { ok: true, state: { ...planned, library: [...planned.library, entry] }, planId: adopted.id };
     }
     const copyId = nextPlanId(planned);
-    const entry: SavedPlan = { id: copyId, brief: adopted.brief, week: adopted.week, name };
+    const entry: SavedPlan = { id: copyId, week: adopted.week, name };
     return { ok: true, state: { ...planned, library: [...planned.library, entry] }, planId: copyId };
   }
 
   const otherHasId = planned.library.some((item, index) => index !== namedIndex && item.id === adopted.id);
   if (!otherHasId) {
-    const entry: SavedPlan = { id: adopted.id, brief: adopted.brief, week: adopted.week, name };
+    const entry: SavedPlan = { id: adopted.id, week: adopted.week, name };
     const current = planned.library[namedIndex];
     if (
       planned === state &&
@@ -520,7 +503,7 @@ export function savePlan(
   }
 
   const copyId = nextPlanId(planned);
-  const entry: SavedPlan = { id: copyId, brief: adopted.brief, week: adopted.week, name };
+  const entry: SavedPlan = { id: copyId, week: adopted.week, name };
   const library = planned.library.map((item, index) => (index === namedIndex ? entry : item));
   return { ok: true, state: { ...planned, library }, planId: copyId };
 }
@@ -533,7 +516,7 @@ export function loadPlan(state: AppState, input: { planId: PlanId; replace: bool
   if (unsaved && !input.replace) return { ok: false, reason: "unsaved_active" };
   return {
     ok: true,
-    state: { ...state, plan: { id: entry.id, brief: entry.brief, week: entry.week } },
+    state: { ...state, plan: { id: entry.id, week: entry.week } },
   };
 }
 

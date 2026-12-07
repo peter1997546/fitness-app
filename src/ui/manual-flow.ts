@@ -8,7 +8,7 @@ import {
   stepSets,
   type ManualBoard,
 } from "../domain/placement";
-import { slot, type Category, type CategoryId, type DayCount, type Program, type Week } from "../domain/program";
+import type { Category, CategoryId, DayCount, Program, Week } from "../domain/program";
 import { catalogRegions, categoriesIn, type CatalogRegion, type RegionId } from "./catalog";
 
 export type ManualStep =
@@ -138,9 +138,7 @@ export function offeredRegions(
   board: ManualBoard,
   dayIndex: number,
 ): readonly CatalogRegion[] {
-  return catalogRegions(program.categories).filter(
-    (region) => offeredCategories(program, board, dayIndex, region.id).length > 0,
-  );
+  return catalogRegions(program).filter((region) => offeredCategories(program, board, dayIndex, region.id).length > 0);
 }
 
 export function offeredCategories(
@@ -149,27 +147,14 @@ export function offeredCategories(
   dayIndex: number,
   regionId: RegionId,
 ): readonly Category[] {
-  const placed = placedIds(program, board, dayIndex);
-  return categoriesIn(program.categories, regionId).filter(
-    (category) => !placed.has(category.id) && singleSlot(program, category.id),
-  );
+  const placed = placedIds(board, dayIndex);
+  return categoriesIn(program, regionId).filter((item) => !placed.has(item.id));
 }
 
-function placedIds(program: Program, board: ManualBoard, dayIndex: number): ReadonlySet<string> {
+function placedIds(board: ManualBoard, dayIndex: number): ReadonlySet<string> {
   const day = board.days[dayIndex];
   const ids = new Set<string>();
   if (!day) return ids;
-  for (const block of day.blocks) {
-    const programSlot = slot(program, { slotId: block.slotId });
-    if (programSlot) ids.add(programSlot.categoryId);
-  }
+  for (const block of day.blocks) ids.add(block.categoryId);
   return ids;
-}
-
-function singleSlot(program: Program, categoryId: CategoryId): boolean {
-  let count = 0;
-  for (const item of program.slots) {
-    if (item.categoryId === categoryId) count += 1;
-  }
-  return count === 1;
 }

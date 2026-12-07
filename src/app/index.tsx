@@ -19,10 +19,9 @@ export default function Home() {
       <Screen testID="app-ready">
         <Text role="largeTitle">課表</Text>
         <Text role="body" tone="secondary">
-          排完之後，打開 App 會看到正在用的這一份。已存的課表還在。
+          自己排這週要練的種類。進場再選動作。
         </Text>
-        <PrimaryButton label="排課表" onPress={() => router.push({ pathname: "/schedule" })} />
-        <BorderButton label="手動排" onPress={() => router.push({ pathname: "/manual" })} />
+        <PrimaryButton label="排課表" onPress={() => router.push({ pathname: "/manual" })} />
         <PeerRow>
           <PeerCell>
             <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
@@ -66,11 +65,8 @@ export default function Home() {
           </PeerCell>
         ))}
       </PeerRow>
-      <BorderButton label="手動排" onPress={() => router.push({ pathname: "/manual" })} />
+      <BorderButton label="調整課表" onPress={() => router.push({ pathname: "/manual" })} />
       <PeerRow>
-        <PeerCell>
-          <BorderButton label="重新排課" onPress={() => router.push({ pathname: "/schedule" })} />
-        </PeerCell>
         <PeerCell>
           <BorderButton label="動作庫" onPress={() => router.push({ pathname: "/movements" })} />
         </PeerCell>
