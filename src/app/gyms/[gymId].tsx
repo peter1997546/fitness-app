@@ -42,7 +42,7 @@ export default function GymScreen() {
   }
 
   const current = gym;
-  const prior = retreatCatalog(step);
+  const prior = retreatCatalog(step, program);
 
   function submitRename() {
     const result = renameGym({ gymId: current.id, name: renameValue });
@@ -122,7 +122,7 @@ export default function GymScreen() {
           ) : null}
           {!renaming && !deleting ? (
             <FillBoard>
-              {catalogRegions(program.categories).map((region) => (
+              {catalogRegions(program).map((region) => (
                 <Surface key={region.id} fill onPress={() => setStep({ kind: "category", regionId: region.id })}>
                   <Text role="title">{region.label}</Text>
                 </Surface>
@@ -133,9 +133,9 @@ export default function GymScreen() {
       ) : null}
       {step.kind === "category" ? (
         <>
-          <Text role="title">{regionLabel(step.regionId)}</Text>
+          <Text role="title">{regionLabel(program, step.regionId)}</Text>
           <PeerRow>
-            {categoriesIn(program.categories, step.regionId).map((category) => (
+            {categoriesIn(program, step.regionId).map((category) => (
               <PeerCell key={category.id}>
                 <Surface onPress={() => setStep({ kind: "detail", categoryId: category.id })}>
                   <Text role="title">{category.label}</Text>

@@ -1,0 +1,180 @@
+doses:
+  compound:
+    reps: [6, 10]
+    rir: [2, 3]
+    rest_sec: [120, 180]
+  isolation:
+    reps: [10, 15]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+  raise:
+    reps: [12, 20]
+    rir: [1, 2]
+    rest_sec: [60, 90]
+muscles:
+  - id: chest
+    label: 胸
+    categories:
+      - id: chest_horizontal
+        label: 水平推
+        dose: compound
+        movements:
+          - [barbell_bench, 槓鈴臥推, match]
+          - [dumbbell_bench, 啞鈴臥推, match]
+          - [machine_chest_press, 器械平推, match]
+      - id: chest_incline
+        label: 上斜推
+        dose: compound
+        movements:
+          - [incline_barbell_press, 上斜槓鈴推, match]
+          - [incline_dumbbell_press, 上斜啞鈴推, match]
+          - [incline_machine_press, 器械上斜推, match]
+      - id: chest_isolation
+        label: 孤立
+        dose: isolation
+        movements:
+          - [dumbbell_fly, 啞鈴飛鳥, match]
+          - [cable_fly, 纜繩夾胸, match]
+          - [machine_fly, 器械飛鳥, match]
+  - id: triceps
+    label: 三頭
+    categories:
+      - id: triceps_overhead
+        label: 過頭伸展
+        dose: isolation
+        movements:
+          - [cable_overhead_extension, 纜繩過頭伸肘, match]
+          - [dumbbell_overhead_extension, 啞鈴過頭伸肘, match]
+          - [machine_overhead_extension, 器械過頭伸肘, match]
+          - [skull_crusher, 槓鈴碎顱, match]
+      - id: triceps_pushdown
+        label: 下壓
+        dose: isolation
+        movements:
+          - [cable_pushdown, 繩索下壓, match]
+          - [machine_pushdown, 器械下壓, match]
+  - id: front_delts
+    label: 前三角
+    categories:
+      - id: front_delt_press
+        label: 肩推
+        dose: compound
+        movements:
+          - [barbell_shoulder_press, 槓鈴肩推, match]
+          - [dumbbell_shoulder_press, 啞鈴肩推, match]
+          - [machine_shoulder_press, 器械肩推, match]
+  - id: glutes
+    label: 臀
+    categories:
+      - id: glute_compound
+        label: 複合
+        dose: compound
+        movements:
+          - [hip_thrust, 臀推, match]
+          - [romanian_deadlift, 羅馬尼亞硬舉, match]
+          - [dumbbell_romanian_deadlift, 啞鈴羅馬尼亞硬舉, match]
+          - [back_extension, 背伸, match]
+      - id: glute_lunge
+        label: 弓步
+        dose: compound
+        movements:
+          - [dumbbell_lunge, 啞鈴弓步, match]
+          - [bulgarian_split_squat, 保加利亞分腿蹲, match]
+          - [walking_lunge, 步行弓步, match]
+      - id: glute_isolation
+        label: 孤立
+        dose: raise
+        movements:
+          - [machine_hip_abduction, 器械髖外展, match]
+          - [cable_hip_abduction, 纜繩髖外展, match]
+          - [side_lying_hip_abduction, 側躺髖外展, match]
+  - id: lats
+    label: 背闊
+    categories:
+      - id: lat_horizontal
+        label: 水平拉
+        dose: compound
+        movements:
+          - [close_grip_row, 窄肘划船, match]
+      - id: lat_vertical
+        label: 垂直拉
+        dose: compound
+        movements:
+          - [lat_pulldown, 高位下拉, match]
+          - [pullup, 引體向上, match]
+          - [assisted_pullup, 輔助引體, match]
+          - [straight_arm_pulldown, 直臂下壓, match]
+          - [single_arm_low_pulldown, 單臂低位下拉, match]
+  - id: mid_back
+    label: 中上背
+    categories:
+      - id: mid_back_row
+        label: 水平拉
+        dose: compound
+        movements:
+          - [chest_supported_row, 胸支撐划船, match]
+          - [machine_row, 器械划船, match]
+          - [cable_row, 纜繩划船, match]
+  - id: biceps
+    label: 二頭
+    categories:
+      - id: biceps_isolation
+        label: 孤立
+        dose: isolation
+        movements:
+          - [dumbbell_curl, 啞鈴彎舉, match]
+          - [cable_curl, 纜繩彎舉, match]
+          - [machine_curl, 器械彎舉, match]
+  - id: quads
+    label: 股四
+    categories:
+      - id: quad_squat
+        label: 蹲
+        dose: compound
+        movements:
+          - [hack_squat, 駭客深蹲, match]
+          - [leg_press, 腿推, match]
+          - [smith_squat, 史密斯深蹲, match]
+      - id: quad_isolation
+        label: 孤立
+        dose: isolation
+        movements:
+          - [leg_extension, 腿伸, match]
+          - [single_leg_extension, 單腿伸, match]
+          - [machine_leg_extension, 器械腿伸, match]
+  - id: hamstrings
+    label: 腿後
+    categories:
+      - id: hamstring_isolation
+        label: 孤立
+        dose: isolation
+        movements:
+          - [seated_leg_curl, 坐姿腿彎舉, match]
+          - [seated_leg_curl_unilateral, 單腿坐姿腿彎舉, match]
+          - [machine_seated_leg_curl, 器械坐姿腿彎舉, match]
+          - [lying_leg_curl, 臥姿腿彎舉, shifted]
+  - id: side_delts
+    label: 側三角
+    categories:
+      - id: side_delt_isolation
+        label: 孤立
+        dose: raise
+        movements:
+          - [dumbbell_lateral_raise, 啞鈴側平舉, match]
+          - [cable_lateral_raise, 纜繩側平舉, match]
+          - [machine_lateral_raise, 器械側平舉, match]
+  - id: rear_delts
+    label: 後三角
+    categories:
+      - id: rear_delt_isolation
+        label: 孤立
+        dose: raise
+        movements:
+          - [reverse_pec_deck, 反向飛鳥, match]
+          - [cable_reverse_fly, 纜繩反向飛鳥, match]
+          - [bent_over_reverse_fly, 俯身反向飛鳥, match]
+weeks:
+  three_day: [full_a, full_b, full_c]
+  four_day: [upper_a, lower_a, upper_b, lower_b]
+  five_day: [push, pull, legs, upper, lower]
+  six_day: [push_a, pull_a, legs_a, push_b, pull_b, legs_b]

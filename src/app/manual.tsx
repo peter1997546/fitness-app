@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { categoryLabel, slot, type DayCount } from "../domain/program";
+import { categoryLabel, category, type DayCount, type Program } from "../domain/program";
 import { MANUAL_SETS } from "../domain/placement";
 import { useTraining } from "../state/training";
 import { Choice } from "../ui/choice";
@@ -44,7 +44,7 @@ export default function Manual() {
     const result = savePlan({
       name: planName,
       overwrite,
-      plan: { brief: null, week: step.week },
+      plan: { week: step.week },
     });
     if (!result.ok) {
       if (result.reason === "empty_name") setPlanMessage("請輸入課表名稱");
@@ -71,7 +71,7 @@ export default function Manual() {
     },
     onAdopt: () => {
       if (step.kind !== "review") return;
-      adoptPlan({ brief: null, week: step.week });
+      adoptPlan({ week: step.week });
       popRoute();
     },
     onSave: () => storePlan(false),
@@ -97,7 +97,7 @@ export default function Manual() {
       avoidKeyboard
       dock={dock}
     >
-      <Text role="largeTitle">{titleFor(step)}</Text>
+      <Text role="largeTitle">{titleFor(program, step)}</Text>
       {step.kind === "board" ? (
         <Text role="body" tone="secondary">
           排的是種類。進場再選動作。
@@ -135,11 +135,11 @@ export default function Manual() {
       {step.kind === "board" && selected ? (
         <Stack gap="sm">
           {selected.blocks.map((block, index) => {
-            const programSlot = slot(program, { slotId: block.slotId });
-            if (!programSlot) return null;
-            const categoryId = programSlot.categoryId;
+            const found = category(program, { categoryId: block.categoryId });
+            if (!found) return null;
+            const categoryId = found.id;
             return (
-              <Surface key={block.slotId}>
+              <Surface key={categoryId}>
                 <Text role="title">{categoryLabel(program, { categoryId })}</Text>
                 <Text role="body" testID={`manual-sets-${categoryId}`}>
                   {`${block.sets} 組`}
@@ -238,11 +238,11 @@ export default function Manual() {
               <Surface>
                 <Text role="title">{`第${index + 1}天\n${dayPlan.label}`}</Text>
                 {dayPlan.blocks.map((block) => {
-                  const programSlot = slot(program, { slotId: block.slotId });
-                  if (!programSlot) return null;
+                  const found = category(program, { categoryId: block.categoryId });
+                  if (!found) return null;
                   return (
-                    <Text key={block.slotId} role="body">
-                      {categoryLabel(program, { categoryId: programSlot.categoryId })} {block.sets} 組
+                    <Text key={found.id} role="body">
+                      {categoryLabel(program, { categoryId: found.id })} {block.sets} 組
                     </Text>
                   );
                 })}
@@ -272,7 +272,7 @@ export default function Manual() {
   );
 }
 
-function titleFor(step: ManualStep): string {
+function titleFor(program: Program, step: ManualStep): string {
   switch (step.kind) {
     case "days":
       return "每週幾天";
@@ -281,7 +281,7 @@ function titleFor(step: ManualStep): string {
     case "region":
       return "加入種類";
     case "category":
-      return regionLabel(step.regionId);
+      return regionLabel(program, step.regionId);
     case "review":
       return "這一份";
     default: {

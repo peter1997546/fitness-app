@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "docs" / "program-design" / "example.yaml"
+SOURCE = ROOT / "docs" / "program-design" / "taxonomy.yaml"
 OUTPUT = ROOT / "src" / "data" / "program.ts"
 
 DAY_LABELS = {
@@ -80,119 +80,81 @@ def text_list(value, label):
     return items
 
 
-def label_for(labels, key, kind):
-    value = labels.get(key)
-    if not isinstance(value, str) or value == "":
-        fail(f"{kind} has no label: {key}")
-    return value
-
-
 def build(document):
-    root = require_mapping(document, "worked program")
-    labels = require_mapping(root.get("labels"), "labels")
-    catalog = require_mapping(root.get("catalog"), "catalog")
-    weeks_in = require_list(root.get("weeks"), "weeks")
-
+    root = require_mapping(document, "taxonomy")
+    doses = require_mapping(root.get("doses"), "doses")
+    muscles_in = require_list(root.get("muscles"), "muscles")
+    weeks_in = require_mapping(root.get("weeks"), "weeks")
+    muscles = []
     categories = []
-    seen_categories = set()
-    slots = []
-    seen_slots = set()
     movements = []
+    seen_muscles = set()
+    seen_categories = set()
     seen_movements = set()
-
-    for slot_id, entry_in in catalog.items():
-        slot_name = require_text(slot_id, "slot id")
-        entry = require_mapping(entry_in, slot_name)
-        if slot_name in seen_slots:
-            fail(f"duplicate slot: {slot_name}")
-        seen_slots.add(slot_name)
-        role = require_text(entry.get("role"), "role")
-        if role not in {"compound", "isolation"}:
-            fail(f"unknown role: {role}")
-        category_id = require_text(entry.get("category"), "category")
-        category_label = label_for(labels, category_id, "category")
-        if category_id not in seen_categories:
+    for muscle_in in muscles_in:
+        muscle = require_mapping(muscle_in, "muscle")
+        muscle_id = require_text(muscle.get("id"), "muscle id")
+        if muscle_id in seen_muscles:
+            fail(f"duplicate muscle: {muscle_id}")
+        seen_muscles.add(muscle_id)
+        muscles.append({"id": muscle_id, "label": require_text(muscle.get("label"), "muscle label")})
+        for category_in in require_list(muscle.get("categories"), "categories"):
+            category = require_mapping(category_in, "category")
+            category_id = require_text(category.get("id"), "category id")
+            if category_id in seen_categories:
+                fail(f"duplicate category: {category_id}")
             seen_categories.add(category_id)
-            categories.append({"id": category_id, "label": category_label})
-        slots.append(
-            {
-                "id": slot_name,
-                "bucket": require_text(entry.get("bucket"), "bucket"),
-                "role": role,
-                "categoryId": category_id,
-                "reps": require_pair(entry.get("reps"), "reps"),
-                "rir": require_pair(entry.get("rir"), "rir"),
-                "restSec": require_pair(entry.get("rest_sec"), "rest"),
-            }
-        )
-        groups = [
-            (text_list([entry.get("primary")], "primary"), "match"),
-            (text_list(entry.get("alternates"), "alternates"), "match"),
-            (text_list(entry.get("bias_alternates", []), "bias alternates"), "shifted"),
-        ]
-        for names, bias in groups:
-            for movement_id in names:
+            dose_name = require_text(category.get("dose"), "dose")
+            dose = require_mapping(doses.get(dose_name), "dose")
+            categories.append(
+                {
+                    "id": category_id,
+                    "muscleId": muscle_id,
+                    "label": require_text(category.get("label"), "category label"),
+                    "reps": require_pair(dose.get("reps"), "reps"),
+                    "rir": require_pair(dose.get("rir"), "rir"),
+                    "restSec": require_pair(dose.get("rest_sec"), "rest"),
+                }
+            )
+            for movement_in in require_list(category.get("movements"), "movements"):
+                row = require_list(movement_in, "movement")
+                if len(row) != 3:
+                    fail(f"movement row: {category_id}")
+                movement_id = require_text(row[0], "movement id")
                 if movement_id in seen_movements:
                     fail(f"duplicate movement: {movement_id}")
                 seen_movements.add(movement_id)
+                bias = require_text(row[2], "bias")
+                if bias not in {"match", "shifted"}:
+                    fail(f"unknown bias: {movement_id}")
                 movements.append(
                     {
                         "id": movement_id,
                         "categoryId": category_id,
-                        "name": label_for(labels, movement_id, "movement"),
+                        "name": require_text(row[1], "movement name"),
                         "bias": bias,
                     }
                 )
-
+    if set(weeks_in) != set(WEEK_COUNTS):
+        fail("weeks must be the 3, 4, 5, and 6 day shells")
     weeks = []
-    seen_weeks = set()
-    for week_in in weeks_in:
-        week = require_mapping(week_in, "week")
-        week_id = require_text(week.get("id"), "week id")
-        if week_id not in WEEK_COUNTS:
-            fail(f"unknown week: {week_id}")
-        if week_id in seen_weeks:
-            fail(f"duplicate week: {week_id}")
-        seen_weeks.add(week_id)
-        expected = WEEK_COUNTS[week_id]
-        profile = require_mapping(week.get("profile"), "profile")
-        if profile.get("days") != expected:
+    for week_id, expected in WEEK_COUNTS.items():
+        day_ids = text_list(weeks_in.get(week_id), "week days")
+        if len(day_ids) != expected:
             fail(f"week day count does not match: {week_id}")
         days = []
         seen_days = set()
-        for day_in in require_list(week.get("days"), "days"):
-            day = require_mapping(day_in, "day")
-            day_id = require_text(day.get("id"), "day id")
+        for day_id in day_ids:
             if day_id not in DAY_LABELS:
                 fail(f"day id has no label: {day_id}")
             if day_id in seen_days:
                 fail(f"duplicate day: {day_id}")
             seen_days.add(day_id)
-            blocks = []
-            seen_day_slots = set()
-            for assignment_in in require_list(day.get("assignments"), "assignments"):
-                assignment = require_mapping(assignment_in, "assignment")
-                slot_name = require_text(assignment.get("slot"), "assignment slot")
-                if slot_name not in seen_slots:
-                    fail(f"unknown slot: {slot_name}")
-                if slot_name in seen_day_slots:
-                    fail(f"duplicate slot on {day_id}: {slot_name}")
-                seen_day_slots.add(slot_name)
-                sets = assignment.get("sets")
-                if isinstance(sets, bool) or not isinstance(sets, int) or sets < 1:
-                    fail(f"sets are invalid: {slot_name}")
-                blocks.append({"slotId": slot_name, "sets": sets})
-            days.append({"id": day_id, "label": DAY_LABELS[day_id], "blocks": blocks})
-        if len(days) != expected:
-            fail(f"week day count does not match: {week_id}")
+            days.append({"id": day_id, "label": DAY_LABELS[day_id], "blocks": []})
         weeks.append({"id": week_id, "dayCount": expected, "days": days})
-
-    if seen_weeks != set(WEEK_COUNTS):
-        fail("weeks must be the 3, 4, 5, and 6 day plans")
-
     return {
+        "muscles": muscles,
         "categories": categories,
-        "slots": slots,
         "weeks": weeks,
         "seedMovements": movements,
     }

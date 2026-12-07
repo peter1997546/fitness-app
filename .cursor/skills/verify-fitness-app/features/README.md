@@ -40,7 +40,6 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 ## Features
 
-- [Schedule a plan](./schedule-plan.md) covers day count, recovery, skipped muscle steps, adopt, and named save.
 - [Place categories on days](./manual-schedule.md) covers choosing a day count, placing a category, adopting, and removing that category.
 - [Log a set](./log-set.md) covers opening a day, choosing a seeded movement, saving weight and reps, and reloading.
 - [Movement library](./movement-library.md) covers region and category browsing, adding a movement, and removal.

@@ -1,45 +1,11 @@
-import type { Category, CategoryId } from "../domain/program";
+import type { Category, CategoryId, Muscle, MuscleId } from "../domain/program";
 
-const regionTable = [
-  {
-    id: "back",
-    label: "背",
-    categoryIds: ["shoulder_adduction_pull", "close_elbow_pull", "open_elbow_row"],
-  },
-  {
-    id: "shoulder",
-    label: "肩",
-    categoryIds: ["shoulder_abduction", "horizontal_abduction"],
-  },
-  {
-    id: "chest",
-    label: "胸",
-    categoryIds: ["flat_press", "incline_press"],
-  },
-  {
-    id: "arms",
-    label: "臂",
-    categoryIds: ["overhead_elbow_extension", "arms_down_elbow_extension", "elbow_flexion"],
-  },
-  {
-    id: "legs",
-    label: "腿",
-    categoryIds: [
-      "squat",
-      "knee_extension",
-      "hip_hinge",
-      "seated_knee_flexion",
-      "standing_plantarflexion",
-      "hip_abduction",
-    ],
-  },
-] as const satisfies readonly {
-  readonly id: string;
-  readonly label: string;
-  readonly categoryIds: readonly string[];
-}[];
+export type CatalogSource = {
+  readonly muscles: readonly Muscle[];
+  readonly categories: readonly Category[];
+};
 
-export type RegionId = (typeof regionTable)[number]["id"] | "other";
+export type RegionId = MuscleId | "other";
 
 export type CatalogStep =
   | { kind: "region" }
@@ -53,50 +19,49 @@ export type CatalogRegion = {
   readonly categories: readonly Category[];
 };
 
-export function regionIdForCategory(categoryId: CategoryId): RegionId {
-  for (const region of regionTable) {
-    if (region.categoryIds.some((id) => id === categoryId)) return region.id;
-  }
+export function regionIdForCategory(source: CatalogSource, categoryId: CategoryId): RegionId {
+  const found = source.categories.find((item) => item.id === categoryId);
+  if (!found) return "other";
+  if (source.muscles.some((muscle) => muscle.id === found.muscleId)) return found.muscleId;
   return "other";
 }
 
-export function regionLabel(regionId: RegionId): string {
-  for (const region of regionTable) {
-    if (region.id === regionId) return region.label;
+export function regionLabel(source: CatalogSource, regionId: RegionId): string {
+  for (const muscle of source.muscles) {
+    if (muscle.id === regionId) return muscle.label;
   }
   return "其他";
 }
 
-export function catalogRegions(categories: readonly Category[]): readonly CatalogRegion[] {
+export function catalogRegions(source: CatalogSource): readonly CatalogRegion[] {
   const placed = new Set<string>();
   const grouped: CatalogRegion[] = [];
-  for (const region of regionTable) {
-    const matched = categories.filter((category) => {
-      if (placed.has(category.id)) return false;
-      const hit = region.categoryIds.some((id) => id === category.id);
-      if (hit) placed.add(category.id);
-      return hit;
+  for (const muscle of source.muscles) {
+    const matched = source.categories.filter((item) => {
+      if (placed.has(item.id) || item.muscleId !== muscle.id) return false;
+      placed.add(item.id);
+      return true;
     });
     if (matched.length === 0) continue;
-    grouped.push({ id: region.id, label: region.label, categories: matched });
+    grouped.push({ id: muscle.id, label: muscle.label, categories: matched });
   }
-  const rest = categories.filter((category) => !placed.has(category.id));
+  const rest = source.categories.filter((item) => !placed.has(item.id));
   if (rest.length > 0) grouped.push({ id: "other", label: "其他", categories: rest });
   return grouped;
 }
 
-export function categoriesIn(categories: readonly Category[], regionId: RegionId): readonly Category[] {
-  return catalogRegions(categories).find((region) => region.id === regionId)?.categories ?? [];
+export function categoriesIn(source: CatalogSource, regionId: RegionId): readonly Category[] {
+  return catalogRegions(source).find((region) => region.id === regionId)?.categories ?? [];
 }
 
-export function retreatCatalog(step: CatalogStep): CatalogStep | null {
+export function retreatCatalog(step: CatalogStep, source: CatalogSource): CatalogStep | null {
   switch (step.kind) {
     case "region":
       return null;
     case "category":
       return { kind: "region" };
     case "detail":
-      return { kind: "category", regionId: regionIdForCategory(step.categoryId) };
+      return { kind: "category", regionId: regionIdForCategory(source, step.categoryId) };
     case "compose":
       return { kind: "detail", categoryId: step.categoryId };
     default: {

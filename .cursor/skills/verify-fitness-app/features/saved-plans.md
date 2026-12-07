@@ -21,7 +21,7 @@ Preconditions:
 
 - Doctor reports `ok=true`.
 - For the empty state, the library has no names.
-- For the named-plan steps, `驗證課表` was stored with `儲存課表` in the schedule recipe and is the active plan.
+- For the named-plan steps, `驗證課表` was stored with `儲存課表` on the manual review and is the active plan.
 - For the replace step, the library still contains `驗證課表`, and the active plan was then replaced by `使用這份課表` on a new review so the active plan has no library name.
 
 - **Open an empty library.** From a fresh profile, choose `已存課表`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "已存課表"`. The title is `已存課表` and `還沒有已存課表` is visible.

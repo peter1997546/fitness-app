@@ -61,17 +61,17 @@ CI runs that command, then `bash scripts/run-actionlint.sh`, then TypeScript. Th
 | `src/domain/` | Program load, session log, and snapshot parse. |
 | `src/state/` | Training state for the screens. |
 | `src/storage/` | Saved training snapshot. |
-| `src/data/program.ts` | Generated program source. |
-| `scripts/emit-program.py` | Generates `src/data/program.ts` from the worked week. |
+| `src/data/program.ts` | Movement list generated from `docs/program-design/taxonomy.yaml`. |
+| `scripts/emit-program.py` | Writes `src/data/program.ts` from the taxonomy. |
 | `package.json` | App dependencies and scripts. |
 | `update.cmd` | Fast-forward this clone from Windows cmd. |
 | `build-apk.cmd` | Build a release APK from Windows cmd. |
 | `scripts/apk/` | APK plan, tests, and the Windows toolchain bootstrap. |
 | `.cursor/skills/` | Vendored agent skills. |
 | `.github/` | Issue forms, the pull request template, Dependabot, and CI. |
-| `docs/program-design/` | Program-design notes, the layer reference, sources, and one worked week. |
+| `docs/program-design/` | The live movement list, plus the earlier automatic-schedule notes. |
 | `scripts/check-repo.py` | Checks the contributor files, editor defaults, and CI files. |
-| `scripts/check-program-docs.py` | Checks program-design citations, graded numbers, and the worked week. |
+| `scripts/check-program-docs.py` | Checks program-design citations and the live muscle list. |
 | `scripts/run-actionlint.sh` | Runs the pinned actionlint release. |
 | `CONTRIBUTING.md` | How to open a pull request. |
 | `SECURITY.md` | How to report a vulnerability. |

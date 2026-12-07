@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { categoryLabel, isDayId, slot } from "../../domain/program";
+import { category, categoryLabel, isDayId } from "../../domain/program";
 import { findVisit } from "../../domain/session";
 import { formatReps, formatRir } from "../../domain/format";
 import { useTraining } from "../../state/training";
@@ -30,10 +30,10 @@ export default function DayScreen() {
   const gymName = state.currentGymId
     ? (state.gyms.find((item) => item.id === state.currentGymId)?.name ?? null)
     : null;
-  const slots = dayPlan.blocks.flatMap((block) => {
-    const programSlot = slot(program, { slotId: block.slotId });
-    if (!programSlot) return [];
-    return [{ block, programSlot }];
+  const rows = dayPlan.blocks.flatMap((block) => {
+    const found = category(program, { categoryId: block.categoryId });
+    if (!found) return [];
+    return [{ block, found }];
   });
 
   return (
@@ -45,23 +45,23 @@ export default function DayScreen() {
         </Text>
       ) : null}
       <PeerRow>
-        {slots.map(({ block, programSlot }, index) => {
-          const chosenId = visit?.slots.find((item) => item.slotId === block.slotId)?.movementId ?? null;
+        {rows.map(({ block, found }, index) => {
+          const chosenId = visit?.slots.find((item) => item.categoryId === block.categoryId)?.movementId ?? null;
           const chosen = chosenId ? state.movements.find((item) => item.id === chosenId) : null;
           return (
-            <PeerCell key={block.slotId}>
+            <PeerCell key={block.categoryId}>
               <Surface
-                testID={`slot-${block.slotId}`}
+                testID={`category-${block.categoryId}`}
                 onPress={() =>
                   router.push({
-                    pathname: "/log/[dayId]/[slotId]",
-                    params: { dayId, slotId: block.slotId },
+                    pathname: "/log/[dayId]/[categoryId]",
+                    params: { dayId, categoryId: block.categoryId },
                   })
                 }
               >
-                <Text role="title">{`第${index + 1}個\n${categoryLabel(program, { categoryId: programSlot.categoryId })}`}</Text>
+                <Text role="title">{`第${index + 1}個\n${categoryLabel(program, { categoryId: found.id })}`}</Text>
                 <Text role="caption" tone="secondary">
-                  {block.sets} 組 · {formatReps(programSlot.reps)} · {formatRir(programSlot.rir)}
+                  {block.sets} 組 · {formatReps(found.reps)} · {formatRir(found.rir)}
                 </Text>
                 <Text role="control" tone="accent">
                   {chosen ? chosen.name : "選動作"}

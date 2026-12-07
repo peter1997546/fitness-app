@@ -1,0 +1,5 @@
+ts	phase	decision	why	evidence	result
+2026-12-07T04:37:57Z	start	started the taxonomy change	the goal is to drop the automatic week and use the named muscle variants	agent fitness-app	open
+2026-12-07T04:37:57Z	frame	dropped the automatic week and made each variant a category	the old slot existed so the volume splitter could share a muscle budget. The new list is those variants, so a block stores the category.	src/domain/program.ts	tests green
+2026-12-07T04:37:57Z	migrate	version 3 slot ids map onto the new categories and calf blocks drop	saved plans should still open. A calf category is gone, so those blocks are skipped. A visit with no remaining plan day keeps slots whose categories still exist.	src/domain/snapshot.ts	snapshot tests green
+2026-12-07T04:37:57Z	verify	placed chest horizontal, logged 60kg, opened front-delt presses, dock gap 64	the web client is the surface a person uses	/opt/cursor/artifacts/verify-fitness-app/manual-schedule/home.png	VERIFIED

@@ -2,9 +2,9 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { formatWeight, type PositionalSet } from "../../../domain/entry";
 import { formatReps, formatRest, formatRir } from "../../../domain/format";
-import { categoryLabel, isDayId, isSlotId, slot, type VisitId } from "../../../domain/program";
+import { category, categoryLabel, isCategoryId, isDayId, type VisitId } from "../../../domain/program";
 import { movementsForLog } from "../../../domain/gym";
-import { lastMovementForSlot, peakBefore } from "../../../domain/session";
+import { lastMovementForCategory, peakBefore } from "../../../domain/session";
 import { useTraining } from "../../../state/training";
 import { AddMovement } from "../../../ui/add-movement";
 import { Choice } from "../../../ui/choice";
@@ -17,17 +17,17 @@ import { Surface } from "../../../ui/surface";
 import { Text } from "../../../ui/text";
 
 export default function LogScreen() {
-  const params = useLocalSearchParams<{ dayId?: string | string[]; slotId?: string | string[] }>();
+  const params = useLocalSearchParams<{ dayId?: string | string[]; categoryId?: string | string[] }>();
   const rawDay = one(params.dayId);
-  const rawSlot = one(params.slotId);
+  const rawCategory = one(params.categoryId);
   const dayId = isDayId(rawDay) ? rawDay : null;
-  const slotId = isSlotId(rawSlot) ? rawSlot : null;
+  const categoryId = isCategoryId(rawCategory) ? rawCategory : null;
   const { program, state, openVisit, chooseMovement, editSet, save, clean, setCurrentGym } = useTraining();
   const dayPlan = dayId && state.plan ? (state.plan.week.days.find((item) => item.id === dayId) ?? null) : null;
-  const block = dayPlan && slotId ? (dayPlan.blocks.find((item) => item.slotId === slotId) ?? null) : null;
-  const programSlot = slotId ? slot(program, { slotId }) : null;
+  const block = dayPlan && categoryId ? (dayPlan.blocks.find((item) => item.categoryId === categoryId) ?? null) : null;
+  const found = categoryId ? category(program, { categoryId }) : null;
   const today = localToday(new Date());
-  const routeKey = `${state.plan?.id ?? ""}:${rawDay}:${rawSlot}:${today}`;
+  const routeKey = `${state.plan?.id ?? ""}:${rawDay}:${rawCategory}:${today}`;
   const [route, setRoute] = useState(routeKey);
   const [activeVisit, setActiveVisit] = useState<VisitId | null>(null);
   const [picking, setPicking] = useState(true);
@@ -45,7 +45,7 @@ export default function LogScreen() {
     if (!result.ok) return;
     setActiveVisit(result.visitId);
     const opened = result.state.visits.find((item) => item.id === result.visitId);
-    const log = opened?.slots.find((item) => item.slotId === block.slotId);
+    const log = opened?.slots.find((item) => item.categoryId === block.categoryId);
     setPicking(log?.movementId == null);
   }, [block, dayId, dayPlan, openVisit, today]);
 
@@ -56,25 +56,25 @@ export default function LogScreen() {
       </Screen>
     );
   }
-  if (!block || !programSlot) {
+  if (!block || !found) {
     return (
       <Screen back>
-        <Text role="largeTitle">找不到這個槽位</Text>
+        <Text role="largeTitle">找不到這個種類</Text>
       </Screen>
     );
   }
 
   const visit = activeVisit ? (state.visits.find((item) => item.id === activeVisit) ?? null) : null;
-  const log = visit?.slots.find((item) => item.slotId === programSlot.id) ?? null;
+  const log = visit?.slots.find((item) => item.categoryId === found.id) ?? null;
   if (!visit || !log) return <Screen back avoidKeyboard />;
 
   const movement = log.movementId ? (state.movements.find((item) => item.id === log.movementId) ?? null) : null;
   const showList = picking || !movement;
 
   if (showList || !movement) {
-    const lastUsed = lastMovementForSlot(state, { slotId: programSlot.id, excludingVisitId: visit.id });
+    const lastUsed = lastMovementForCategory(state, { categoryId: found.id, excludingVisitId: visit.id });
     const choices = movementsForLog(state, {
-      categoryId: programSlot.categoryId,
+      categoryId: found.id,
       gymId: state.currentGymId,
       lastUsedId: lastUsed,
     });
@@ -82,7 +82,7 @@ export default function LogScreen() {
       <Screen back avoidKeyboard>
         <Text role="largeTitle">選動作</Text>
         <Text role="body" tone="secondary">
-          {categoryLabel(program, { categoryId: programSlot.categoryId })}
+          {categoryLabel(program, { categoryId: found.id })}
         </Text>
         {state.gyms.length > 0 ? (
           <PeerRow>
@@ -111,7 +111,7 @@ export default function LogScreen() {
                 <Surface
                   testID={`movement-${item.id}`}
                   onPress={() => {
-                    chooseMovement({ visitId: visit.id, slotId: programSlot.id, movementId: item.id });
+                    chooseMovement({ visitId: visit.id, categoryId: found.id, movementId: item.id });
                     setPicking(false);
                   }}
                 >
@@ -131,7 +131,7 @@ export default function LogScreen() {
             ))}
           </PeerRow>
         ) : null}
-        <AddMovement categoryId={programSlot.categoryId} gymId={state.currentGymId} />
+        <AddMovement categoryId={found.id} gymId={state.currentGymId} />
       </Screen>
     );
   }
@@ -149,7 +149,7 @@ export default function LogScreen() {
         {categoryLabel(program, { categoryId: movement.categoryId })}
       </Text>
       <Text role="body">
-        {formatReps(programSlot.reps)} {formatRir(programSlot.rir)} {formatRest(programSlot.restSec)}
+        {formatReps(found.reps)} {formatRir(found.rir)} {formatRest(found.restSec)}
       </Text>
       <BorderButton label="換動作" onPress={() => setPicking(true)} />
       {log.rows.map((row, index) => (
@@ -165,7 +165,7 @@ export default function LogScreen() {
                 testID={`set-weight-${index}`}
                 value={row.weight}
                 onChangeText={(weight) =>
-                  editSet({ visitId: visit.id, slotId: programSlot.id, index, weight, reps: row.reps })
+                  editSet({ visitId: visit.id, categoryId: found.id, index, weight, reps: row.reps })
                 }
                 keyboardType="decimal-pad"
                 inputMode="decimal"
@@ -177,7 +177,7 @@ export default function LogScreen() {
                 testID={`set-reps-${index}`}
                 value={row.reps}
                 onChangeText={(reps) =>
-                  editSet({ visitId: visit.id, slotId: programSlot.id, index, weight: row.weight, reps })
+                  editSet({ visitId: visit.id, categoryId: found.id, index, weight: row.weight, reps })
                 }
                 keyboardType="number-pad"
                 inputMode="numeric"
