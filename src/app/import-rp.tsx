@@ -20,7 +20,6 @@ const reasonText = {
   skipped_kind: "這個種類不讀入",
   ambiguous: "對上多於一個種類",
   unmapped: "對不上種類",
-  name_too_long: "名稱太長",
   empty_name: "沒有名稱",
 } satisfies Record<RpImportPlan["skipped"][number]["reason"], string>;
 

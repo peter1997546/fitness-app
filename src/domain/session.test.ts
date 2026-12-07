@@ -478,12 +478,13 @@ test("addMovement stays on that category", () => {
     ok: false,
     reason: "empty_name",
   });
-  assert.deepEqual(addMovement(program, state, { categoryId: category.id, name: "a".repeat(41), gymId: null }), {
-    ok: false,
-    reason: "name_too_long",
-  });
-  const accepted = addMovement(program, state, { categoryId: category.id, name: "a".repeat(40), gymId: null });
-  assert.equal(accepted.ok, true);
+  const longName = `  ${"a".repeat(41)}  `;
+  const accepted = addMovement(program, state, { categoryId: category.id, name: longName, gymId: null });
+  if (!accepted.ok) throw new Error(accepted.reason);
+  assert.equal(
+    accepted.state.movements.find((item) => item.id === accepted.movementId)?.name,
+    "a".repeat(41),
+  );
   const missingCategory = "not_a_real_category";
   if (!isCategoryId(missingCategory)) throw new Error("id");
   assert.deepEqual(addMovement(program, state, { categoryId: missingCategory, name: "動作", gymId: null }), {
@@ -663,6 +664,10 @@ test("save, load, and rename keep a plan", () => {
     ok: false,
     reason: "empty_name",
   });
+  const longPlan = `  ${"課".repeat(41)}  `;
+  const savedLong = savePlan(initialState(program), { name: longPlan, overwrite: false, plan: placed });
+  if (!savedLong.ok) throw new Error(savedLong.reason);
+  assert.equal(savedLong.state.library[0]?.name, "課".repeat(41));
   const saved = savePlan(initialState(program), { name: "手排", overwrite: false, plan: placed });
   if (!saved.ok) throw new Error(saved.reason);
   assert.equal(saved.state.library[0]?.name, "手排");

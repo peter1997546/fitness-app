@@ -223,20 +223,26 @@ test("two tags that map to two categories are ambiguous and create nothing", () 
   assert.deepEqual(planned.state.rpLinks, []);
 });
 
-test("a name of 41 characters is name_too_long and a blank name is empty_name", () => {
+test("a name longer than 40 characters is kept and a blank name is empty_name", () => {
   const before = initialState(program);
-  const longName = "推".repeat(41);
+  const stem = "推".repeat(40);
+  const first = `${stem}甲`;
+  const second = `${stem}乙`;
+  const padded = `  ${"拉".repeat(41)}  `;
   const planned = plan(
     backup([
-      exercise({ id: "long", name: longName, tags: [chestPress] }),
+      exercise({ id: "first", name: first, tags: [chestPress] }),
+      exercise({ id: "second", name: second, tags: [chestPress] }),
+      exercise({ id: "padded", name: padded, tags: [chestPress] }),
       exercise({ id: "blank", name: "   ", tags: [chestPress] }),
     ]),
   );
-  assert.deepEqual(planned.skipped, [
-    { name: longName, reason: "name_too_long" },
-    { name: "   ", reason: "empty_name" },
-  ]);
-  assert.equal(planned.state.movements.length, before.movements.length);
+  assert.deepEqual(planned.skipped, [{ name: "   ", reason: "empty_name" }]);
+  assert.equal(movementFor(planned.state, "first")?.name, first);
+  assert.equal(movementFor(planned.state, "second")?.name, second);
+  assert.notEqual(movementFor(planned.state, "first")?.id, movementFor(planned.state, "second")?.id);
+  assert.equal(movementFor(planned.state, "padded")?.name, "拉".repeat(41));
+  assert.equal(planned.state.movements.length, before.movements.length + 3);
 });
 
 test("running the plan twice does not add a second movement or a second link", () => {
@@ -298,20 +304,26 @@ test("a gym with no deprecatedIds still grants membership", () => {
   assert.deepEqual(planned.gymsSkipped, []);
 });
 
-test("a deprecated gym does not add membership and a gym name over 40 is skipped", () => {
+test("a deprecated gym does not add membership and a long gym name is kept", () => {
   const before = initialState(program);
   const longName = "館".repeat(41);
   const planned = plan(
     backup(
       [exercise({ id: "press", name: "自訂平推", tags: [chestPress] })],
-      [gym("old", "北館", ["press"], ["press"]), gym("long", longName, ["press"])],
+      [
+        gym("old", "北館", ["press"], ["press"]),
+        gym("long", `  ${longName}  `, ["press"]),
+        gym("blank", "   ", ["press"]),
+      ],
     ),
   );
-  assert.deepEqual(movementFor(planned.state, "press")?.gymIds, []);
-  assert.deepEqual(planned.gymsSkipped, [{ name: longName, reason: "name_too_long" }]);
-  assert.equal(planned.state.gyms.length, before.gyms.length + 1);
+  const longGym = planned.state.gyms.find((item) => item.name === longName);
+  assert.ok(longGym);
+  assert.deepEqual(movementFor(planned.state, "press")?.gymIds, [longGym.id]);
+  assert.deepEqual(planned.gymsSkipped, [{ name: "   ", reason: "empty_name" }]);
+  assert.equal(planned.state.gyms.length, before.gyms.length + 2);
   assert.equal(planned.state.gyms[0]?.name, "北館");
-  assert.equal(rpImportCounts(before, planned.state).gymCount, 1);
+  assert.equal(rpImportCounts(before, planned.state).gymCount, 2);
 });
 
 test("a second read keeps memberships in gyms that are not in this backup", () => {
@@ -462,6 +474,54 @@ test("the other preset rows and the remaining categorized rows stay on the table
     );
     assert.equal(movementFor(planned.state, row.destination)?.categoryId, row.destination);
   }
+});
+
+test("an abs exercise with a null category and abs 1000 lands on 腹", () => {
+  const before = initialState(program);
+  const planned = plan(
+    backup([
+      exercise({
+        id: "crunch",
+        name: "  捲腹  ",
+        tags: [{ muscleId: "abs", categoryId: null }],
+        credits: [
+          { muscleId: "quads", milli: 0 },
+          { muscleId: "abs", milli: 1000 },
+        ],
+      }),
+      exercise({
+        id: "half",
+        name: "半腹",
+        tags: [{ muscleId: "abs", categoryId: null }],
+        credits: [{ muscleId: "abs", milli: 500 }],
+      }),
+      exercise({
+        id: "mixed",
+        name: "腹加股",
+        tags: [{ muscleId: "abs", categoryId: null }],
+        credits: [
+          { muscleId: "abs", milli: 1000 },
+          { muscleId: "quads", milli: 1000 },
+        ],
+      }),
+      exercise({
+        id: "tagged",
+        name: "有分類的腹",
+        tags: [{ muscleId: "abs", categoryId: "flexion" }],
+        credits: [{ muscleId: "abs", milli: 1000 }],
+      }),
+    ]),
+  );
+  const movement = movementFor(planned.state, "crunch");
+  assert.deepEqual(planned.skipped, [
+    { name: "半腹", reason: "unmapped" },
+    { name: "腹加股", reason: "unmapped" },
+    { name: "有分類的腹", reason: "unmapped" },
+  ]);
+  assert.equal(movement?.name, "捲腹");
+  assert.equal(movement?.categoryId, "abs_isolation");
+  assert.equal(planned.state.movements.length, before.movements.length + 1);
+  assert.equal(planned.state.rpLinks.length, 1);
 });
 
 test("a missing exercise does not null the manifest", () => {

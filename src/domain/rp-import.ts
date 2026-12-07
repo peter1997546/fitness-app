@@ -31,8 +31,8 @@ export type RpManifest = {
   readonly gyms: readonly RpGym[];
 };
 
-type SkipReason = "skipped_kind" | "ambiguous" | "unmapped" | "name_too_long" | "empty_name";
-type GymSkipReason = "name_too_long" | "empty_name";
+type SkipReason = "skipped_kind" | "ambiguous" | "unmapped" | "empty_name";
+type GymSkipReason = "empty_name";
 
 export type RpImportPlan = {
   readonly state: AppState;
@@ -73,6 +73,7 @@ const CREDIT_PRESETS: readonly {
   { signature: "glutes:500,quads:1000", muscleId: "quads", categoryId: "quad_squat" },
   { signature: "quads:1000", muscleId: "quads", categoryId: "quad_isolation" },
   { signature: "biceps:1000", muscleId: "biceps", categoryId: "biceps_isolation" },
+  { signature: "abs:1000", muscleId: "abs", categoryId: "abs_isolation" },
   { signature: "side_delts:1000", muscleId: "side_delts", categoryId: "side_delt_isolation" },
   { signature: "rear_delts:1000", muscleId: "rear_delts", categoryId: "rear_delt_isolation" },
 ];

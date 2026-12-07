@@ -295,9 +295,11 @@ function parseMovementCore(
   if (typeof categoryId !== "string") return null;
   const resolved = resolveCategory(program, categoryId, id);
   if (!resolved) return null;
-  if (typeof name !== "string" || name.trim().length === 0 || name.length > 40) return null;
+  if (typeof name !== "string") return null;
+  const cleaned = cleanName(name);
+  if (!cleaned.ok) return null;
   if (bias !== "match" && bias !== "shifted") return null;
-  return { id, categoryId: resolved, name, bias };
+  return { id, categoryId: resolved, name: cleaned.name, bias };
 }
 
 function readIds<T extends string>(

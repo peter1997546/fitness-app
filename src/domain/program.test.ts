@@ -36,6 +36,7 @@ const TAXONOMY: readonly (readonly [string, readonly string[]])[] = [
   ["腿後", ["孤立"]],
   ["側三角", ["孤立"]],
   ["後三角", ["孤立"]],
+  ["腹", ["孤立"]],
 ];
 
 const program = loadProgram(programSource);
@@ -68,6 +69,18 @@ test("muscles and variants match the training list", () => {
   assert.deepEqual(horizontal.reps, [6, 10]);
   assert.deepEqual(fly.reps, [10, 15]);
   assert.deepEqual(press.restSec, [120, 180]);
+  const abs = program.categories.find((item) => item.id === "abs_isolation");
+  if (!abs) throw new Error("abs");
+  assert.equal(abs.muscleId, "abs");
+  assert.equal(abs.label, "孤立");
+  assert.equal(categoryLabel(program, { categoryId: abs.id }), "腹 · 孤立");
+  assert.deepEqual(abs.reps, [10, 15]);
+  assert.deepEqual(abs.rir, [1, 2]);
+  assert.deepEqual(abs.restSec, [60, 90]);
+  assert.equal(
+    program.seedMovements.some((item) => item.categoryId === abs.id),
+    false,
+  );
 });
 
 test("catalog weeks keep day names and start empty", () => {

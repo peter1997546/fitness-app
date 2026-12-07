@@ -47,4 +47,5 @@ Preconditions:
 - This manual plan stores 3 sets for that category, so the log shows `第1組`, `第2組`, and `第3組`.
 - `上次沒有` is the first history line. A later visit to the same slot shows `上次` only after this one is saved and a different visit is opened.
 - A current gym filters the picker. The baseline has no current gym. `不限健身房` appears only while a gym is current.
+- Each movement choice shows that movement's photos in stored order. A missing file says `找不到這張照片`.
 - The training date is the computer's local date, not UTC.

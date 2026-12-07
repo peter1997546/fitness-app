@@ -6,6 +6,7 @@ import { useTraining } from "../../state/training";
 import { AddMovement } from "../../ui/add-movement";
 import { catalogRegions, categoriesIn, regionLabel, retreatCatalog, type CatalogStep } from "../../ui/catalog";
 import { Choice } from "../../ui/choice";
+import { MovementPhotos } from "../../ui/movement-photos";
 import { Field } from "../../ui/field";
 import { FillBoard, PeerCell, PeerRow } from "../../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
@@ -48,7 +49,6 @@ export default function GymScreen() {
     const result = renameGym({ gymId: current.id, name: renameValue });
     if (!result.ok) {
       if (result.reason === "empty_name") setRenameMessage("請輸入健身房名稱");
-      else if (result.reason === "name_too_long") setRenameMessage("名稱太長");
       return;
     }
     setRenaming(false);
@@ -155,6 +155,7 @@ export default function GymScreen() {
             return (
               <Surface key={movement.id}>
                 <Text role="title">{movement.name}</Text>
+                <MovementPhotos photoIds={movement.photoIds} />
                 <Choice
                   label={member ? "已在這間" : "在這間"}
                   selected={member}

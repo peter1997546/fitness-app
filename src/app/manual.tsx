@@ -62,7 +62,6 @@ export default function Manual() {
     });
     if (!result.ok) {
       if (result.reason === "empty_name") setPlanMessage("請輸入課表名稱");
-      else if (result.reason === "name_too_long") setPlanMessage("名稱太長");
       else {
         setPlanMessage("已有同名課表");
         setNeedsOverwrite(true);

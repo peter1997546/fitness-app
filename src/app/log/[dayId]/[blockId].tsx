@@ -8,6 +8,7 @@ import { lastMovementForCategory, peakBefore } from "../../../domain/session";
 import { useTraining } from "../../../state/training";
 import { AddMovement } from "../../../ui/add-movement";
 import { Choice } from "../../../ui/choice";
+import { MovementPhotos } from "../../../ui/movement-photos";
 import { localToday } from "../../../ui/date";
 import { Field } from "../../../ui/field";
 import { PeerCell, PeerRow } from "../../../ui/peer";
@@ -116,6 +117,7 @@ export default function LogScreen() {
                   }}
                 >
                   <Text role="title">{item.name}</Text>
+                  <MovementPhotos photoIds={item.photoIds} />
                   {item.bias === "shifted" ? (
                     <Text role="caption" tone="secondary">
                       偏差

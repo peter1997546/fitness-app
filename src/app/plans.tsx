@@ -33,7 +33,6 @@ export default function Plans() {
     const result = renameSavedPlan({ planId, name: renameValue });
     if (!result.ok) {
       if (result.reason === "empty_name") setRenameMessage("請輸入課表名稱");
-      else if (result.reason === "name_too_long") setRenameMessage("名稱太長");
       else if (result.reason === "needs_overwrite") setRenameMessage("已有同名課表");
       return;
     }

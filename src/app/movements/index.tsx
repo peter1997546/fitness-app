@@ -6,6 +6,7 @@ import { movementProgress, type Movement } from "../../domain/session";
 import { useTraining } from "../../state/training";
 import { catalogRegions, categoriesIn, regionLabel, retreatCatalog, type CatalogStep } from "../../ui/catalog";
 import { MovementDraft } from "../../ui/movement-draft";
+import { MovementPhotos } from "../../ui/movement-photos";
 import { FillBoard, PeerCell, PeerRow } from "../../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
 import { Stack } from "../../ui/stack";
@@ -81,6 +82,7 @@ export default function Movements() {
             return (
               <Surface key={movement.id}>
                 <Text role="title">{movement.name}</Text>
+                <MovementPhotos photoIds={movement.photoIds} />
                 <Text role="caption" tone="secondary">
                   {gymCaption(movement, state.gyms)}
                 </Text>

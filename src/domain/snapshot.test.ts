@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
+import { addGym } from "./gym";
 import { placedWeek } from "./placed-week";
 import { loadProgram, type Day, type DayCount, type VisitId } from "./program";
 import {
@@ -467,6 +468,58 @@ test("a version 3 designed week maps old slots and drops calves", () => {
     { gymId: "gym_1", categoryId: "chest_horizontal", movementIds: ["barbell_bench"] },
   ]);
   assert.deepEqual(parsed.rpLinks, []);
+});
+
+test("parseSnapshot keeps a trimmed name longer than 40 characters and drops a blank name", () => {
+  const movementName = "動".repeat(41);
+  const gymName = "館".repeat(41);
+  const planName = "課".repeat(41);
+  const category = program.categories[0];
+  if (!category) throw new Error("category");
+  const withGym = addGym(initialState(program), { name: `  ${gymName}  ` });
+  if (!withGym.ok) throw new Error(withGym.reason);
+  const withMovement = addMovement(program, withGym.state, {
+    categoryId: category.id,
+    name: `  ${movementName}  `,
+    gymId: null,
+  });
+  if (!withMovement.ok) throw new Error(withMovement.reason);
+  const saved = savePlan(withMovement.state, {
+    name: `  ${planName}  `,
+    overwrite: false,
+    plan: planFor(3),
+  });
+  if (!saved.ok) throw new Error(saved.reason);
+  const parsed = parseSnapshot(toSnapshot(saved.state), program);
+  assert.equal(parsed.movements.find((item) => item.id === withMovement.movementId)?.name, movementName);
+  assert.equal(parsed.gyms.find((item) => item.id === withGym.gymId)?.name, gymName);
+  assert.equal(parsed.library.find((item) => item.id === saved.planId)?.name, planName);
+
+  const raw = jsonOf(parsed);
+  const movements = raw.movements;
+  if (!Array.isArray(movements)) throw new Error("movements");
+  const movement = movements.find((item) => isRecord(item) && item.id === withMovement.movementId);
+  if (!isRecord(movement)) throw new Error("movement");
+  movement.name = `  ${movementName}  `;
+  const gyms = raw.gyms;
+  if (!Array.isArray(gyms)) throw new Error("gyms");
+  const gym = gyms.find((item) => isRecord(item) && item.id === withGym.gymId);
+  if (!isRecord(gym)) throw new Error("gym");
+  gym.name = `  ${gymName}  `;
+  const kept = parseSnapshot(raw, program);
+  assert.equal(kept.movements.find((item) => item.id === withMovement.movementId)?.name, movementName);
+  assert.equal(kept.gyms.find((item) => item.id === withGym.gymId)?.name, gymName);
+
+  movement.name = "   ";
+  const library = raw.library;
+  if (!Array.isArray(library)) throw new Error("library");
+  const plan = library.find((item) => isRecord(item) && item.id === saved.planId);
+  if (!isRecord(plan)) throw new Error("plan");
+  plan.name = " ";
+  const dropped = parseSnapshot(raw, program);
+  assert.equal(dropped.movements.some((item) => item.id === withMovement.movementId), false);
+  assert.equal(dropped.library.some((item) => item.id === saved.planId), false);
+  assert.equal(dropped.gyms.find((item) => item.id === withGym.gymId)?.name, gymName);
 });
 
 test("version 4 keeps a live rp link and drops a dangling or blank one", () => {

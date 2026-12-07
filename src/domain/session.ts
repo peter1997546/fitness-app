@@ -97,7 +97,7 @@ export type OpenVisitResult =
 
 export type AddMovementResult =
   | { readonly ok: true; readonly state: AppState; readonly movementId: MovementId }
-  | { readonly ok: false; readonly reason: "empty_name" | "name_too_long" | "unknown_category" | "unknown_gym" };
+  | { readonly ok: false; readonly reason: "empty_name" | "unknown_category" | "unknown_gym" };
 
 export type RemoveMovementResult =
   | { readonly ok: true; readonly state: AppState }
@@ -105,7 +105,7 @@ export type RemoveMovementResult =
 
 export type SavePlanResult =
   | { readonly ok: true; readonly state: AppState; readonly planId: PlanId }
-  | { readonly ok: false; readonly reason: "empty_name" | "name_too_long" | "needs_overwrite" };
+  | { readonly ok: false; readonly reason: "empty_name" | "needs_overwrite" };
 
 export type LoadPlanResult =
   | { readonly ok: true; readonly state: AppState }
@@ -115,7 +115,7 @@ export type RenameSavedPlanResult =
   | { readonly ok: true; readonly state: AppState }
   | {
       readonly ok: false;
-      readonly reason: "unknown_plan" | "empty_name" | "name_too_long" | "needs_overwrite";
+      readonly reason: "unknown_plan" | "empty_name" | "needs_overwrite";
     };
 
 export type RemoveSavedPlanResult =

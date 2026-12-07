@@ -173,6 +173,13 @@ muscles:
           - [reverse_pec_deck, 反向飛鳥, match]
           - [cable_reverse_fly, 纜繩反向飛鳥, match]
           - [bent_over_reverse_fly, 俯身反向飛鳥, match]
+  - id: abs
+    label: 腹
+    categories:
+      - id: abs_isolation
+        label: 孤立
+        dose: isolation
+        movements: []
 weeks:
   three_day: [full_a, full_b, full_c]
   four_day: [upper_a, lower_a, upper_b, lower_b]
