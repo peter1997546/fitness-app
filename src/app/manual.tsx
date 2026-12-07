@@ -1,7 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useLocalSearchParams } from "expo-router";
 import { categoryLabel, category, type BlockId, type DayCount, type Program } from "../domain/program";
 import { formatReps } from "../domain/format";
 import { MANUAL_SETS, repRangeFromText } from "../domain/placement";
+import { boardFromSheet, sixDaySheet } from "../domain/sheet";
+import type { AppState } from "../domain/session";
 import { useTraining } from "../state/training";
 import { blockControlKey } from "../ui/block-control";
 import { Choice } from "../ui/choice";
@@ -19,6 +22,7 @@ import {
   openCategories,
   openManual,
   openRegions,
+  stepForDraft,
   placeCategory,
   repDraftsReady,
   retreat,
@@ -38,18 +42,45 @@ const DAY_COUNTS: readonly DayCount[] = [3, 4, 5, 6];
 type RepDraft = { readonly low: string; readonly high: string };
 
 export default function Manual() {
-  const { program, state, adoptPlan, savePlan } = useTraining();
-  const [step, setStep] = useState<ManualStep>(() => openManual(program, state.plan?.week ?? null));
+  const params = useLocalSearchParams<{ load?: string | string[] }>();
+  const loadSix = one(params.load) === "six";
+  const { program, state, adoptPlan, savePlan, setDraft } = useTraining();
+  const [step, setStep] = useState<ManualStep>(() => initialManual(program, state, loadSix));
+  const [sawSix, setSawSix] = useState(loadSix);
   const [repDrafts, setRepDrafts] = useState<Readonly<Record<string, RepDraft>>>({});
   const [planName, setPlanName] = useState("");
   const [planMessage, setPlanMessage] = useState<string | null>(null);
   const [needsOverwrite, setNeedsOverwrite] = useState(false);
+  if (loadSix && !sawSix) {
+    setSawSix(true);
+    const board = boardFromSheet(program, sixDaySheet);
+    if (board) setStep(stepForDraft(board));
+  }
+
+  useEffect(() => {
+    if (!loadSix) return;
+    const board = boardFromSheet(program, sixDaySheet);
+    if (board) setDraft(board);
+  }, [loadSix, program, setDraft]);
+
+  function publish(next: ManualStep) {
+    setStep(next);
+    if (next.board) setDraft(next.board);
+  }
+
+  function loadSheet() {
+    const board = boardFromSheet(program, sixDaySheet);
+    if (!board) return;
+    setPlanMessage(null);
+    setNeedsOverwrite(false);
+    publish(stepForDraft(board));
+  }
 
   function changeReps(blockId: BlockId, low: string, high: string) {
     setRepDrafts((current) => ({ ...current, [blockId]: { low, high } }));
     const reps = repRangeFromText(low, high);
     if (!reps) return;
-    setStep((current) => editReps(current, blockId, reps));
+    publish(editReps(step, blockId, reps));
   }
   const prior = retreat(step);
 
@@ -80,7 +111,7 @@ export default function Manual() {
       if (!next) return;
       setPlanMessage(null);
       setNeedsOverwrite(false);
-      setStep(next);
+      publish(next);
     },
     onAdopt: () => {
       if (step.kind !== "review") return;
@@ -103,7 +134,7 @@ export default function Manual() {
           ? () => {
               setPlanMessage(null);
               setNeedsOverwrite(false);
-              setStep(prior);
+              publish(prior);
             }
           : true
       }
@@ -116,6 +147,9 @@ export default function Manual() {
           排的是種類。進場再選動作。
         </Text>
       ) : null}
+      {step.kind === "days" || step.kind === "board" ? (
+        <BorderButton label="載入六日課表" testID="load-six-day" onPress={loadSheet} />
+      ) : null}
       {step.kind === "days" ? (
         <PeerRow>
           {DAY_COUNTS.map((count) => (
@@ -123,7 +157,7 @@ export default function Manual() {
               <Choice
                 label={`${count} 天`}
                 selected={step.dayCount === count}
-                onPress={() => setStep(chooseDayCount(step, count))}
+                onPress={() => publish(chooseDayCount(step, count))}
                 accessibilityLabel={`${count} 天`}
               />
             </PeerCell>
@@ -137,7 +171,7 @@ export default function Manual() {
               <Choice
                 label={`第${index + 1}天\n${day.label}`}
                 selected={step.dayIndex === index}
-                onPress={() => setStep(selectDay(step, index))}
+                onPress={() => publish(selectDay(step, index))}
                 accessibilityLabel={`第${index + 1}天 ${day.label}`}
                 testID={`manual-day-${day.id}`}
               />
@@ -191,7 +225,7 @@ export default function Manual() {
                       <BorderButton
                         label="少一組"
                         testID={`manual-sets-down-${controlKey}`}
-                        onPress={() => setStep(adjustSets(step, block.id, -1))}
+                        onPress={() => publish(adjustSets(step, block.id, -1))}
                       />
                     </PeerCell>
                   ) : null}
@@ -200,7 +234,7 @@ export default function Manual() {
                       <BorderButton
                         label="多一組"
                         testID={`manual-sets-up-${controlKey}`}
-                        onPress={() => setStep(adjustSets(step, block.id, 1))}
+                        onPress={() => publish(adjustSets(step, block.id, 1))}
                       />
                     </PeerCell>
                   ) : null}
@@ -209,7 +243,7 @@ export default function Manual() {
                       <BorderButton
                         label="上移"
                         testID={`manual-up-${controlKey}`}
-                        onPress={() => setStep(moveCategory(step, block.id, -1))}
+                        onPress={() => publish(moveCategory(step, block.id, -1))}
                       />
                     </PeerCell>
                   ) : null}
@@ -218,7 +252,7 @@ export default function Manual() {
                       <BorderButton
                         label="下移"
                         testID={`manual-down-${controlKey}`}
-                        onPress={() => setStep(moveCategory(step, block.id, 1))}
+                        onPress={() => publish(moveCategory(step, block.id, 1))}
                       />
                     </PeerCell>
                   ) : null}
@@ -226,7 +260,7 @@ export default function Manual() {
                     <BorderButton
                       label="移除"
                       testID={`manual-remove-${controlKey}`}
-                      onPress={() => setStep(dropCategory(step, block.id))}
+                      onPress={() => publish(dropCategory(step, block.id))}
                     />
                   </PeerCell>
                 </PeerRow>
@@ -236,10 +270,10 @@ export default function Manual() {
         </Stack>
       ) : null}
       {step.kind === "board" ? (
-        <BorderButton label="加入種類" testID="manual-add" onPress={() => setStep(openRegions(step))} />
+        <BorderButton label="加入種類" testID="manual-add" onPress={() => publish(openRegions(step))} />
       ) : null}
       {step.kind === "board" ? (
-        <BorderButton label="改天數" onPress={() => setStep(changeDays(step))} />
+        <BorderButton label="改天數" onPress={() => publish(changeDays(step))} />
       ) : null}
       {step.kind === "region" && regions.length > 0 ? (
         <FillBoard>
@@ -248,7 +282,7 @@ export default function Manual() {
               key={region.id}
               fill
               testID={`manual-region-${region.id}`}
-              onPress={() => setStep(openCategories(program, step, region.id))}
+              onPress={() => publish(openCategories(program, step, region.id))}
             >
               <Text role="title">{region.label}</Text>
             </Surface>
@@ -261,7 +295,7 @@ export default function Manual() {
             <PeerCell key={category.id}>
               <Surface
                 testID={`manual-category-${category.id}`}
-                onPress={() => setStep(placeCategory(program, step, category.id))}
+                onPress={() => publish(placeCategory(program, step, category.id))}
               >
                 <Text role="title">{category.label}</Text>
               </Surface>
@@ -308,6 +342,21 @@ export default function Manual() {
       {step.kind === "review" && planMessage ? <Text role="body">{planMessage}</Text> : null}
     </Screen>
   );
+}
+
+function initialManual(program: Program, state: AppState, loadSix: boolean): ManualStep {
+  if (loadSix) {
+    const board = boardFromSheet(program, sixDaySheet);
+    if (board) return stepForDraft(board);
+  }
+  if (state.draft) return stepForDraft(state.draft);
+  return openManual(program, state.plan?.week ?? null);
+}
+
+function one(value: string | string[] | undefined): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value[0] ?? "";
+  return "";
 }
 
 function titleFor(program: Program, step: ManualStep): string {

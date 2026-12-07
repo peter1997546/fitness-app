@@ -15,6 +15,7 @@ import {
   type SetCurrentGymResult,
   type SetMembershipResult,
 } from "../domain/gym";
+import type { ManualBoard } from "../domain/placement";
 import {
   loadProgram,
   type BlockId,
@@ -43,6 +44,7 @@ import {
   removeSavedPlan as removeSavedPlanFromState,
   renameSavedPlan as renameSavedPlanInState,
   savePlan as savePlanInState,
+  setDraft as setDraftInState,
   type AddMovementResult,
   type AddPhotoResult,
   type AppState,
@@ -93,6 +95,7 @@ type Training = {
   renameSavedPlan: (input: { planId: PlanId; name: string }) => RenameSavedPlanResult;
   removeSavedPlan: (input: { planId: PlanId }) => RemoveSavedPlanResult;
   importRp: (manifest: RpManifest) => ImportedRp | null;
+  setDraft: (draft: ManualBoard | null) => void;
   save: () => Promise<void>;
 };
 
@@ -427,6 +430,15 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     [commitSaved],
   );
 
+  const setDraft = useCallback(
+    (draft: ManualBoard | null) => {
+      const current = stateRef.current;
+      if (!current) return;
+      commitSaved(setDraftInState(current, draft));
+    },
+    [commitSaved],
+  );
+
   if (!state) return <View style={{ flex: 1, backgroundColor: theme.color.canvas }} />;
 
   const value: Training = {
@@ -454,6 +466,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     renameSavedPlan,
     removeSavedPlan,
     importRp,
+    setDraft,
     save,
   };
 
