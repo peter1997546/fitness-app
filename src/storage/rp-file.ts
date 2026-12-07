@@ -6,7 +6,26 @@ export type RpBackupFile = {
   close(): void;
 };
 
-export function openRpBackup(uri: string): RpBackupFile {
+export async function openRpBackup(uri: string): Promise<RpBackupFile> {
+  try {
+    return openRpHandle(uri);
+  } catch {
+    const response = await fetch(uri);
+    if (!response.ok) throw new Error("file");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return {
+      reader: {
+        size: bytes.byteLength,
+        read(offset, length) {
+          return bytes.subarray(offset, offset + length);
+        },
+      },
+      close() {},
+    };
+  }
+}
+
+function openRpHandle(uri: string): RpBackupFile {
   const handle = new File(uri).open(FileMode.ReadOnly);
   const size = handle.size;
   if (size === null) {

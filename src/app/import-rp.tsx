@@ -1,15 +1,20 @@
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import { useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
 import { parseRpManifest, type RpImportPlan } from "../domain/rp-import";
 import type { PhotoId } from "../domain/program";
 import { useTraining } from "../state/training";
 import { openRpBackup } from "../storage/rp-file";
 import { readRpManifest, readRpPhoto } from "../storage/rp-zip";
 import { writePhoto } from "../storage/photos";
+import { importNotice, type ImportNotice } from "../ui/import-notice";
 import { PrimaryButton, Screen } from "../ui/screen";
 import { Stack } from "../ui/stack";
+import { Surface } from "../ui/surface";
 import { Text } from "../ui/text";
+import { space } from "../ui/tokens";
+import { useTheme } from "../ui/theme";
 
 const reasonText = {
   skipped_kind: "這個種類不讀入",
@@ -21,9 +26,11 @@ const reasonText = {
 
 export default function ImportRp() {
   const { importRp, preparePhoto, commitPhoto } = useTraining();
+  const theme = useTheme();
   const running = useRef(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [lines, setLines] = useState<readonly string[]>([]);
+  const [notice, setNotice] = useState<ImportNotice | null>(null);
 
   async function pick() {
     if (running.current) return;
@@ -37,93 +44,128 @@ export default function ImportRp() {
       if (picked.canceled) return;
       const uri = picked.assets[0]?.uri;
       if (!uri) {
-        showReadFailure();
+        showFailure("unread");
         return;
       }
       await readBackup(uri);
     } catch {
-      showReadFailure();
+      showFailure("unread");
     } finally {
       running.current = false;
     }
   }
 
-  function showReadFailure() {
-    setSummary("讀不到這個檔案");
-    setLines([]);
-  }
-
-  function showBadFile() {
-    setSummary("這不是 RP 備份");
+  function showFailure(failed: "unread" | "bad") {
+    const next = importNotice({ failed, summary: "", lines: [] });
+    setNotice(next);
+    setSummary(next?.body ?? null);
     setLines([]);
   }
 
   async function readBackup(uri: string) {
-    const opened = openRpBackup(uri);
+    const opened = await openRpBackup(uri);
     try {
       const raw = readRpManifest(opened.reader);
       if (!raw) {
-        showBadFile();
+        showFailure("bad");
         return;
       }
       let manifest;
       try {
         manifest = parseRpManifest(JSON.parse(new TextDecoder().decode(raw)));
       } catch {
-        showBadFile();
+        showFailure("bad");
         return;
       }
       if (!manifest) {
-        showBadFile();
+        showFailure("bad");
         return;
       }
       const applied = importRp(manifest);
       if (!applied) {
-        showReadFailure();
+        showFailure("unread");
         return;
       }
+      const missedPhotos: string[] = [];
       for (const photo of applied.photos) {
         for (const fileName of photo.fileNames) {
           try {
             const bytes = readRpPhoto(opened.reader, fileName);
-            if (!bytes) continue;
+            if (!bytes) {
+              missedPhotos.push(fileName);
+              continue;
+            }
             const drafted = preparePhoto({ movementId: photo.movementId });
-            if (!drafted.ok) continue;
+            if (!drafted.ok) {
+              missedPhotos.push(fileName);
+              continue;
+            }
             await stagePhoto(drafted.photoId, bytes);
             commitPhoto({ movementId: photo.movementId, photoId: drafted.photoId });
           } catch {
-            continue;
+            missedPhotos.push(fileName);
           }
         }
       }
-      setSummary(
-        `讀入 ${applied.movementCount} 個動作、${applied.gymCount} 間健身房。略過 ${applied.skipped.length} 個。`,
-      );
-      setLines([
+      const nextLines = [
         ...applied.skipped.map((item) => `${item.name} ${reasonText[item.reason]}`),
         ...applied.gymsSkipped.map((item) => `健身房名稱不讀入：${item.name}`),
-      ]);
+        ...missedPhotos.map((fileName) => `照片沒讀入：${fileName}`),
+      ];
+      const nextSummary = `讀入 ${applied.movementCount} 個動作、${applied.gymCount} 間健身房。略過 ${nextLines.length} 個。`;
+      setSummary(nextSummary);
+      setLines(nextLines);
+      setNotice(importNotice({ failed: null, summary: nextSummary, lines: nextLines }));
     } finally {
       opened.close();
     }
   }
 
   return (
-    <Screen back>
-      <Stack gap="md">
-        <Text role="largeTitle">讀入 RP 備份</Text>
-        <Text role="body">
-          選擇手機上的 rp-fitness-backup.zip。這個畫面讀備份裡的動作、健身房和照片。
-        </Text>
-        <PrimaryButton label="選擇備份" onPress={() => void pick()} />
-        {summary ? <Text role="body">{summary}</Text> : null}
-        {lines.map((line, index) => (
-          <Text key={`${index}:${line}`} role="body">
-            {line}
+    <View style={{ flex: 1 }}>
+      <Screen back>
+        <Stack gap="md">
+          <Text role="largeTitle">讀入 RP 備份</Text>
+          <Text role="body">
+            選擇手機上的 rp-fitness-backup.zip。這個畫面讀備份裡的動作、健身房和照片。
           </Text>
-        ))}
-      </Stack>
-    </Screen>
+          <PrimaryButton label="選擇備份" onPress={() => void pick()} />
+          {summary ? <Text role="body">{summary}</Text> : null}
+          {lines.map((line, index) => (
+            <Text key={`${index}:${line}`} role="body">
+              {line}
+            </Text>
+          ))}
+        </Stack>
+      </Screen>
+      {notice ? (
+        <View
+          testID="rp-import-notice"
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            justifyContent: "center",
+            padding: space.md,
+            backgroundColor: theme.color.canvas,
+          }}
+        >
+          <Surface>
+            <Text role="title" testID="rp-import-notice-title">
+              {notice.title}
+            </Text>
+            <ScrollView style={{ flex: 1 }}>
+              <Text role="body" testID="rp-import-notice-body">
+                {notice.body}
+              </Text>
+            </ScrollView>
+            <PrimaryButton label="知道了" testID="rp-import-notice-dismiss" onPress={() => setNotice(null)} />
+          </Surface>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
