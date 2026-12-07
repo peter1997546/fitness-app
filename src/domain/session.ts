@@ -9,6 +9,7 @@ import {
   nextCountedId,
   type Bias,
   type Block,
+  type BlockId,
   type CategoryId,
   type Day,
   type DayId,
@@ -29,6 +30,7 @@ export type SetRow = {
 };
 
 export type VisitSlot = {
+  readonly blockId: BlockId;
   readonly categoryId: CategoryId;
   readonly movementId: MovementId | null;
   readonly rows: readonly SetRow[];
@@ -191,6 +193,7 @@ export function openVisit(
     trainingDate: input.today,
     updatedAt: input.now,
     slots: dayPlan.blocks.map((block) => ({
+      blockId: block.id,
       categoryId: block.categoryId,
       movementId: null,
       rows: blankRows(block.sets),
@@ -206,26 +209,31 @@ export function openVisit(
 export function chooseMovement(
   program: Program,
   state: AppState,
-  input: { visitId: VisitId; categoryId: CategoryId; movementId: MovementId },
+  input: { visitId: VisitId; blockId: BlockId; movementId: MovementId },
 ): AppState {
   const movement = state.movements.find((item) => item.id === input.movementId);
   if (!movement) return state;
-  const found = category(program, { categoryId: input.categoryId });
-  if (!found || found.id !== movement.categoryId) return state;
-  return replaceSlot(state, input.visitId, input.categoryId, (visit, log) => {
+  return replaceSlot(state, input.visitId, input.blockId, (visit, log) => {
     if (log.movementId === input.movementId) return log;
-    const block = blockOnActivePlan(state, visit, input.categoryId);
+    const block = blockOnActivePlan(state, visit, input.blockId);
     if (!block) return log;
+    const found = category(program, { categoryId: block.categoryId });
+    if (!found || found.id !== movement.categoryId) return log;
     const peak = peakBefore(state, { movementId: input.movementId, excludingVisitId: visit.id });
-    return { categoryId: log.categoryId, movementId: input.movementId, rows: rowsFromPeak(block.sets, peak) };
+    return {
+      blockId: log.blockId,
+      categoryId: block.categoryId,
+      movementId: input.movementId,
+      rows: rowsFromPeak(block.sets, peak),
+    };
   });
 }
 
 export function editSet(
   state: AppState,
-  input: { visitId: VisitId; categoryId: CategoryId; index: number; weight: string; reps: string },
+  input: { visitId: VisitId; blockId: BlockId; index: number; weight: string; reps: string },
 ): AppState {
-  return replaceSlot(state, input.visitId, input.categoryId, (_visit, log) => {
+  return replaceSlot(state, input.visitId, input.blockId, (_visit, log) => {
     if (!Number.isInteger(input.index) || input.index < 0 || input.index >= log.rows.length) return log;
     const current = log.rows[input.index];
     if (!current || (current.weight === input.weight && current.reps === input.reps)) return log;
@@ -410,7 +418,7 @@ function blankRows(sets: number): SetRow[] {
 function replaceSlot(
   state: AppState,
   visitId: VisitId,
-  categoryId: CategoryId,
+  blockId: BlockId,
   update: (visit: Visit, log: VisitSlot) => VisitSlot,
 ): AppState {
   let changed = false;
@@ -418,7 +426,7 @@ function replaceSlot(
     if (visit.id !== visitId) return visit;
     let slotChanged = false;
     const slots = visit.slots.map((log) => {
-      if (log.categoryId !== categoryId) return log;
+      if (log.blockId !== blockId) return log;
       const next = update(visit, log);
       if (next !== log) slotChanged = true;
       return next;
@@ -435,12 +443,12 @@ function dayOnPlan(plan: Plan, dayId: DayId): Day | null {
   return plan.week.days.find((item) => item.id === dayId) ?? null;
 }
 
-function blockOnActivePlan(state: AppState, visit: Visit, categoryId: CategoryId): Block | null {
+function blockOnActivePlan(state: AppState, visit: Visit, blockId: BlockId): Block | null {
   const plan = state.plan;
   if (!plan || plan.id !== visit.planId) return null;
   const dayPlan = dayOnPlan(plan, visit.dayId);
   if (!dayPlan) return null;
-  return dayPlan.blocks.find((item) => item.categoryId === categoryId) ?? null;
+  return dayPlan.blocks.find((item) => item.id === blockId) ?? null;
 }
 
 export function samePlanBody(left: PlanBody, right: PlanBody): boolean {
@@ -459,7 +467,14 @@ function sameDay(left: Day, right: Day): boolean {
   if (left.id !== right.id || left.label !== right.label || left.blocks.length !== right.blocks.length) return false;
   return left.blocks.every((block, index) => {
     const other = right.blocks[index];
-    return other !== undefined && other.categoryId === block.categoryId && other.sets === block.sets;
+    return (
+      other !== undefined &&
+      other.id === block.id &&
+      other.categoryId === block.categoryId &&
+      other.sets === block.sets &&
+      other.reps[0] === block.reps[0] &&
+      other.reps[1] === block.reps[1]
+    );
   });
 }
 

@@ -51,12 +51,14 @@ function loggedUpper(state: AppState): AppState {
       now: "2026-12-04T08:00:00.000Z",
     }),
   );
+  const block = upper.blocks[0];
+  if (!block) throw new Error("block");
   const chosen = chooseMovement(program, opened.state, {
     visitId: opened.visitId,
-    categoryId: pull.id,
+    blockId: block.id,
     movementId: lat.id,
   });
-  return editSet(chosen, { visitId: opened.visitId, categoryId: pull.id, index: 0, weight: "80", reps: "8" });
+  return editSet(chosen, { visitId: opened.visitId, blockId: block.id, index: 0, weight: "80", reps: "8" });
 }
 
 function jsonOf(state: AppState): Record<string, unknown> {
@@ -453,8 +455,12 @@ test("a version 3 designed week maps old slots and drops calves", () => {
     },
     program,
   );
-  assert.deepEqual(parsed.plan?.week.days[0]?.blocks, [{ categoryId: "chest_horizontal", sets: 6 }]);
-  assert.deepEqual(parsed.plan?.week.days[1]?.blocks, [{ categoryId: "glute_compound", sets: 4 }]);
+  assert.deepEqual(parsed.plan?.week.days[0]?.blocks, [
+    { id: "block_1", categoryId: "chest_horizontal", sets: 6, reps: [6, 10] },
+  ]);
+  assert.deepEqual(parsed.plan?.week.days[1]?.blocks, [
+    { id: "block_2", categoryId: "glute_compound", sets: 4, reps: [6, 10] },
+  ]);
   assert.equal(parsed.movements.find((item) => item.id === "barbell_bench")?.categoryId, "chest_horizontal");
   assert.equal(parsed.gyms[0]?.name, "北區");
   assert.deepEqual(parsed.ranks, [
@@ -482,4 +488,51 @@ test("version 4 keeps a live rp link and drops a dangling or blank one", () => {
   delete raw.rpLinks;
   raw.version = 3;
   assert.deepEqual(parseSnapshot(raw, program).rpLinks, []);
+});
+
+function storedBlocks(raw: Record<string, unknown>): Record<string, unknown>[] {
+  const plan = raw.plan;
+  if (!isRecord(plan) || !isRecord(plan.week) || !Array.isArray(plan.week.days)) throw new Error("plan");
+  const blocks: Record<string, unknown>[] = [];
+  for (const day of plan.week.days) {
+    if (!isRecord(day) || !Array.isArray(day.blocks)) throw new Error("day");
+    for (const block of day.blocks) {
+      if (!isRecord(block)) throw new Error("block");
+      blocks.push(block);
+    }
+  }
+  return blocks;
+}
+
+test("a stored block without an id or reps loads a stable id and the category reps", () => {
+  const raw = jsonOf(adoptPlan(initialState(program), planFor(3)));
+  const blocks = storedBlocks(raw);
+  const first = blocks[0];
+  const kept = blocks[1];
+  const last = blocks[2];
+  if (!first || !kept || !last) throw new Error("blocks");
+  delete first.id;
+  delete first.reps;
+  kept.id = "block_4";
+  kept.reps = [0, 4];
+  delete last.id;
+  last.reps = [10, 6];
+  const once = parseSnapshot(raw, program);
+  const twice = parseSnapshot(JSON.parse(JSON.stringify(raw)), program);
+  assert.deepEqual(once.plan?.week, twice.plan?.week);
+  const loaded = once.plan?.week.days.flatMap((day) => [...day.blocks]) ?? [];
+  assert.deepEqual(
+    loaded.map((block) => ({ id: block.id, reps: [block.reps[0], block.reps[1]] })),
+    [
+      { id: "block_5", reps: [6, 10] },
+      { id: "block_4", reps: [6, 10] },
+      { id: "block_6", reps: [6, 10] },
+    ],
+  );
+  const written = storedBlocks(jsonOf(once));
+  assert.equal(written[0]?.id, "block_5");
+  assert.deepEqual(written[0]?.reps, [6, 10]);
+  assert.equal(written[1]?.id, "block_4");
+  assert.deepEqual(written[1]?.reps, [6, 10]);
+  assert.deepEqual(parseSnapshot(jsonOf(once), program).plan?.week, once.plan?.week);
 });

@@ -17,6 +17,7 @@ import {
 } from "../domain/gym";
 import {
   loadProgram,
+  type BlockId,
   type CategoryId,
   type DayId,
   type GymId,
@@ -67,8 +68,8 @@ type Training = {
   clean: boolean;
   adoptPlan: (plan: PlanBody) => void;
   openVisit: (input: { dayId: DayId; today: string; now: string }) => OpenVisitResult;
-  chooseMovement: (input: { visitId: VisitId; categoryId: CategoryId; movementId: MovementId }) => void;
-  editSet: (input: { visitId: VisitId; categoryId: CategoryId; index: number; weight: string; reps: string }) => void;
+  chooseMovement: (input: { visitId: VisitId; blockId: BlockId; movementId: MovementId }) => void;
+  editSet: (input: { visitId: VisitId; blockId: BlockId; index: number; weight: string; reps: string }) => void;
   addMovement: (input: { categoryId: CategoryId; name: string; gymId: GymId | null }) => AddMovementResult;
   removeMovement: (input: { movementId: MovementId }) => RemoveMovementResult;
   addGym: (input: { name: string }) => AddGymResult;
@@ -213,7 +214,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const chooseMovement = useCallback(
-    (input: { visitId: VisitId; categoryId: CategoryId; movementId: MovementId }) => {
+    (input: { visitId: VisitId; blockId: BlockId; movementId: MovementId }) => {
       const current = stateRef.current;
       if (!current) return;
       commit(chooseMovementInState(program, current, input));
@@ -222,7 +223,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const editSet = useCallback(
-    (input: { visitId: VisitId; categoryId: CategoryId; index: number; weight: string; reps: string }) => {
+    (input: { visitId: VisitId; blockId: BlockId; index: number; weight: string; reps: string }) => {
       const current = stateRef.current;
       if (!current) return;
       commit(editSetInState(current, input));
