@@ -1,13 +1,30 @@
+import { completedInRow } from "./entry";
 import { addGym, ranksAfterJoin } from "./gym";
 import {
   cleanName,
   isCategoryId,
+  isDayId,
+  isPlanId,
+  isWeekId,
+  nextBlockId,
   type CategoryId,
+  type DayId,
   type GymId,
   type MovementId,
+  type PlanId,
   type Program,
+  type Week,
+  type WeekId,
 } from "./program";
-import { nextUserMovementId, type AppState, type Movement, type RpLink } from "./session";
+import {
+  nextUserMovementId,
+  nextVisitId,
+  type AppState,
+  type Movement,
+  type RpLink,
+  type SetRow,
+  type Visit,
+} from "./session";
 
 export type RpCredit = { readonly muscleId: string; readonly milli: number };
 export type RpTag = { readonly muscleId: string; readonly categoryId: string | null };
@@ -25,10 +42,23 @@ export type RpGym = {
   readonly exerciseIds: readonly string[];
   readonly deprecatedIds: readonly string[];
 };
+export type RpLogSet = {
+  readonly setIndex: number;
+  readonly reps: number;
+  readonly weightHundredths: number | null;
+  readonly unit: "kg" | "lb";
+};
+export type RpLog = {
+  readonly rowId: string;
+  readonly exerciseId: string;
+  readonly recordedAt: number | null;
+  readonly sets: readonly RpLogSet[];
+};
 export type RpManifest = {
   readonly format: 1;
   readonly exercises: readonly RpExercise[];
   readonly gyms: readonly RpGym[];
+  readonly logs: readonly RpLog[];
 };
 
 type SkipReason = "skipped_kind" | "ambiguous" | "unmapped" | "empty_name";
@@ -85,6 +115,7 @@ export function parseRpManifest(value: unknown): RpManifest | null {
     format: 1,
     exercises: parseExercises(value.exercises),
     gyms: parseGyms(value.gyms),
+    logs: Array.isArray(value.logs) ? parseLogs(value.logs) : [],
   };
 }
 
@@ -120,8 +151,9 @@ export function planRpImport(program: Program, state: AppState, manifest: RpMani
     photos.push({ movementId: placed.movement.id, fileNames });
   }
 
+  const visited = placeHistory(next, links, manifest.logs);
   return {
-    state: { ...next, rpLinks: links },
+    state: { ...visited, rpLinks: links },
     photos,
     skipped,
     gymsSkipped: placedGyms.gymsSkipped,
@@ -131,7 +163,7 @@ export function planRpImport(program: Program, state: AppState, manifest: RpMani
 export function rpImportCounts(
   before: AppState,
   after: AppState,
-): { readonly movementCount: number; readonly gymCount: number } {
+): { readonly movementCount: number; readonly gymCount: number; readonly logCount: number } {
   const linked = new Set<string>();
   for (const link of liveLinks(before)) linked.add(link.rpId);
   const afterMovements = new Set<string>();
@@ -147,7 +179,16 @@ export function rpImportCounts(
   for (const gym of after.gyms) {
     if (!gymIds.has(gym.id)) gymCount += 1;
   }
-  return { movementCount, gymCount };
+  const priorLogs = new Set<string>();
+  for (const visit of before.visits) {
+    if (visit.rpLogId !== undefined) priorLogs.add(visit.rpLogId);
+  }
+  let logCount = 0;
+  for (const visit of after.visits) {
+    if (visit.rpLogId === undefined || priorLogs.has(visit.rpLogId)) continue;
+    logCount += 1;
+  }
+  return { movementCount, gymCount, logCount };
 }
 
 function placeGyms(
@@ -452,6 +493,230 @@ function parseStrings(value: readonly unknown[]): string[] {
     if (typeof item === "string") ids.push(item);
   }
   return ids;
+}
+
+function placeHistory(state: AppState, links: readonly RpLink[], logs: readonly RpLog[]): AppState {
+  const anchor = historyAnchor();
+  if (!anchor || logs.length === 0) return state;
+  const taken = new Set<string>();
+  for (const visit of state.visits) {
+    if (visit.rpLogId !== undefined) taken.add(visit.rpLogId);
+  }
+  const ids = blockIdsOf(state);
+  let visits = state.visits;
+  for (const log of logs.slice().sort(compareLogs)) {
+    if (taken.has(log.rowId)) continue;
+    const movement = linkedMovement(state, links, log.exerciseId);
+    if (!movement) continue;
+    const rows = rowsForLog(log.sets);
+    if (!rows) continue;
+    const blockId = nextBlockId(ids);
+    ids.push(blockId);
+    const stamped = stampFor(log.recordedAt);
+    const visit: Visit = {
+      id: nextVisitId(visits),
+      planId: anchor.planId,
+      weekId: anchor.weekId,
+      dayId: anchor.dayId,
+      trainingDate: stamped.trainingDate,
+      updatedAt: stamped.updatedAt,
+      rpLogId: log.rowId,
+      slots: [
+        {
+          blockId,
+          categoryId: movement.categoryId,
+          movementId: movement.id,
+          rows,
+        },
+      ],
+    };
+    visits = [...visits, visit];
+    taken.add(log.rowId);
+  }
+  if (visits === state.visits) return state;
+  return { ...state, visits };
+}
+
+function historyAnchor(): { planId: PlanId; weekId: WeekId; dayId: DayId } | null {
+  const planId = "plan_legacy_six_day";
+  const weekId = "six_day";
+  const dayId = "rp_log";
+  if (!isPlanId(planId) || !isWeekId(weekId) || !isDayId(dayId)) return null;
+  return { planId, weekId, dayId };
+}
+
+function compareLogs(left: RpLog, right: RpLog): number {
+  if (left.recordedAt === null && right.recordedAt !== null) return -1;
+  if (left.recordedAt !== null && right.recordedAt === null) return 1;
+  if (left.recordedAt !== null && right.recordedAt !== null && left.recordedAt !== right.recordedAt) {
+    return left.recordedAt - right.recordedAt;
+  }
+  return Number(left.rowId) - Number(right.rowId);
+}
+
+function blockIdsOf(state: AppState): string[] {
+  const ids: string[] = [];
+  if (state.plan) pushWeek(ids, state.plan.week);
+  for (const entry of state.library) pushWeek(ids, entry.week);
+  for (const visit of state.visits) {
+    for (const slot of visit.slots) ids.push(slot.blockId);
+  }
+  return ids;
+}
+
+function pushWeek(ids: string[], week: Week): void {
+  for (const dayPlan of week.days) {
+    for (const block of dayPlan.blocks) ids.push(block.id);
+  }
+}
+
+function linkedMovement(state: AppState, links: readonly RpLink[], exerciseId: string): Movement | null {
+  const link = links.find((item) => item.rpId === exerciseId);
+  if (!link) return null;
+  return state.movements.find((item) => item.id === link.movementId) ?? null;
+}
+
+function rowsForLog(sets: readonly RpLogSet[]): SetRow[] | null {
+  const chosen = new Map<number, RpLogSet>();
+  let highest = 0;
+  for (const set of sets) {
+    if (set.setIndex > highest) highest = set.setIndex;
+    if (!chosen.has(set.setIndex)) chosen.set(set.setIndex, set);
+  }
+  const rows: SetRow[] = [];
+  let completed = false;
+  for (let setIndex = 1; setIndex <= highest; setIndex += 1) {
+    const set = chosen.get(setIndex);
+    const row = set ? rowForSet(set) : { weight: "", reps: "" };
+    if (completedInRow({ index: setIndex - 1, weight: row.weight, reps: row.reps })) completed = true;
+    rows.push(row);
+  }
+  if (!completed) return null;
+  return rows;
+}
+
+function rowForSet(set: RpLogSet): SetRow {
+  if (set.reps < 1) return { weight: "", reps: "" };
+  const hundredths = kgHundredths(set);
+  const reps = String(set.reps);
+  if (hundredths === null) return { weight: "", reps };
+  return { weight: textFromHundredths(hundredths), reps };
+}
+
+function kgHundredths(set: RpLogSet): number | null {
+  if (set.weightHundredths === null) return null;
+  if (set.unit === "kg") return set.weightHundredths;
+  return Math.round(set.weightHundredths * 0.45359237);
+}
+
+function textFromHundredths(hundredths: number): string {
+  const whole = Math.trunc(hundredths / 100);
+  const frac = hundredths % 100;
+  if (frac === 0) return String(whole);
+  if (frac % 10 === 0) return `${whole}.${frac / 10}`;
+  return `${whole}.${String(frac).padStart(2, "0")}`;
+}
+
+function stampFor(recordedAt: number | null): { trainingDate: string; updatedAt: string } {
+  if (recordedAt === null) {
+    return { trainingDate: "1970-01-01", updatedAt: "1970-01-01T00:00:00.000Z" };
+  }
+  const date = new Date(recordedAt);
+  return { trainingDate: calendarDay(date), updatedAt: date.toISOString() };
+}
+
+function calendarDay(now: Date): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseLogs(value: readonly unknown[]): RpLog[] {
+  const logs: RpLog[] = [];
+  for (const item of value) {
+    const log = parseLog(item);
+    if (log) logs.push(log);
+  }
+  return logs;
+}
+
+function parseLog(value: unknown): RpLog | null {
+  if (!isRecord(value)) return null;
+  const rowId = parseRowId(value.rowId);
+  if (!rowId) return null;
+  if (typeof value.exerciseId !== "string" || value.exerciseId.length === 0) return null;
+  const recordedAt = parseRecordedAt(value.recordedAt);
+  if (recordedAt === undefined) return null;
+  const sets = parseLogSets(value);
+  if (!sets) return null;
+  return { rowId, exerciseId: value.exerciseId, recordedAt, sets };
+}
+
+function parseLogSets(value: Record<string, unknown>): RpLogSet[] | null {
+  if (value.sets === undefined) {
+    const legacy = parseLegacySet(value);
+    return legacy ? [legacy] : null;
+  }
+  if (!Array.isArray(value.sets)) return null;
+  const sets: RpLogSet[] = [];
+  for (const item of value.sets) {
+    const set = parseLogSet(item);
+    if (set) sets.push(set);
+  }
+  if (sets.length === 0) return null;
+  return sets;
+}
+
+function parseLegacySet(value: Record<string, unknown>): RpLogSet | null {
+  const reps = parseSafeInt(value.reps);
+  if (reps === null) return null;
+  const weightHundredths = parseHundredths(value.weightHundredths);
+  if (weightHundredths === undefined) return null;
+  return { setIndex: 1, reps, weightHundredths, unit: "kg" };
+}
+
+function parseLogSet(value: unknown): RpLogSet | null {
+  if (!isRecord(value)) return null;
+  const setIndex = parseSafeInt(value.setIndex);
+  if (setIndex === null || setIndex < 1) return null;
+  const reps = parseSafeInt(value.reps);
+  if (reps === null) return null;
+  const weightHundredths = parseHundredths(value.weightHundredths);
+  if (weightHundredths === undefined) return null;
+  const unit = parseUnit(value.unit);
+  if (!unit) return null;
+  return { setIndex, reps, weightHundredths, unit };
+}
+
+function parseRowId(value: unknown): string | null {
+  const rowId = parseSafeInt(value);
+  if (rowId === null || rowId < 1) return null;
+  return String(rowId);
+}
+
+function parseRecordedAt(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) return undefined;
+  if (Number.isNaN(new Date(value).getTime())) return undefined;
+  return value;
+}
+
+function parseHundredths(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) return undefined;
+  return value;
+}
+
+function parseUnit(value: unknown): "kg" | "lb" | null {
+  if (value === undefined) return "kg";
+  if (value === "kg" || value === "lb") return value;
+  return null;
+}
+
+function parseSafeInt(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) return null;
+  return value;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

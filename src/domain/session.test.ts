@@ -21,6 +21,7 @@ import {
   removeMovement,
   renameSavedPlan,
   savePlan,
+  storedVisits,
   type AppState,
   type Movement,
   type OpenVisitResult,
@@ -655,6 +656,33 @@ test("two blocks of one category keep their own reps and logged sets", () => {
       { id: kept.id, reps: [6, 10], sets: 3 },
     ],
   );
+});
+
+test("storedVisits drops a new visit unless it came from an RP log, and edited slots stay saved", () => {
+  const saved = initialState(program);
+  const upper = dayLabeled(4, "上肢 A");
+  const opened = mustOpen(
+    openVisit(adoptPlan(saved, planFor(4)), {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  assert.deepEqual(storedVisits(saved, opened.state), []);
+  const visit = opened.state.visits[0];
+  if (!visit) throw new Error("visit");
+  const imported = { ...visit, rpLogId: "4" };
+  const kept = storedVisits(saved, { ...opened.state, visits: [imported] });
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0], imported);
+  const blockId = visit.slots[0]?.blockId;
+  if (!blockId) throw new Error("block");
+  const edited = editSet(opened.state, { visitId: opened.visitId, blockId, index: 0, weight: "80", reps: "8" });
+  const sealed = storedVisits(opened.state, edited);
+  assert.equal(sealed[0], opened.state.visits[0]);
+  assert.deepEqual(sealed[0]?.slots, opened.state.visits[0]?.slots);
+  const same = storedVisits(opened.state, opened.state);
+  assert.equal(same[0], opened.state.visits[0]);
 });
 
 test("save, load, and rename keep a plan", () => {

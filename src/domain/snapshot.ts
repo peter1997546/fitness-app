@@ -136,20 +136,24 @@ export function toSnapshot(state: AppState) {
       photoIds: [...movement.photoIds],
     })),
     rpLinks: state.rpLinks.map((link) => ({ rpId: link.rpId, movementId: link.movementId })),
-    visits: state.visits.map((visit) => ({
-      id: visit.id,
-      planId: visit.planId,
-      weekId: visit.weekId,
-      dayId: visit.dayId,
-      trainingDate: visit.trainingDate,
-      updatedAt: visit.updatedAt,
-      slots: visit.slots.map((log) => ({
-        blockId: log.blockId,
-        categoryId: log.categoryId,
-        movementId: log.movementId,
-        rows: log.rows.map((row) => ({ weight: row.weight, reps: row.reps })),
-      })),
-    })),
+    visits: state.visits.map((visit) => {
+      const stored = {
+        id: visit.id,
+        planId: visit.planId,
+        weekId: visit.weekId,
+        dayId: visit.dayId,
+        trainingDate: visit.trainingDate,
+        updatedAt: visit.updatedAt,
+        slots: visit.slots.map((log) => ({
+          blockId: log.blockId,
+          categoryId: log.categoryId,
+          movementId: log.movementId,
+          rows: log.rows.map((row) => ({ weight: row.weight, reps: row.reps })),
+        })),
+      };
+      if (visit.rpLogId === undefined) return stored;
+      return { ...stored, rpLogId: visit.rpLogId };
+    }),
   };
 }
 
@@ -495,11 +499,14 @@ function parseVisitsV3(
 ): Visit[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
+  const seenLogs = new Set<string>();
   const visits: Visit[] = [];
   for (const item of value) {
     const visit = parseVisitV3(item, program, movements, plan, library);
     if (!visit || seen.has(visit.id)) continue;
+    if (visit.rpLogId !== undefined && seenLogs.has(visit.rpLogId)) continue;
     seen.add(visit.id);
+    if (visit.rpLogId !== undefined) seenLogs.add(visit.rpLogId);
     visits.push(visit);
   }
   return visits;
@@ -525,8 +532,9 @@ function parseVisitV3(
   if (typeof dayId !== "string" || !isDayId(dayId)) return null;
   if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate)) return null;
   if (typeof updatedAt !== "string") return null;
+  const rpLogId = readRpLogId(value.rpLogId);
   const dayPlan = dayForStoredVisit(program, plan, library, storedPlanId, weekId, dayId);
-  return {
+  const visit: Visit = {
     id,
     planId: storedPlanId,
     weekId,
@@ -535,6 +543,8 @@ function parseVisitV3(
     updatedAt,
     slots: dayPlan ? repairSlots(value.slots, dayPlan, program, movements) : keepKnownSlots(value.slots, program, movements),
   };
+  if (rpLogId === undefined) return visit;
+  return { ...visit, rpLogId };
 }
 
 function dayForLegacyVisit(program: Program, plan: PlanBody | null, weekId: WeekId, dayId: DayId): Day | null {
@@ -873,6 +883,13 @@ function readBlockCategory(item: Record<string, unknown>, program: Program): Cat
   const mapped = LEGACY_SLOT[item.slotId];
   if (!mapped) return "skip";
   return resolveCategory(program, mapped, null);
+}
+
+function readRpLogId(value: unknown): string | undefined {
+  if (typeof value !== "string" || !/^[1-9][0-9]*$/.test(value)) return undefined;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || String(parsed) !== value) return undefined;
+  return value;
 }
 
 function isTrainingDate(value: string): boolean {

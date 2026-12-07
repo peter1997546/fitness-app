@@ -43,6 +43,7 @@ export type Visit = {
   readonly dayId: DayId;
   readonly trainingDate: string;
   readonly updatedAt: string;
+  readonly rpLogId?: string;
   readonly slots: readonly VisitSlot[];
 };
 
@@ -304,6 +305,19 @@ export function peakBefore(
 
 export function latestPeak(state: AppState, movementId: MovementId): readonly PositionalSet[] {
   return movementProgress(state, movementId)?.sets ?? [];
+}
+
+export function storedVisits(saved: AppState, next: AppState): readonly Visit[] {
+  const savedById = new Map(saved.visits.map((visit) => [visit.id, visit]));
+  return next.visits.flatMap((visit) => {
+    const prior = savedById.get(visit.id);
+    if (!prior) {
+      if (visit.rpLogId === undefined) return [];
+      return [visit];
+    }
+    if (JSON.stringify(prior.slots) !== JSON.stringify(visit.slots)) return [prior];
+    return [visit];
+  });
 }
 
 export function markSavedVisits(before: AppState, after: AppState, now: string): AppState {
@@ -626,7 +640,7 @@ export function movePhoto(
   };
 }
 
-function nextVisitId(visits: readonly Visit[]): VisitId {
+export function nextVisitId(visits: readonly Visit[]): VisitId {
   let max = 0;
   for (const visit of visits) {
     const match = /^visit_([1-9][0-9]*)$/.exec(visit.id);
