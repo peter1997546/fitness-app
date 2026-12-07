@@ -174,6 +174,16 @@ export function setDraft(state: AppState, draft: ManualBoard | null): AppState {
   return { ...state, draft };
 }
 
+export const SESSION_WINDOW_MS = 60 * 60 * 1000;
+
+export function withinSession(earlierIso: string, laterIso: string): boolean {
+  const earlier = Date.parse(earlierIso);
+  const later = Date.parse(laterIso);
+  if (!Number.isFinite(earlier) || !Number.isFinite(later)) return false;
+  const gap = later - earlier;
+  return gap >= 0 && gap <= SESSION_WINDOW_MS;
+}
+
 export function findVisit(state: AppState, input: { dayId: DayId; today: string }): Visit | null {
   const planId = state.plan?.id;
   if (!planId) return null;
@@ -192,8 +202,20 @@ export function openVisit(
 ): OpenVisitResult {
   const dayPlan = state.plan ? dayOnPlan(state.plan, input.dayId) : null;
   if (!dayPlan || !state.plan) return { ok: false, reason: "unknown_day" };
-  const existing = findVisit(state, { dayId: input.dayId, today: input.today });
-  if (existing) return { ok: true, state, visitId: existing.id };
+  const planId = state.plan.id;
+  const sameDay = (visit: Visit) => visit.planId === planId && visit.dayId === input.dayId;
+  const continued = latestVisit(
+    state.visits,
+    (visit) => sameDay(visit) && withinSession(visit.updatedAt, input.now),
+  );
+  if (continued) return { ok: true, state, visitId: continued.visit.id };
+  const latest = latestVisit(state.visits, sameDay);
+  if (latest && latest.visit.trainingDate === input.today && blankVisit(latest.visit)) {
+    const visits = state.visits.map((visit) =>
+      visit.id === latest.visit.id ? { ...visit, updatedAt: input.now } : visit,
+    );
+    return { ok: true, state: { ...state, visits }, visitId: latest.visit.id };
+  }
   const visit: Visit = {
     id: nextVisitId(state.visits),
     planId: state.plan.id,
@@ -330,13 +352,23 @@ export function storedVisits(saved: AppState, next: AppState): readonly Visit[] 
 
 export function markSavedVisits(before: AppState, after: AppState, now: string): AppState {
   const previous = new Map(before.visits.map((visit) => [visit.id, visit]));
+  const archives: Visit[] = [];
   let changed = false;
-  const visits = after.visits.map((visit) => {
+  const visits: Visit[] = [];
+  for (const visit of after.visits) {
     const prior = previous.get(visit.id);
-    if (prior && JSON.stringify(prior.slots) === JSON.stringify(visit.slots)) return visit;
+    if (prior && JSON.stringify(prior.slots) === JSON.stringify(visit.slots)) {
+      visits.push(visit);
+      continue;
+    }
     changed = true;
-    return { ...visit, updatedAt: now };
-  });
+    if (prior && !withinSession(prior.updatedAt, now)) {
+      const copy: Visit = { ...prior, id: nextVisitId([...after.visits, ...archives]) };
+      archives.push(copy);
+      visits.push(copy);
+    }
+    visits.push({ ...visit, updatedAt: now });
+  }
   if (!changed) return after;
   return { ...after, visits };
 }
@@ -406,6 +438,33 @@ function completedSets(rows: readonly SetRow[]): PositionalSet[] {
     if (done) sets.push(done);
   });
   return sets;
+}
+
+function blankVisit(visit: Visit): boolean {
+  return visit.slots.every(
+    (slot) => slot.movementId === null && slot.rows.every((row) => row.weight === "" && row.reps === ""),
+  );
+}
+
+function latestVisit(
+  visits: readonly Visit[],
+  match: (visit: Visit) => boolean,
+): { readonly visit: Visit; readonly index: number } | null {
+  let best: { readonly visit: Visit; readonly index: number } | null = null;
+  for (let index = 0; index < visits.length; index += 1) {
+    const visit = visits[index];
+    if (!visit || !match(visit)) continue;
+    if (
+      !best ||
+      laterThan(
+        { updatedAt: visit.updatedAt, visitIndex: index, slotIndex: 0 },
+        { updatedAt: best.visit.updatedAt, visitIndex: best.index, slotIndex: 0 },
+      )
+    ) {
+      best = { visit, index };
+    }
+  }
+  return best;
 }
 
 function laterThan(candidate: Recency, best: Recency): boolean {
