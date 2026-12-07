@@ -35,6 +35,7 @@ import {
   type Gym,
   type Movement,
   type Plan,
+  type RpLink,
   type PlanBody,
   type SavedPlan,
   type SetRow,
@@ -134,6 +135,7 @@ export function toSnapshot(state: AppState) {
       gymIds: [...movement.gymIds],
       photoIds: [...movement.photoIds],
     })),
+    rpLinks: state.rpLinks.map((link) => ({ rpId: link.rpId, movementId: link.movementId })),
     visits: state.visits.map((visit) => ({
       id: visit.id,
       planId: visit.planId,
@@ -172,6 +174,7 @@ function parseVersion3(input: Record<string, unknown>, program: Program): AppSta
     gyms,
     ranks: parseRanks(input.ranks, program, gyms, movements),
     movements,
+    rpLinks: parseRpLinks(input.rpLinks, movements),
     visits: parseVisitsV3(input.visits, program, movements, plan, library),
   };
 }
@@ -205,6 +208,7 @@ function migrateLegacy(legacy: { plan: PlanBody | null; movements: Movement[]; v
     gyms: [],
     ranks: [],
     movements: legacy.movements.map((movement) => ({ ...movement, gymIds: emptyGyms, photoIds: emptyPhotos })),
+    rpLinks: [],
     visits: legacy.visits.map((visit) => ({
       ...visit,
       planId: plan && visit.weekId === plan.week.id ? plan.id : legacyPlanId(visit.weekId),
@@ -310,6 +314,25 @@ function readIds<T extends string>(
     ids.push(item);
   }
   return ids;
+}
+
+function parseRpLinks(value: unknown, movements: readonly Movement[]): RpLink[] {
+  if (!Array.isArray(value)) return [];
+  const live = new Set<string>();
+  for (const movement of movements) live.add(movement.id);
+  const seen = new Set<string>();
+  const links: RpLink[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const rpId = item.rpId;
+    const movementId = item.movementId;
+    if (typeof rpId !== "string" || rpId.length === 0) continue;
+    if (typeof movementId !== "string" || !isMovementId(movementId) || !live.has(movementId)) continue;
+    if (seen.has(rpId)) continue;
+    seen.add(rpId);
+    links.push({ rpId, movementId });
+  }
+  return links;
 }
 
 function parseGyms(value: unknown): Gym[] {

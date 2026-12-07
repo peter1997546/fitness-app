@@ -466,6 +466,28 @@ test("a version 3 designed week maps old slots and drops calves", () => {
   assert.deepEqual(parsed.ranks, [
     { gymId: "gym_1", categoryId: "chest_horizontal", movementIds: ["barbell_bench"] },
   ]);
+  assert.deepEqual(parsed.rpLinks, []);
+});
+
+test("version 4 keeps a live rp link and drops a dangling or blank one", () => {
+  const bench = initialState(program).movements.find((item) => item.id === "barbell_bench");
+  if (!bench) throw new Error("bench");
+  const state: AppState = {
+    ...initialState(program),
+    rpLinks: [{ rpId: "rp_bench", movementId: bench.id }],
+  };
+  assert.deepEqual(parseSnapshot(toSnapshot(state), program).rpLinks, state.rpLinks);
+  const raw = jsonOf(state);
+  raw.rpLinks = [
+    { rpId: "rp_bench", movementId: "barbell_bench" },
+    { rpId: "", movementId: "barbell_bench" },
+    { rpId: "gone", movementId: "missing_move" },
+    { rpId: "rp_bench", movementId: "barbell_bench" },
+  ];
+  assert.deepEqual(parseSnapshot(raw, program).rpLinks, [{ rpId: "rp_bench", movementId: "barbell_bench" }]);
+  delete raw.rpLinks;
+  raw.version = 3;
+  assert.deepEqual(parseSnapshot(raw, program).rpLinks, []);
 });
 
 function storedBlocks(raw: Record<string, unknown>): Record<string, unknown>[] {
