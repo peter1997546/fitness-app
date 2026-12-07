@@ -30,5 +30,5 @@ Preconditions:
 
 - `載入六日課表` replaces the in-progress board with the sheet. It does not change the active plan.
 - `返回` on that board leaves home because the sheet opens as an edit of a stored board, not as the day-count step.
-- Reps on each block are the category default. `胸 · 水平推` starts at 6 and 10. Side delt is `側三角 · 孤立` at `5 組`.
+- Reps on each block are the category default. `胸 · 水平推` starts at 6 and 10. Side delt is `側三角 · 孤立` at `5 組`. On `腿 A`, the second block is `臀 · 弓步` at `2 組`. Select `第3天` and the row is `manual-sets-glute_lunge`.
 - A second press of `載入六日課表` on the board puts the sheet back, including after a set count was changed.
