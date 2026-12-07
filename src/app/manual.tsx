@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { categoryLabel, category, type DayCount, type Program } from "../domain/program";
-import { MANUAL_SETS } from "../domain/placement";
+import { categoryLabel, category, type BlockId, type DayCount, type Program } from "../domain/program";
+import { formatReps } from "../domain/format";
+import { MANUAL_SETS, repRangeFromText } from "../domain/placement";
 import { useTraining } from "../state/training";
+import { blockControlKey } from "../ui/block-control";
 import { Choice } from "../ui/choice";
 import { Field } from "../ui/field";
 import {
@@ -9,6 +11,7 @@ import {
   changeDays,
   chooseDayCount,
   dropCategory,
+  editReps,
   forward,
   moveCategory,
   offeredCategories,
@@ -17,6 +20,7 @@ import {
   openManual,
   openRegions,
   placeCategory,
+  repDraftsReady,
   retreat,
   selectDay,
   showForward,
@@ -31,12 +35,22 @@ import { Text } from "../ui/text";
 
 const DAY_COUNTS: readonly DayCount[] = [3, 4, 5, 6];
 
+type RepDraft = { readonly low: string; readonly high: string };
+
 export default function Manual() {
   const { program, state, adoptPlan, savePlan } = useTraining();
   const [step, setStep] = useState<ManualStep>(() => openManual(program, state.plan?.week ?? null));
+  const [repDrafts, setRepDrafts] = useState<Readonly<Record<string, RepDraft>>>({});
   const [planName, setPlanName] = useState("");
   const [planMessage, setPlanMessage] = useState<string | null>(null);
   const [needsOverwrite, setNeedsOverwrite] = useState(false);
+
+  function changeReps(blockId: BlockId, low: string, high: string) {
+    setRepDrafts((current) => ({ ...current, [blockId]: { low, high } }));
+    const reps = repRangeFromText(low, high);
+    if (!reps) return;
+    setStep((current) => editReps(current, blockId, reps));
+  }
   const prior = retreat(step);
 
   function storePlan(overwrite: boolean) {
@@ -59,7 +73,7 @@ export default function Manual() {
   }
 
   const dock = manualDock({
-    forward: showForward(step),
+    forward: showForward(step) && (step.kind !== "board" || repDraftsReady(step.board, repDrafts)),
     review: step.kind === "review",
     needsOverwrite,
     onForward: () => {
@@ -137,20 +151,48 @@ export default function Manual() {
           {selected.blocks.map((block, index) => {
             const found = category(program, { categoryId: block.categoryId });
             if (!found) return null;
-            const categoryId = found.id;
+            const controlKey = blockControlKey(selected.blocks, block);
+            const label = categoryLabel(program, { categoryId: found.id });
+            const draft = repDrafts[block.id];
+            const low = draft?.low ?? String(block.reps[0]);
+            const high = draft?.high ?? String(block.reps[1]);
             return (
-              <Surface key={categoryId}>
-                <Text role="title">{categoryLabel(program, { categoryId })}</Text>
-                <Text role="body" testID={`manual-sets-${categoryId}`}>
+              <Surface key={block.id}>
+                <Text role="title">{`第${index + 1}個\n${label}`}</Text>
+                <Text role="body" testID={`manual-sets-${controlKey}`}>
                   {`${block.sets} 組`}
                 </Text>
+                <Stack direction="row" gap="sm">
+                  <Stack gap="xs" grow>
+                    <Text role="caption">最少次數</Text>
+                    <Field
+                      accessibilityLabel={`第${index + 1}個 ${label} 最少次數`}
+                      testID={`rep-low-${block.id}`}
+                      value={low}
+                      onChangeText={(next) => changeReps(block.id, next, high)}
+                      keyboardType="number-pad"
+                      maxLength={2}
+                    />
+                  </Stack>
+                  <Stack gap="xs" grow>
+                    <Text role="caption">最多次數</Text>
+                    <Field
+                      accessibilityLabel={`第${index + 1}個 ${label} 最多次數`}
+                      testID={`rep-high-${block.id}`}
+                      value={high}
+                      onChangeText={(next) => changeReps(block.id, low, next)}
+                      keyboardType="number-pad"
+                      maxLength={2}
+                    />
+                  </Stack>
+                </Stack>
                 <PeerRow>
                   {block.sets > MANUAL_SETS.min ? (
                     <PeerCell>
                       <BorderButton
                         label="少一組"
-                        testID={`manual-sets-down-${categoryId}`}
-                        onPress={() => setStep(adjustSets(step, categoryId, -1))}
+                        testID={`manual-sets-down-${controlKey}`}
+                        onPress={() => setStep(adjustSets(step, block.id, -1))}
                       />
                     </PeerCell>
                   ) : null}
@@ -158,8 +200,8 @@ export default function Manual() {
                     <PeerCell>
                       <BorderButton
                         label="多一組"
-                        testID={`manual-sets-up-${categoryId}`}
-                        onPress={() => setStep(adjustSets(step, categoryId, 1))}
+                        testID={`manual-sets-up-${controlKey}`}
+                        onPress={() => setStep(adjustSets(step, block.id, 1))}
                       />
                     </PeerCell>
                   ) : null}
@@ -167,8 +209,8 @@ export default function Manual() {
                     <PeerCell>
                       <BorderButton
                         label="上移"
-                        testID={`manual-up-${categoryId}`}
-                        onPress={() => setStep(moveCategory(step, categoryId, -1))}
+                        testID={`manual-up-${controlKey}`}
+                        onPress={() => setStep(moveCategory(step, block.id, -1))}
                       />
                     </PeerCell>
                   ) : null}
@@ -176,16 +218,16 @@ export default function Manual() {
                     <PeerCell>
                       <BorderButton
                         label="下移"
-                        testID={`manual-down-${categoryId}`}
-                        onPress={() => setStep(moveCategory(step, categoryId, 1))}
+                        testID={`manual-down-${controlKey}`}
+                        onPress={() => setStep(moveCategory(step, block.id, 1))}
                       />
                     </PeerCell>
                   ) : null}
                   <PeerCell>
                     <BorderButton
                       label="移除"
-                      testID={`manual-remove-${categoryId}`}
-                      onPress={() => setStep(dropCategory(step, categoryId))}
+                      testID={`manual-remove-${controlKey}`}
+                      onPress={() => setStep(dropCategory(step, block.id))}
                     />
                   </PeerCell>
                 </PeerRow>
@@ -199,9 +241,6 @@ export default function Manual() {
       ) : null}
       {step.kind === "board" ? (
         <BorderButton label="改天數" onPress={() => setStep(changeDays(step))} />
-      ) : null}
-      {step.kind === "region" && regions.length === 0 ? (
-        <Text role="body">這一天的種類都排了</Text>
       ) : null}
       {step.kind === "region" && regions.length > 0 ? (
         <FillBoard>
@@ -241,8 +280,8 @@ export default function Manual() {
                   const found = category(program, { categoryId: block.categoryId });
                   if (!found) return null;
                   return (
-                    <Text key={found.id} role="body">
-                      {categoryLabel(program, { categoryId: found.id })} {block.sets} 組
+                    <Text key={block.id} role="body">
+                      {categoryLabel(program, { categoryId: found.id })} {block.sets} 組 {formatReps(block.reps)}
                     </Text>
                   );
                 })}

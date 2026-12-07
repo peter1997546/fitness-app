@@ -6,6 +6,7 @@ export type VisitId = string & { readonly __brand: "VisitId" };
 export type GymId = string & { readonly __brand: "GymId" };
 export type PhotoId = string & { readonly __brand: "PhotoId" };
 export type PlanId = string & { readonly __brand: "PlanId" };
+export type BlockId = string & { readonly __brand: "BlockId" };
 export type WeekId = "three_day" | "four_day" | "five_day" | "six_day";
 export type Bias = "match" | "shifted";
 export type Range = readonly [number, number];
@@ -26,8 +27,10 @@ export type Category = {
 };
 
 export type Block = {
+  readonly id: BlockId;
   readonly categoryId: CategoryId;
   readonly sets: number;
+  readonly reps: Range;
 };
 
 export type Day = {
@@ -98,8 +101,12 @@ export function isPlanId(value: string): value is PlanId {
   );
 }
 
+export function isBlockId(value: string): value is BlockId {
+  return /^block_[1-9][0-9]*$/.test(value);
+}
+
 export function nextCountedId<T extends string>(
-  prefix: "gym" | "photo" | "plan",
+  prefix: "gym" | "photo" | "plan" | "block",
   ids: readonly string[],
   guard: (value: string) => value is T,
 ): T {
@@ -115,6 +122,10 @@ export function nextCountedId<T extends string>(
   const next = `${prefix}_${max + 1}`;
   if (!guard(next)) throw new Error(prefix);
   return next;
+}
+
+export function nextBlockId(ids: readonly string[]): BlockId {
+  return nextCountedId("block", ids, isBlockId);
 }
 
 export function cleanName(
@@ -259,19 +270,24 @@ function parseCategories(value: unknown, muscleIds: ReadonlySet<string>): Catego
   });
 }
 
-function parseBlocks(value: unknown, categoryIds: ReadonlySet<string>): Block[] {
+function parseBlocks(value: unknown, categories: readonly Category[], ids: string[]): Block[] {
   const seen = new Set<string>();
   return parseList(value, "blocks").map((item) => {
     const raw = parseObject(item, ["categoryId", "sets"], "block");
     const categoryId = parseCategoryId(raw.categoryId);
-    if (!categoryIds.has(categoryId)) bad("block category");
+    const found = categories.find((category) => category.id === categoryId);
+    if (!found) bad("block category");
     claim(seen, categoryId, "block");
-    return { categoryId, sets: parsePositiveInt(raw.sets, "sets") };
+    const id = nextBlockId(ids);
+    ids.push(id);
+    const reps: Range = [found.reps[0], found.reps[1]];
+    return { id, categoryId, sets: parsePositiveInt(raw.sets, "sets"), reps };
   });
 }
 
-function parseDays(value: unknown, categoryIds: ReadonlySet<string>): Day[] {
+function parseDays(value: unknown, categories: readonly Category[]): Day[] {
   const seen = new Set<string>();
+  const ids: string[] = [];
   return parseList(value, "days").map((item) => {
     const raw = parseObject(item, ["id", "label", "blocks"], "day");
     const id = parseDayId(raw.id);
@@ -279,7 +295,7 @@ function parseDays(value: unknown, categoryIds: ReadonlySet<string>): Day[] {
     return {
       id,
       label: parseLabel(raw.label, "day label"),
-      blocks: parseBlocks(raw.blocks, categoryIds),
+      blocks: parseBlocks(raw.blocks, categories, ids),
     };
   });
 }
@@ -292,13 +308,13 @@ function finishWeek(dayCount: DayCount, days: readonly Day[]): Week {
   return { id: "six_day", dayCount, days };
 }
 
-function parseWeeks(value: unknown, categoryIds: ReadonlySet<string>): Week[] {
+function parseWeeks(value: unknown, categories: readonly Category[]): Week[] {
   const seen = new Set<string>();
   const weeks = parseList(value, "weeks").map((item) => {
     const raw = parseObject(item, ["id", "dayCount", "days"], "week");
     const id = parseWeekId(raw.id);
     const dayCount = parseDayCount(raw.dayCount);
-    const week = finishWeek(dayCount, parseDays(raw.days, categoryIds));
+    const week = finishWeek(dayCount, parseDays(raw.days, categories));
     if (week.id !== id) bad("week id");
     claim(seen, week.id, "week");
     return week;
@@ -333,7 +349,7 @@ export function loadProgram(input: unknown): Program {
   return {
     muscles,
     categories,
-    weeks: parseWeeks(root.weeks, categoryIds),
+    weeks: parseWeeks(root.weeks, categories),
     seedMovements: parseSeedMovements(root.seedMovements, categoryIds),
   };
 }

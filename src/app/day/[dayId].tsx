@@ -3,6 +3,7 @@ import { category, categoryLabel, isDayId } from "../../domain/program";
 import { findVisit } from "../../domain/session";
 import { formatReps, formatRir } from "../../domain/format";
 import { useTraining } from "../../state/training";
+import { blockControlKey } from "../../ui/block-control";
 import { localToday } from "../../ui/date";
 import { PeerCell, PeerRow } from "../../ui/peer";
 import { Screen } from "../../ui/screen";
@@ -46,22 +47,23 @@ export default function DayScreen() {
       ) : null}
       <PeerRow>
         {rows.map(({ block, found }, index) => {
-          const chosenId = visit?.slots.find((item) => item.categoryId === block.categoryId)?.movementId ?? null;
+          const chosenId = visit?.slots.find((item) => item.blockId === block.id)?.movementId ?? null;
           const chosen = chosenId ? state.movements.find((item) => item.id === chosenId) : null;
+          const controlKey = blockControlKey(dayPlan.blocks, block);
           return (
-            <PeerCell key={block.categoryId}>
+            <PeerCell key={block.id}>
               <Surface
-                testID={`category-${block.categoryId}`}
+                testID={`category-${controlKey}`}
                 onPress={() =>
                   router.push({
-                    pathname: "/log/[dayId]/[categoryId]",
-                    params: { dayId, categoryId: block.categoryId },
+                    pathname: "/log/[dayId]/[blockId]",
+                    params: { dayId, blockId: block.id },
                   })
                 }
               >
                 <Text role="title">{`第${index + 1}個\n${categoryLabel(program, { categoryId: found.id })}`}</Text>
                 <Text role="caption" tone="secondary">
-                  {block.sets} 組 · {formatReps(found.reps)} · {formatRir(found.rir)}
+                  {block.sets} 組 · {formatReps(block.reps)} · {formatRir(found.rir)}
                 </Text>
                 <Text role="control" tone="accent">
                   {chosen ? chosen.name : "選動作"}

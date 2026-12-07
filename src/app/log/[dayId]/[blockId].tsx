@@ -2,7 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { formatWeight, type PositionalSet } from "../../../domain/entry";
 import { formatReps, formatRest, formatRir } from "../../../domain/format";
-import { category, categoryLabel, isCategoryId, isDayId, type VisitId } from "../../../domain/program";
+import { category, categoryLabel, isBlockId, isDayId, type VisitId } from "../../../domain/program";
 import { movementsForLog } from "../../../domain/gym";
 import { lastMovementForCategory, peakBefore } from "../../../domain/session";
 import { useTraining } from "../../../state/training";
@@ -17,17 +17,17 @@ import { Surface } from "../../../ui/surface";
 import { Text } from "../../../ui/text";
 
 export default function LogScreen() {
-  const params = useLocalSearchParams<{ dayId?: string | string[]; categoryId?: string | string[] }>();
+  const params = useLocalSearchParams<{ dayId?: string | string[]; blockId?: string | string[] }>();
   const rawDay = one(params.dayId);
-  const rawCategory = one(params.categoryId);
+  const rawBlock = one(params.blockId);
   const dayId = isDayId(rawDay) ? rawDay : null;
-  const categoryId = isCategoryId(rawCategory) ? rawCategory : null;
+  const blockId = isBlockId(rawBlock) ? rawBlock : null;
   const { program, state, openVisit, chooseMovement, editSet, save, clean, setCurrentGym } = useTraining();
   const dayPlan = dayId && state.plan ? (state.plan.week.days.find((item) => item.id === dayId) ?? null) : null;
-  const block = dayPlan && categoryId ? (dayPlan.blocks.find((item) => item.categoryId === categoryId) ?? null) : null;
-  const found = categoryId ? category(program, { categoryId }) : null;
+  const block = dayPlan && blockId ? (dayPlan.blocks.find((item) => item.id === blockId) ?? null) : null;
+  const found = block ? category(program, { categoryId: block.categoryId }) : null;
   const today = localToday(new Date());
-  const routeKey = `${state.plan?.id ?? ""}:${rawDay}:${rawCategory}:${today}`;
+  const routeKey = `${state.plan?.id ?? ""}:${rawDay}:${rawBlock}:${today}`;
   const [route, setRoute] = useState(routeKey);
   const [activeVisit, setActiveVisit] = useState<VisitId | null>(null);
   const [picking, setPicking] = useState(true);
@@ -45,7 +45,7 @@ export default function LogScreen() {
     if (!result.ok) return;
     setActiveVisit(result.visitId);
     const opened = result.state.visits.find((item) => item.id === result.visitId);
-    const log = opened?.slots.find((item) => item.categoryId === block.categoryId);
+    const log = opened?.slots.find((item) => item.blockId === block.id);
     setPicking(log?.movementId == null);
   }, [block, dayId, dayPlan, openVisit, today]);
 
@@ -65,7 +65,7 @@ export default function LogScreen() {
   }
 
   const visit = activeVisit ? (state.visits.find((item) => item.id === activeVisit) ?? null) : null;
-  const log = visit?.slots.find((item) => item.categoryId === found.id) ?? null;
+  const log = visit?.slots.find((item) => item.blockId === block.id) ?? null;
   if (!visit || !log) return <Screen back avoidKeyboard />;
 
   const movement = log.movementId ? (state.movements.find((item) => item.id === log.movementId) ?? null) : null;
@@ -111,7 +111,7 @@ export default function LogScreen() {
                 <Surface
                   testID={`movement-${item.id}`}
                   onPress={() => {
-                    chooseMovement({ visitId: visit.id, categoryId: found.id, movementId: item.id });
+                    chooseMovement({ visitId: visit.id, blockId: block.id, movementId: item.id });
                     setPicking(false);
                   }}
                 >
@@ -149,7 +149,7 @@ export default function LogScreen() {
         {categoryLabel(program, { categoryId: movement.categoryId })}
       </Text>
       <Text role="body">
-        {formatReps(found.reps)} {formatRir(found.rir)} {formatRest(found.restSec)}
+        {formatReps(block.reps)} {formatRir(found.rir)} {formatRest(found.restSec)}
       </Text>
       <BorderButton label="換動作" onPress={() => setPicking(true)} />
       {log.rows.map((row, index) => (
@@ -165,7 +165,7 @@ export default function LogScreen() {
                 testID={`set-weight-${index}`}
                 value={row.weight}
                 onChangeText={(weight) =>
-                  editSet({ visitId: visit.id, categoryId: found.id, index, weight, reps: row.reps })
+                  editSet({ visitId: visit.id, blockId: block.id, index, weight, reps: row.reps })
                 }
                 keyboardType="decimal-pad"
                 inputMode="decimal"
@@ -177,7 +177,7 @@ export default function LogScreen() {
                 testID={`set-reps-${index}`}
                 value={row.reps}
                 onChangeText={(reps) =>
-                  editSet({ visitId: visit.id, categoryId: found.id, index, weight: row.weight, reps })
+                  editSet({ visitId: visit.id, blockId: block.id, index, weight: row.weight, reps })
                 }
                 keyboardType="number-pad"
                 inputMode="numeric"
