@@ -55,6 +55,7 @@ export type Movement = {
   readonly bias: Bias;
   readonly gymIds: readonly GymId[];
   readonly photoIds: readonly PhotoId[];
+  readonly note: string;
 };
 
 export type RpLink = { readonly rpId: string; readonly movementId: MovementId };
@@ -105,6 +106,10 @@ export type AddMovementResult =
 export type RemoveMovementResult =
   | { readonly ok: true; readonly state: AppState }
   | { readonly ok: false; readonly reason: "unknown" | "logged" };
+
+export type SetMovementNoteResult =
+  | { readonly ok: true; readonly state: AppState }
+  | { readonly ok: false; readonly reason: "unknown_movement" };
 
 export type SavePlanResult =
   | { readonly ok: true; readonly state: AppState; readonly planId: PlanId }
@@ -157,6 +162,7 @@ export function initialState(program: Program): AppState {
       bias: movement.bias,
       gymIds: [],
       photoIds: [],
+      note: "",
     })),
     rpLinks: [],
     visits: [],
@@ -273,6 +279,7 @@ export function addMovement(
     bias: "match",
     gymIds: input.gymId === null ? [] : [input.gymId],
     photoIds: [],
+    note: "",
   };
   const ranks =
     input.gymId === null
@@ -286,6 +293,22 @@ export function addMovement(
     ok: true,
     state: { ...state, movements: [...state.movements, movement], ranks },
     movementId: movement.id,
+  };
+}
+
+export function setMovementNote(
+  state: AppState,
+  input: { movementId: MovementId; note: string },
+): SetMovementNoteResult {
+  const movement = state.movements.find((item) => item.id === input.movementId);
+  if (!movement) return { ok: false, reason: "unknown_movement" };
+  if (movement.note === input.note) return { ok: true, state };
+  return {
+    ok: true,
+    state: {
+      ...state,
+      movements: state.movements.map((item) => (item.id === movement.id ? { ...item, note: input.note } : item)),
+    },
   };
 }
 

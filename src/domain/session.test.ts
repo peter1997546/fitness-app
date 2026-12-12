@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { programSource } from "../data/program";
 import { placedWeek } from "./placed-week";
 import { addCategory, boardWeek, emptyBoard, removeCategory, setBlockReps, shiftCategory, stepSets } from "./placement";
-import { isCategoryId, loadProgram, type BlockId, type CategoryId, type Day, type DayCount, type VisitId } from "./program";
+import { isCategoryId, isMovementId, loadProgram, type BlockId, type CategoryId, type Day, type DayCount, type VisitId } from "./program";
 import { parseSnapshot, toSnapshot } from "./snapshot";
 import {
   addMovement,
@@ -22,6 +22,7 @@ import {
   renameSavedPlan,
   savePlan,
   setDraft,
+  setMovementNote,
   storedVisits,
   type AppState,
   type Movement,
@@ -494,6 +495,45 @@ test("addMovement stays on that category", () => {
     ok: false,
     reason: "unknown_category",
   });
+});
+
+test("setMovementNote sets that movement and leaves another note empty", () => {
+  const state = initialState(program);
+  const lat = movementNamed(state, "高位下拉");
+  const pullup = movementNamed(state, "引體向上");
+  const noted = setMovementNote(state, { movementId: lat.id, note: "  窄握  " });
+  if (!noted.ok) throw new Error(noted.reason);
+  assert.equal(noted.state.movements.find((item) => item.id === lat.id)?.note, "  窄握  ");
+  assert.equal(noted.state.movements.find((item) => item.id === pullup.id)?.note, "");
+});
+
+test("setMovementNote returns the same state when the note is unchanged", () => {
+  const state = initialState(program);
+  const lat = movementNamed(state, "高位下拉");
+  const noted = setMovementNote(state, { movementId: lat.id, note: "窄握" });
+  if (!noted.ok) throw new Error(noted.reason);
+  const again = setMovementNote(noted.state, { movementId: lat.id, note: "窄握" });
+  if (!again.ok) throw new Error(again.reason);
+  assert.equal(again.state, noted.state);
+});
+
+test("setMovementNote rejects an unknown movement", () => {
+  const missing = "missing_move";
+  if (!isMovementId(missing)) throw new Error(missing);
+  assert.deepEqual(setMovementNote(initialState(program), { movementId: missing, note: "窄握" }), {
+    ok: false,
+    reason: "unknown_movement",
+  });
+});
+
+test("setMovementNote clears a note with an empty string", () => {
+  const state = initialState(program);
+  const lat = movementNamed(state, "高位下拉");
+  const noted = setMovementNote(state, { movementId: lat.id, note: "窄握" });
+  if (!noted.ok) throw new Error(noted.reason);
+  const cleared = setMovementNote(noted.state, { movementId: lat.id, note: "" });
+  if (!cleared.ok) throw new Error(cleared.reason);
+  assert.equal(cleared.state.movements.find((item) => item.id === lat.id)?.note, "");
 });
 
 test("removeMovement fails once a visit references it", () => {

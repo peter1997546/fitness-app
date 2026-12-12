@@ -15,6 +15,7 @@ import {
   removeMovement,
   savePlan,
   setDraft,
+  setMovementNote,
   type AppState,
   type OpenVisitResult,
   type PlanBody,
@@ -543,6 +544,35 @@ test("version 4 keeps a live rp link and drops a dangling or blank one", () => {
   delete raw.rpLinks;
   raw.version = 3;
   assert.deepEqual(parseSnapshot(raw, program).rpLinks, []);
+});
+
+test("a version 4 movement without a note parses as an empty note", () => {
+  const raw = jsonOf(initialState(program));
+  assert.equal(raw.version, 4);
+  const movements = raw.movements;
+  if (!Array.isArray(movements)) throw new Error("movements");
+  const first = movements[0];
+  if (!isRecord(first) || typeof first.id !== "string") throw new Error("movement");
+  delete first.note;
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.movements.find((item) => item.id === first.id)?.note, "");
+});
+
+test("a movement note round-trips through the snapshot", () => {
+  const state = initialState(program);
+  const lat = state.movements.find((item) => item.name === "高位下拉");
+  const other = state.movements.find((item) => item.name === "引體向上");
+  if (!lat || !other) throw new Error("movement");
+  const noted = setMovementNote(state, { movementId: lat.id, note: "  窄握  " });
+  if (!noted.ok) throw new Error(noted.reason);
+  const snap = toSnapshot(noted.state);
+  assert.equal(snap.version, 4);
+  assert.equal(snap.movements.find((item) => item.id === lat.id)?.note, "  窄握  ");
+  assert.equal(snap.movements.find((item) => item.id === other.id)?.note, "");
+  const parsed = parseSnapshot(snap, program);
+  assert.equal(parsed.movements.find((item) => item.id === lat.id)?.note, "  窄握  ");
+  assert.equal(parsed.movements.find((item) => item.id === other.id)?.note, "");
+  assert.deepEqual(parsed, noted.state);
 });
 
 function storedBlocks(raw: Record<string, unknown>): Record<string, unknown>[] {
