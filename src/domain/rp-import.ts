@@ -265,6 +265,7 @@ function placeExercise(
     bias: "match",
     gymIds: [],
     photoIds: [],
+    note: "",
   };
   const withMovement: AppState = { ...state, movements: [...state.movements, created] };
   const joined = joinGyms(withMovement, created, input.gymIds);
