@@ -8,6 +8,7 @@ import { lastMovementForCategory, peakBefore } from "../../../domain/session";
 import { useTraining } from "../../../state/training";
 import { AddMovement } from "../../../ui/add-movement";
 import { Choice } from "../../../ui/choice";
+import { MovementNote } from "../../../ui/movement-note";
 import { MovementPhotos } from "../../../ui/movement-photos";
 import { localToday } from "../../../ui/date";
 import { Field } from "../../../ui/field";
@@ -150,6 +151,7 @@ export default function LogScreen() {
       <Text role="body" tone="secondary">
         {categoryLabel(program, { categoryId: movement.categoryId })}
       </Text>
+      <MovementNote movementId={movement.id} />
       <Text role="body">
         {formatReps(block.reps)} {formatRir(found.rir)} {formatRest(found.restSec)}
       </Text>

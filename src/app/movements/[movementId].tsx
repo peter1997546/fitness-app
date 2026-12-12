@@ -4,6 +4,7 @@ import { useState } from "react";
 import { isMovementId, type PhotoId } from "../../domain/program";
 import { useTraining } from "../../state/training";
 import { Choice } from "../../ui/choice";
+import { MovementNote } from "../../ui/movement-note";
 import { MovementPhoto } from "../../ui/movement-photos";
 import { PeerCell, PeerRow } from "../../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
@@ -66,8 +67,9 @@ export default function MovementScreen() {
   }
 
   return (
-    <Screen back>
+    <Screen back avoidKeyboard>
       <Text role="largeTitle">{current.name}</Text>
+      <MovementNote movementId={current.id} />
       {state.gyms.length === 0 ? (
         <Stack gap="sm">
           <Text role="body">還沒有健身房</Text>

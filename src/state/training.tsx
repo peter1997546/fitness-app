@@ -45,6 +45,7 @@ import {
   renameSavedPlan as renameSavedPlanInState,
   savePlan as savePlanInState,
   setDraft as setDraftInState,
+  setMovementNote as setMovementNoteInState,
   type AddMovementResult,
   type AddPhotoResult,
   type AppState,
@@ -57,6 +58,7 @@ import {
   type RemoveSavedPlanResult,
   type RenameSavedPlanResult,
   type SavePlanResult,
+  type SetMovementNoteResult,
 } from "../domain/session";
 import { planRpImport, rpImportCounts, type RpImportPlan, type RpManifest } from "../domain/rp-import";
 import { toSnapshot } from "../domain/snapshot";
@@ -80,6 +82,7 @@ type Training = {
   removeGym: (input: { gymId: GymId }) => RemoveGymResult;
   setCurrentGym: (input: { gymId: GymId | null }) => SetCurrentGymResult;
   setMembership: (input: { movementId: MovementId; gymId: GymId; member: boolean }) => SetMembershipResult;
+  setMovementNote: (input: { movementId: MovementId; note: string }) => SetMovementNoteResult;
   moveInRank: (input: {
     gymId: GymId;
     categoryId: CategoryId;
@@ -307,6 +310,17 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     [commitSaved],
   );
 
+  const setMovementNote = useCallback(
+    (input: { movementId: MovementId; note: string }): SetMovementNoteResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_movement" };
+      const result = setMovementNoteInState(current, input);
+      if (result.ok) commitSaved(result.state);
+      return result;
+    },
+    [commitSaved],
+  );
+
   const moveInRank = useCallback(
     (input: {
       gymId: GymId;
@@ -456,6 +470,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     removeGym,
     setCurrentGym,
     setMembership,
+    setMovementNote,
     moveInRank,
     removePhoto,
     movePhoto,
