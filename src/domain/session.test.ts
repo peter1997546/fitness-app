@@ -18,11 +18,14 @@ import {
   movementProgress,
   openVisit,
   peakBefore,
+  recentSessions,
   removeMovement,
   renameSavedPlan,
   savePlan,
+  SESSION_WINDOW_MS,
   setDraft,
   storedVisits,
+  withinSession,
   type AppState,
   type Movement,
   type OpenVisitResult,
@@ -159,6 +162,201 @@ test("openVisit reuses the same day and date", () => {
   assert.equal(created.slots[0]?.movementId, null);
   assert.equal(created.slots[0]?.rows.length, upper.blocks[0]?.sets);
   assert.deepEqual(created.slots[0]?.rows[0], { weight: "", reps: "" });
+});
+
+test("withinSession keeps a gap of one hour and rejects a millisecond more or a backward gap", () => {
+  const earlier = "2026-12-04T08:00:00.000Z";
+  const exactly = new Date(Date.parse(earlier) + SESSION_WINDOW_MS).toISOString();
+  const over = new Date(Date.parse(earlier) + SESSION_WINDOW_MS + 1).toISOString();
+  assert.equal(exactly, "2026-12-04T09:00:00.000Z");
+  assert.equal(withinSession(earlier, exactly), true);
+  assert.equal(withinSession(earlier, over), false);
+  assert.equal(withinSession(exactly, earlier), false);
+  assert.equal(withinSession("not-a-time", earlier), false);
+  assert.equal(withinSession(earlier, "not-a-time"), false);
+});
+
+test("openVisit starts a new visit when the same plan day is already filled and an hour has passed", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  const opened = mustOpen(
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const lat = movementNamed(opened.state, "高位下拉");
+  const blockId = pullBlockId(opened.state, opened.visitId);
+  let state = chooseMovement(program, opened.state, { visitId: opened.visitId, blockId, movementId: lat.id });
+  state = editSet(state, { visitId: opened.visitId, blockId, index: 0, weight: "80", reps: "8" });
+  const later = new Date(Date.parse("2026-12-04T08:00:00.000Z") + SESSION_WINDOW_MS + 1).toISOString();
+  const again = mustOpen(openVisit(state, { dayId: upper.id, today: "2026-12-04", now: later }));
+  assert.equal(later, "2026-12-04T09:00:00.001Z");
+  assert.notEqual(again.visitId, opened.visitId);
+  assert.equal(again.state.visits.length, 2);
+  assert.deepEqual(rowsOf(again.state, opened.visitId)[0], { weight: "80", reps: "8" });
+  assert.equal(again.state.visits.find((item) => item.id === opened.visitId)?.updatedAt, "2026-12-04T08:00:00.000Z");
+  const created = again.state.visits.find((item) => item.id === again.visitId);
+  assert.equal(created?.trainingDate, "2026-12-04");
+  assert.equal(created?.updatedAt, later);
+  assert.equal(created?.slots[0]?.movementId, null);
+  assert.deepEqual(created?.slots[0]?.rows[0], { weight: "", reps: "" });
+});
+
+test("openVisit reuses one blank visit and refreshes updatedAt after an hour", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  const first = mustOpen(
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const later = new Date(Date.parse("2026-12-04T08:00:00.000Z") + SESSION_WINDOW_MS + 1).toISOString();
+  const second = mustOpen(openVisit(first.state, { dayId: upper.id, today: "2026-12-04", now: later }));
+  assert.equal(second.visitId, first.visitId);
+  assert.equal(second.state.visits.length, 1);
+  assert.equal(second.state.visits[0]?.updatedAt, later);
+  assert.equal(second.state.visits[0]?.trainingDate, "2026-12-04");
+  assert.equal(
+    second.state.visits[0]?.slots.every((slot) => slot.movementId === null),
+    true,
+  );
+});
+
+test("markSavedVisits overwrites one visit inside the hour and keeps the latest slots", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  const opened = mustOpen(
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const lat = movementNamed(opened.state, "高位下拉");
+  const blockId = pullBlockId(opened.state, opened.visitId);
+  let editing = chooseMovement(program, opened.state, { visitId: opened.visitId, blockId, movementId: lat.id });
+  editing = editSet(editing, { visitId: opened.visitId, blockId, index: 0, weight: "40", reps: "8" });
+  const firstSaved = markSavedVisits(opened.state, editing, "2026-12-04T08:10:00.000Z");
+  assert.equal(firstSaved.visits.length, 1);
+  assert.equal(firstSaved.visits[0]?.id, opened.visitId);
+  assert.equal(firstSaved.visits[0]?.updatedAt, "2026-12-04T08:10:00.000Z");
+  assert.deepEqual(rowsOf(firstSaved, opened.visitId)[0], { weight: "40", reps: "8" });
+  const again = editSet(firstSaved, { visitId: opened.visitId, blockId, index: 0, weight: "50", reps: "6" });
+  const secondSaved = markSavedVisits(firstSaved, again, "2026-12-04T08:40:00.000Z");
+  assert.equal(secondSaved.visits.length, 1);
+  assert.equal(secondSaved.visits[0]?.id, opened.visitId);
+  assert.equal(secondSaved.visits[0]?.updatedAt, "2026-12-04T08:40:00.000Z");
+  assert.equal(secondSaved.visits[0]?.trainingDate, "2026-12-04");
+  assert.deepEqual(rowsOf(secondSaved, opened.visitId)[0], { weight: "50", reps: "6" });
+  assert.equal(markSavedVisits(secondSaved, secondSaved, "2026-12-04T08:50:00.000Z"), secondSaved);
+});
+
+test("markSavedVisits stamps a first save and does not archive it", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  const planned = adoptPlan(initialState(program), planFor(4));
+  const opened = mustOpen(
+    openVisit(planned, {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const lat = movementNamed(opened.state, "高位下拉");
+  const blockId = pullBlockId(opened.state, opened.visitId);
+  let editing = chooseMovement(program, opened.state, { visitId: opened.visitId, blockId, movementId: lat.id });
+  editing = editSet(editing, { visitId: opened.visitId, blockId, index: 0, weight: "40", reps: "8" });
+  const saved = markSavedVisits(planned, editing, "2026-12-04T12:00:00.000Z");
+  assert.equal(saved.visits.length, 1);
+  assert.equal(saved.visits[0]?.id, opened.visitId);
+  assert.equal(saved.visits[0]?.updatedAt, "2026-12-04T12:00:00.000Z");
+  assert.equal(saved.visits[0]?.trainingDate, "2026-12-04");
+  assert.deepEqual(rowsOf(saved, opened.visitId)[0], { weight: "40", reps: "8" });
+});
+
+test("markSavedVisits archives the prior slots when the next save is more than one hour later", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  const lower = dayLabeled(4, "下肢 A");
+  const openedUpper = mustOpen(
+    openVisit(adoptPlan(initialState(program), planFor(4)), {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const openedLower = mustOpen(
+    openVisit(openedUpper.state, {
+      dayId: lower.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const lat = movementNamed(openedLower.state, "高位下拉");
+  let state = openedLower.state;
+  state = chooseMovement(program, state, {
+    visitId: openedUpper.visitId,
+    blockId: pullBlockId(state, openedUpper.visitId),
+    movementId: lat.id,
+  });
+  state = chooseMovement(program, state, {
+    visitId: openedLower.visitId,
+    blockId: pullBlockId(state, openedLower.visitId),
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: openedUpper.visitId,
+    blockId: pullBlockId(state, openedUpper.visitId),
+    index: 0,
+    weight: "40",
+    reps: "8",
+  });
+  state = editSet(state, {
+    visitId: openedLower.visitId,
+    blockId: pullBlockId(state, openedLower.visitId),
+    index: 0,
+    weight: "50",
+    reps: "8",
+  });
+  const saved = markSavedVisits(openedLower.state, state, "2026-12-04T08:00:00.000Z");
+  assert.equal(saved.visits.length, 2);
+  let edited = editSet(saved, {
+    visitId: openedUpper.visitId,
+    blockId: pullBlockId(saved, openedUpper.visitId),
+    index: 0,
+    weight: "60",
+    reps: "5",
+  });
+  edited = editSet(edited, {
+    visitId: openedLower.visitId,
+    blockId: pullBlockId(edited, openedLower.visitId),
+    index: 0,
+    weight: "70",
+    reps: "5",
+  });
+  const later = new Date(Date.parse("2026-12-04T08:00:00.000Z") + SESSION_WINDOW_MS + 1).toISOString();
+  const archived = markSavedVisits(saved, edited, later);
+  assert.equal(archived.visits.length, 4);
+  const originals = new Set([openedUpper.visitId, openedLower.visitId]);
+  const copies = archived.visits.filter((visit) => !originals.has(visit.id));
+  assert.equal(copies.length, 2);
+  assert.equal(new Set(archived.visits.map((visit) => visit.id)).size, 4);
+  for (const visitId of [openedUpper.visitId, openedLower.visitId]) {
+    const kept = archived.visits.find((visit) => visit.id === visitId);
+    const prior = saved.visits.find((visit) => visit.id === visitId);
+    const copy = copies.find((visit) => JSON.stringify(visit.slots) === JSON.stringify(prior?.slots));
+    if (!kept || !prior || !copy) throw new Error("visit");
+    assert.equal(kept.updatedAt, later);
+    assert.equal(kept.trainingDate, prior.trainingDate);
+    assert.equal(kept.planId, prior.planId);
+    assert.equal(kept.dayId, prior.dayId);
+    assert.notEqual(JSON.stringify(kept.slots), JSON.stringify(prior.slots));
+    const { id: priorId, ...priorRest } = prior;
+    const { id: copyId, ...copyRest } = copy;
+    assert.notEqual(copyId, priorId);
+    assert.deepEqual(copyRest, priorRest);
+  }
+  assert.equal(rowsOf(archived, openedUpper.visitId)[0]?.weight, "60");
+  assert.equal(rowsOf(archived, openedLower.visitId)[0]?.weight, "70");
 });
 
 test("openVisit rejects a day from another week", () => {
@@ -310,6 +508,87 @@ test("editSet on the current visit does not change peakBefore", () => {
   assert.deepEqual(rowsOf(state, second.visitId)[0], { weight: "90", reps: "5" });
   assert.deepEqual(rowsOf(state, second.visitId)[1], { weight: "", reps: "" });
   assert.deepEqual(rowsOf(state, first.visitId)[0], { weight: "80", reps: "8" });
+});
+
+function mixedPull(): { state: AppState; visitId: VisitId } {
+  let state = adoptPlan(initialState(program), planFor(3));
+  const lat = movementNamed(state, "高位下拉");
+  const full = dayLabeled(3, "全身 A");
+  const upper = dayLabeled(4, "上肢 A");
+  const other = dayLabeled(4, "上肢 B");
+  const first = mustOpen(
+    openVisit(state, { dayId: full.id, today: "2026-12-01", now: "2026-12-01T08:00:00.000Z" }),
+  );
+  state = chooseMovement(program, first.state, {
+    visitId: first.visitId,
+    blockId: pullBlockId(first.state, first.visitId),
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: first.visitId,
+    blockId: pullBlockId(state, first.visitId),
+    index: 0,
+    weight: "80",
+    reps: "8",
+  });
+  state = editSet(state, {
+    visitId: first.visitId,
+    blockId: pullBlockId(state, first.visitId),
+    index: 1,
+    weight: "60",
+    reps: "10",
+  });
+  state = adoptPlan(state, planFor(4));
+  const second = mustOpen(
+    openVisit(state, { dayId: upper.id, today: "2026-12-02", now: "2026-12-02T08:00:00.000Z" }),
+  );
+  state = chooseMovement(program, second.state, {
+    visitId: second.visitId,
+    blockId: pullBlockId(second.state, second.visitId),
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: second.visitId,
+    blockId: pullBlockId(state, second.visitId),
+    index: 0,
+    weight: "80",
+    reps: "10",
+  });
+  state = editSet(state, {
+    visitId: second.visitId,
+    blockId: pullBlockId(state, second.visitId),
+    index: 1,
+    weight: "50",
+    reps: "12",
+  });
+  const third = mustOpen(
+    openVisit(state, { dayId: other.id, today: "2026-12-03", now: "2026-12-03T08:00:00.000Z" }),
+  );
+  return { state: third.state, visitId: third.visitId };
+}
+
+test("peakBefore keeps the heavier set at each index when visits disagree", () => {
+  const mixed = mixedPull();
+  const lat = movementNamed(mixed.state, "高位下拉");
+  assert.deepEqual(peakBefore(mixed.state, { movementId: lat.id, excludingVisitId: mixed.visitId }), [
+    { index: 0, weight: 80, reps: 10 },
+    { index: 1, weight: 60, reps: 10 },
+  ]);
+});
+
+test("chooseMovement seeds each set from that per-index peak", () => {
+  const mixed = mixedPull();
+  const lat = movementNamed(mixed.state, "高位下拉");
+  const state = chooseMovement(program, mixed.state, {
+    visitId: mixed.visitId,
+    blockId: pullBlockId(mixed.state, mixed.visitId),
+    movementId: lat.id,
+  });
+  assert.deepEqual(rowsOf(state, mixed.visitId), [
+    { weight: "80", reps: "10" },
+    { weight: "60", reps: "10" },
+    { weight: "", reps: "" },
+  ]);
 });
 
 test("an empty row does not create a peak", () => {
@@ -725,6 +1004,208 @@ function chestBoard() {
     categoryId: categoryNamed("chest_horizontal"),
   });
 }
+
+test("recentSessions returns the newest ten and drops another day, plan, or unfinished slot", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  const otherDay = dayLabeled(4, "上肢 B");
+  let state = adoptPlan(initialState(program), planFor(4));
+  const lat = movementNamed(state, "高位下拉");
+  const planId = state.plan?.id;
+  if (!planId) throw new Error("plan");
+  const start = Date.parse("2026-12-04T08:00:00.000Z");
+  const step = SESSION_WINDOW_MS + 1;
+  const ids: VisitId[] = [];
+  for (let index = 0; index < 11; index += 1) {
+    const now = new Date(start + index * step).toISOString();
+    const opened = mustOpen(openVisit(state, { dayId: upper.id, today: "2026-12-04", now }));
+    state = opened.state;
+    const blockId = pullBlockId(state, opened.visitId);
+    state = chooseMovement(program, state, { visitId: opened.visitId, blockId, movementId: lat.id });
+    state = editSet(state, {
+      visitId: opened.visitId,
+      blockId,
+      index: 0,
+      weight: String(40 + index),
+      reps: "8",
+    });
+    ids.push(opened.visitId);
+  }
+  const firstId = ids[0];
+  if (!firstId) throw new Error("visit");
+  const blockId = pullBlockId(state, firstId);
+  const unfinishedAt = new Date(start + 11 * step).toISOString();
+  const unfinished = mustOpen(openVisit(state, { dayId: upper.id, today: "2026-12-04", now: unfinishedAt }));
+  state = chooseMovement(program, unfinished.state, {
+    visitId: unfinished.visitId,
+    blockId,
+    movementId: lat.id,
+  });
+  state = editSet(state, { visitId: unfinished.visitId, blockId, index: 0, weight: "10", reps: "" });
+  const other = mustOpen(openVisit(state, { dayId: otherDay.id, today: "2026-12-04", now: unfinishedAt }));
+  state = chooseMovement(program, other.state, {
+    visitId: other.visitId,
+    blockId: pullBlockId(other.state, other.visitId),
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: other.visitId,
+    blockId: pullBlockId(state, other.visitId),
+    index: 0,
+    weight: "70",
+    reps: "8",
+  });
+  const current = mustOpen(
+    openVisit(state, { dayId: upper.id, today: "2026-12-04", now: new Date(start + 12 * step).toISOString() }),
+  );
+  state = chooseMovement(program, current.state, { visitId: current.visitId, blockId, movementId: lat.id });
+  state = editSet(state, { visitId: current.visitId, blockId, index: 0, weight: "90", reps: "8" });
+  const named = savePlan(state, { name: "甲", overwrite: false, plan: planFor(4) });
+  if (!named.ok) throw new Error(named.reason);
+  const chestPlan = {
+    week: placedWeek(program, 4, { categoryId: categoryNamed("chest_horizontal") }),
+  };
+  const switched = savePlan(named.state, { name: "乙", overwrite: false, plan: chestPlan });
+  if (!switched.ok) throw new Error(switched.reason);
+  const chestOpened = mustOpen(
+    openVisit(switched.state, {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: new Date(start + 13 * step).toISOString(),
+    }),
+  );
+  const bench = movementNamed(chestOpened.state, "槓鈴臥推");
+  const chestBlock = chestOpened.state.visits.find((visit) => visit.id === chestOpened.visitId)?.slots[0]?.blockId;
+  if (!chestBlock) throw new Error("block");
+  assert.equal(chestBlock, blockId);
+  state = chooseMovement(program, chestOpened.state, {
+    visitId: chestOpened.visitId,
+    blockId: chestBlock,
+    movementId: bench.id,
+  });
+  state = editSet(state, { visitId: chestOpened.visitId, blockId: chestBlock, index: 0, weight: "100", reps: "5" });
+  const sessions = recentSessions(state, {
+    planId,
+    dayId: upper.id,
+    blockId,
+    excludingVisitId: current.visitId,
+  });
+  const newestFirst = ids.slice(1).reverse();
+  assert.deepEqual(
+    sessions.map((session) => session.visitId),
+    newestFirst,
+  );
+  assert.equal(sessions.length, 10);
+  assert.equal(sessions[0]?.movementId, lat.id);
+  assert.deepEqual(sessions[0]?.sets, [{ index: 0, weight: 50, reps: 8 }]);
+  assert.equal(sessions[0]?.trainingDate, "2026-12-04");
+  assert.equal(
+    sessions.some((session) => session.visitId === current.visitId || session.visitId === unfinished.visitId),
+    false,
+  );
+  const two = recentSessions(state, {
+    planId,
+    dayId: upper.id,
+    blockId,
+    excludingVisitId: current.visitId,
+    limit: 2,
+  });
+  assert.deepEqual(
+    two.map((session) => session.visitId),
+    newestFirst.slice(0, 2),
+  );
+});
+
+test("recentSessions drops a different block on the same day", () => {
+  const flat = categoryNamed("chest_horizontal");
+  let board = addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: flat });
+  board = addCategory(program, board, { dayIndex: 0, categoryId: flat });
+  const kept = board.days[0]?.blocks[0];
+  const other = board.days[0]?.blocks[1];
+  const weekPlan = boardWeek(board);
+  const dayId = weekPlan?.days[0]?.id;
+  if (!kept || !other || !weekPlan || !dayId) throw new Error("board");
+  let state = adoptPlan(initialState(program), { week: weekPlan });
+  const bench = movementNamed(state, "槓鈴臥推");
+  const planId = state.plan?.id;
+  if (!planId) throw new Error("plan");
+  const opened = mustOpen(
+    openVisit(state, { dayId, today: "2026-12-04", now: "2026-12-04T08:00:00.000Z" }),
+  );
+  state = chooseMovement(program, opened.state, { visitId: opened.visitId, blockId: kept.id, movementId: bench.id });
+  state = editSet(state, { visitId: opened.visitId, blockId: kept.id, index: 0, weight: "80", reps: "8" });
+  state = chooseMovement(program, state, { visitId: opened.visitId, blockId: other.id, movementId: bench.id });
+  state = editSet(state, { visitId: opened.visitId, blockId: other.id, index: 0, weight: "60", reps: "8" });
+  const later = new Date(Date.parse("2026-12-04T08:00:00.000Z") + SESSION_WINDOW_MS + 1).toISOString();
+  const current = mustOpen(openVisit(state, { dayId, today: "2026-12-04", now: later }));
+  const keptSessions = recentSessions(current.state, {
+    planId,
+    dayId,
+    blockId: kept.id,
+    excludingVisitId: current.visitId,
+  });
+  const otherSessions = recentSessions(current.state, {
+    planId,
+    dayId,
+    blockId: other.id,
+    excludingVisitId: current.visitId,
+  });
+  assert.deepEqual(
+    keptSessions.map((session) => session.sets),
+    [[{ index: 0, weight: 80, reps: 8 }]],
+  );
+  assert.deepEqual(
+    otherSessions.map((session) => session.sets),
+    [[{ index: 0, weight: 60, reps: 8 }]],
+  );
+  assert.equal(keptSessions[0]?.visitId, opened.visitId);
+  assert.equal(otherSessions[0]?.visitId, opened.visitId);
+});
+
+test("recentSessions keeps a later movement change as its own row", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  let state = adoptPlan(initialState(program), planFor(4));
+  const lat = movementNamed(state, "高位下拉");
+  const pullup = movementNamed(state, "引體向上");
+  const planId = state.plan?.id;
+  if (!planId) throw new Error("plan");
+  const opened = mustOpen(
+    openVisit(state, { dayId: upper.id, today: "2026-12-04", now: "2026-12-04T08:00:00.000Z" }),
+  );
+  state = chooseMovement(program, opened.state, {
+    visitId: opened.visitId,
+    blockId: pullBlockId(opened.state, opened.visitId),
+    movementId: lat.id,
+  });
+  const blockId = pullBlockId(state, opened.visitId);
+  state = editSet(state, { visitId: opened.visitId, blockId, index: 0, weight: "80", reps: "8" });
+  const saved = markSavedVisits(opened.state, state, "2026-12-04T08:00:00.000Z");
+  let edited = chooseMovement(program, saved, { visitId: opened.visitId, blockId, movementId: pullup.id });
+  edited = editSet(edited, { visitId: opened.visitId, blockId, index: 0, weight: "10", reps: "5" });
+  const later = new Date(Date.parse("2026-12-04T08:00:00.000Z") + SESSION_WINDOW_MS + 1).toISOString();
+  const archived = markSavedVisits(saved, edited, later);
+  const current = mustOpen(
+    openVisit(archived, {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: new Date(Date.parse(later) + SESSION_WINDOW_MS + 1).toISOString(),
+    }),
+  );
+  const sessions = recentSessions(current.state, {
+    planId,
+    dayId: upper.id,
+    blockId,
+    excludingVisitId: current.visitId,
+  });
+  assert.equal(sessions.length, 2);
+  assert.equal(sessions[0]?.visitId, opened.visitId);
+  assert.equal(sessions[0]?.movementId, pullup.id);
+  assert.deepEqual(sessions[0]?.sets, [{ index: 0, weight: 10, reps: 5 }]);
+  assert.equal(sessions[0]?.updatedAt, later);
+  assert.equal(sessions[1]?.movementId, lat.id);
+  assert.deepEqual(sessions[1]?.sets, [{ index: 0, weight: 80, reps: 8 }]);
+  assert.notEqual(sessions[1]?.visitId, opened.visitId);
+  assert.equal(sessions[1]?.updatedAt, "2026-12-04T08:00:00.000Z");
+});
 
 test("an equal draft write keeps the state and adopting that board clears the draft", () => {
   const board = chestBoard();

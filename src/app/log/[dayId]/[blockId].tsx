@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { formatWeight, type PositionalSet } from "../../../domain/entry";
-import { formatReps, formatRest, formatRir } from "../../../domain/format";
+import { formatPeak, formatReps, formatRest, formatRir, formatTrainingDate } from "../../../domain/format";
 import { category, categoryLabel, isBlockId, isDayId, type VisitId } from "../../../domain/program";
 import { movementsForLog } from "../../../domain/gym";
-import { lastMovementForCategory, peakBefore } from "../../../domain/session";
+import { lastMovementForCategory, peakBefore, recentSessions } from "../../../domain/session";
 import { useTraining } from "../../../state/training";
 import { AddMovement } from "../../../ui/add-movement";
 import { Choice } from "../../../ui/choice";
@@ -45,9 +45,6 @@ export default function LogScreen() {
     const result = openVisit({ dayId, today, now: now.toISOString() });
     if (!result.ok) return;
     setActiveVisit(result.visitId);
-    const opened = result.state.visits.find((item) => item.id === result.visitId);
-    const log = opened?.slots.find((item) => item.blockId === block.id);
-    setPicking(log?.movementId == null);
   }, [block, dayId, dayPlan, openVisit, today]);
 
   if (!dayPlan || !dayId) {
@@ -139,6 +136,12 @@ export default function LogScreen() {
   }
 
   const peak = peakBefore(state, { movementId: movement.id, excludingVisitId: visit.id });
+  const sessions = recentSessions(state, {
+    planId: visit.planId,
+    dayId: visit.dayId,
+    blockId: block.id,
+    excludingVisitId: visit.id,
+  });
 
   return (
     <Screen
@@ -188,14 +191,42 @@ export default function LogScreen() {
           </Stack>
         </Surface>
       ))}
+      <Stack gap="sm" testID="session-history">
+        <Text role="title">歷史紀錄</Text>
+        {sessions.length === 0 ? (
+          <Text role="body">還沒有紀錄</Text>
+        ) : (
+          sessions.map((session) => {
+            const name = state.movements.find((item) => item.id === session.movementId)?.name ?? "";
+            return (
+              <Surface key={session.visitId} testID={`session-history-${session.visitId}`}>
+                <Text role="body">
+                  {formatTrainingDate(session.trainingDate)} {localClock(session.updatedAt)}
+                </Text>
+                <Text role="body">{name}</Text>
+                <Text role="caption" tone="secondary">
+                  {formatPeak(session.sets)}
+                </Text>
+              </Surface>
+            );
+          })
+        )}
+      </Stack>
     </Screen>
   );
 }
 
 function historyLine(peak: readonly PositionalSet[], index: number): string {
   const found = peak.find((item) => item.index === index);
-  if (!found) return "上次沒有";
-  return `上次 ${formatWeight(found.weight)} kg × ${found.reps}`;
+  if (!found) return "沒有最佳";
+  return `最佳 ${formatWeight(found.weight)} kg × ${found.reps}`;
+}
+
+function localClock(iso: string): string {
+  const date = new Date(iso);
+  const hours = date.getHours().toString().padStart(2, "0");
+  const minutes = date.getMinutes().toString().padStart(2, "0");
+  return `${hours}:${minutes}`;
 }
 
 function one(value: string | string[] | undefined): string {

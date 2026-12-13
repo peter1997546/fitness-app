@@ -1,10 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { category, categoryLabel, isDayId } from "../../domain/program";
-import { findVisit } from "../../domain/session";
 import { formatReps, formatRir } from "../../domain/format";
 import { useTraining } from "../../state/training";
 import { blockControlKey } from "../../ui/block-control";
-import { localToday } from "../../ui/date";
 import { PeerCell, PeerRow } from "../../ui/peer";
 import { Screen } from "../../ui/screen";
 import { Surface } from "../../ui/surface";
@@ -27,7 +25,6 @@ export default function DayScreen() {
     );
   }
 
-  const visit = findVisit(state, { dayId, today: localToday(new Date()) });
   const gymName = state.currentGymId
     ? (state.gyms.find((item) => item.id === state.currentGymId)?.name ?? null)
     : null;
@@ -47,8 +44,6 @@ export default function DayScreen() {
       ) : null}
       <PeerRow>
         {rows.map(({ block, found }, index) => {
-          const chosenId = visit?.slots.find((item) => item.blockId === block.id)?.movementId ?? null;
-          const chosen = chosenId ? state.movements.find((item) => item.id === chosenId) : null;
           const controlKey = blockControlKey(dayPlan.blocks, block);
           return (
             <PeerCell key={block.id}>
@@ -66,7 +61,7 @@ export default function DayScreen() {
                   {block.sets} 組 · {formatReps(block.reps)} · {formatRir(found.rir)}
                 </Text>
                 <Text role="control" tone="accent">
-                  {chosen ? chosen.name : "選動作"}
+                  選動作
                 </Text>
               </Surface>
             </PeerCell>
