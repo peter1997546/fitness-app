@@ -136,6 +136,7 @@ export function toSnapshot(state: AppState) {
       bias: movement.bias,
       gymIds: [...movement.gymIds],
       photoIds: [...movement.photoIds],
+      note: movement.note,
     })),
     rpLinks: state.rpLinks.map((link) => ({ rpId: link.rpId, movementId: link.movementId })),
     draft: snapshotDraft(state.draft),
@@ -270,6 +271,7 @@ function seedMovements(program: Program): Movement[] {
     bias: movement.bias,
     gymIds,
     photoIds,
+    note: "",
   }));
 }
 
@@ -278,7 +280,7 @@ function parseLegacyMovement(value: unknown, program: Program): Movement | null 
   if (!core) return null;
   const gymIds: readonly GymId[] = [];
   const photoIds: readonly PhotoId[] = [];
-  return { ...core, gymIds, photoIds };
+  return { ...core, gymIds, photoIds, note: storedNote(value) };
 }
 
 function parseMovementV3(value: unknown, program: Program, gymIds: ReadonlySet<string>): Movement | null {
@@ -288,7 +290,13 @@ function parseMovementV3(value: unknown, program: Program, gymIds: ReadonlySet<s
     ...core,
     gymIds: readIds(value.gymIds, isGymId, (id) => gymIds.has(id)),
     photoIds: readIds(value.photoIds, isPhotoId, () => true),
+    note: storedNote(value),
   };
+}
+
+function storedNote(value: unknown): string {
+  if (!isRecord(value)) return "";
+  return typeof value.note === "string" ? value.note : "";
 }
 
 function parseMovementCore(

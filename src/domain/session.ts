@@ -55,6 +55,7 @@ export type Movement = {
   readonly bias: Bias;
   readonly gymIds: readonly GymId[];
   readonly photoIds: readonly PhotoId[];
+  readonly note: string;
 };
 
 export type RpLink = { readonly rpId: string; readonly movementId: MovementId };
@@ -105,6 +106,10 @@ export type AddMovementResult =
 export type RemoveMovementResult =
   | { readonly ok: true; readonly state: AppState }
   | { readonly ok: false; readonly reason: "unknown" | "logged" };
+
+export type SetMovementNoteResult =
+  | { readonly ok: true; readonly state: AppState }
+  | { readonly ok: false; readonly reason: "unknown_movement" };
 
 export type SavePlanResult =
   | { readonly ok: true; readonly state: AppState; readonly planId: PlanId }
@@ -157,6 +162,7 @@ export function initialState(program: Program): AppState {
       bias: movement.bias,
       gymIds: [],
       photoIds: [],
+      note: "",
     })),
     rpLinks: [],
     visits: [],
@@ -172,6 +178,16 @@ export function adoptPlan(state: AppState, plan: PlanBody): AppState {
 export function setDraft(state: AppState, draft: ManualBoard | null): AppState {
   if (sameDraft(state.draft, draft)) return state;
   return { ...state, draft };
+}
+
+export const SESSION_WINDOW_MS = 60 * 60 * 1000;
+
+export function withinSession(earlierIso: string, laterIso: string): boolean {
+  const earlier = Date.parse(earlierIso);
+  const later = Date.parse(laterIso);
+  if (!Number.isFinite(earlier) || !Number.isFinite(later)) return false;
+  const gap = later - earlier;
+  return gap >= 0 && gap <= SESSION_WINDOW_MS;
 }
 
 export function findVisit(state: AppState, input: { dayId: DayId; today: string }): Visit | null {
@@ -192,8 +208,20 @@ export function openVisit(
 ): OpenVisitResult {
   const dayPlan = state.plan ? dayOnPlan(state.plan, input.dayId) : null;
   if (!dayPlan || !state.plan) return { ok: false, reason: "unknown_day" };
-  const existing = findVisit(state, { dayId: input.dayId, today: input.today });
-  if (existing) return { ok: true, state, visitId: existing.id };
+  const planId = state.plan.id;
+  const sameDay = (visit: Visit) => visit.planId === planId && visit.dayId === input.dayId;
+  const continued = latestVisit(
+    state.visits,
+    (visit) => sameDay(visit) && withinSession(visit.updatedAt, input.now),
+  );
+  if (continued) return { ok: true, state, visitId: continued.visit.id };
+  const latest = latestVisit(state.visits, sameDay);
+  if (latest && latest.visit.trainingDate === input.today && blankVisit(latest.visit)) {
+    const visits = state.visits.map((visit) =>
+      visit.id === latest.visit.id ? { ...visit, updatedAt: input.now } : visit,
+    );
+    return { ok: true, state: { ...state, visits }, visitId: latest.visit.id };
+  }
   const visit: Visit = {
     id: nextVisitId(state.visits),
     planId: state.plan.id,
@@ -273,6 +301,7 @@ export function addMovement(
     bias: "match",
     gymIds: input.gymId === null ? [] : [input.gymId],
     photoIds: [],
+    note: "",
   };
   const ranks =
     input.gymId === null
@@ -286,6 +315,22 @@ export function addMovement(
     ok: true,
     state: { ...state, movements: [...state.movements, movement], ranks },
     movementId: movement.id,
+  };
+}
+
+export function setMovementNote(
+  state: AppState,
+  input: { movementId: MovementId; note: string },
+): SetMovementNoteResult {
+  const movement = state.movements.find((item) => item.id === input.movementId);
+  if (!movement) return { ok: false, reason: "unknown_movement" };
+  if (movement.note === input.note) return { ok: true, state };
+  return {
+    ok: true,
+    state: {
+      ...state,
+      movements: state.movements.map((item) => (item.id === movement.id ? { ...item, note: input.note } : item)),
+    },
   };
 }
 
@@ -308,7 +353,75 @@ export function peakBefore(
   state: AppState,
   input: { movementId: MovementId; excludingVisitId: VisitId },
 ): readonly PositionalSet[] {
-  return winningPeak(state, input.movementId, input.excludingVisitId)?.sets ?? [];
+  const bestByIndex = new Map<number, Recency & { readonly set: PositionalSet }>();
+  for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
+    const visit = state.visits[visitIndex];
+    if (!visit || visit.id === input.excludingVisitId) continue;
+    for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+      const log = visit.slots[slotIndex];
+      if (!log || log.movementId !== input.movementId) continue;
+      for (const set of completedSets(log.rows)) {
+        const candidate = { updatedAt: visit.updatedAt, visitIndex, slotIndex, set };
+        const current = bestByIndex.get(set.index);
+        if (!current || betterSet(candidate, current)) bestByIndex.set(set.index, candidate);
+      }
+    }
+  }
+  return [...bestByIndex.values()].map((item) => item.set).sort((left, right) => left.index - right.index);
+}
+
+export type SlotSession = {
+  readonly visitId: VisitId;
+  readonly trainingDate: string;
+  readonly updatedAt: string;
+  readonly movementId: MovementId;
+  readonly sets: readonly PositionalSet[];
+};
+
+export function recentSessions(
+  state: AppState,
+  input: {
+    planId: PlanId;
+    dayId: DayId;
+    blockId: BlockId;
+    excludingVisitId: VisitId;
+    limit?: number;
+  },
+): readonly SlotSession[] {
+  const limit = input.limit ?? 10;
+  const found: (Recency & SlotSession)[] = [];
+  for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
+    const visit = state.visits[visitIndex];
+    if (!visit || visit.id === input.excludingVisitId) continue;
+    if (visit.planId !== input.planId || visit.dayId !== input.dayId) continue;
+    for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+      const log = visit.slots[slotIndex];
+      if (!log || log.blockId !== input.blockId || log.movementId === null) continue;
+      const sets = completedSets(log.rows);
+      if (sets.length === 0) continue;
+      found.push({
+        updatedAt: visit.updatedAt,
+        visitIndex,
+        slotIndex,
+        visitId: visit.id,
+        trainingDate: visit.trainingDate,
+        movementId: log.movementId,
+        sets,
+      });
+    }
+  }
+  found.sort((left, right) => {
+    if (laterThan(left, right)) return -1;
+    if (laterThan(right, left)) return 1;
+    return 0;
+  });
+  return found.slice(0, limit).map((item) => ({
+    visitId: item.visitId,
+    trainingDate: item.trainingDate,
+    updatedAt: item.updatedAt,
+    movementId: item.movementId,
+    sets: item.sets,
+  }));
 }
 
 export function latestPeak(state: AppState, movementId: MovementId): readonly PositionalSet[] {
@@ -330,13 +443,23 @@ export function storedVisits(saved: AppState, next: AppState): readonly Visit[] 
 
 export function markSavedVisits(before: AppState, after: AppState, now: string): AppState {
   const previous = new Map(before.visits.map((visit) => [visit.id, visit]));
+  const archives: Visit[] = [];
   let changed = false;
-  const visits = after.visits.map((visit) => {
+  const visits: Visit[] = [];
+  for (const visit of after.visits) {
     const prior = previous.get(visit.id);
-    if (prior && JSON.stringify(prior.slots) === JSON.stringify(visit.slots)) return visit;
+    if (prior && JSON.stringify(prior.slots) === JSON.stringify(visit.slots)) {
+      visits.push(visit);
+      continue;
+    }
     changed = true;
-    return { ...visit, updatedAt: now };
-  });
+    if (prior && !withinSession(prior.updatedAt, now)) {
+      const copy: Visit = { ...prior, id: nextVisitId([...after.visits, ...archives]) };
+      archives.push(copy);
+      visits.push(copy);
+    }
+    visits.push({ ...visit, updatedAt: now });
+  }
   if (!changed) return after;
   return { ...after, visits };
 }
@@ -399,6 +522,15 @@ function winningPeak(
   return { trainingDate: best.trainingDate, sets: best.sets };
 }
 
+function betterSet(
+  candidate: Recency & { readonly set: PositionalSet },
+  best: Recency & { readonly set: PositionalSet },
+): boolean {
+  if (candidate.set.weight !== best.set.weight) return candidate.set.weight > best.set.weight;
+  if (candidate.set.reps !== best.set.reps) return candidate.set.reps > best.set.reps;
+  return laterThan(candidate, best);
+}
+
 function completedSets(rows: readonly SetRow[]): PositionalSet[] {
   const sets: PositionalSet[] = [];
   rows.forEach((row, index) => {
@@ -406,6 +538,33 @@ function completedSets(rows: readonly SetRow[]): PositionalSet[] {
     if (done) sets.push(done);
   });
   return sets;
+}
+
+function blankVisit(visit: Visit): boolean {
+  return visit.slots.every(
+    (slot) => slot.movementId === null && slot.rows.every((row) => row.weight === "" && row.reps === ""),
+  );
+}
+
+function latestVisit(
+  visits: readonly Visit[],
+  match: (visit: Visit) => boolean,
+): { readonly visit: Visit; readonly index: number } | null {
+  let best: { readonly visit: Visit; readonly index: number } | null = null;
+  for (let index = 0; index < visits.length; index += 1) {
+    const visit = visits[index];
+    if (!visit || !match(visit)) continue;
+    if (
+      !best ||
+      laterThan(
+        { updatedAt: visit.updatedAt, visitIndex: index, slotIndex: 0 },
+        { updatedAt: best.visit.updatedAt, visitIndex: best.index, slotIndex: 0 },
+      )
+    ) {
+      best = { visit, index };
+    }
+  }
+  return best;
 }
 
 function laterThan(candidate: Recency, best: Recency): boolean {
