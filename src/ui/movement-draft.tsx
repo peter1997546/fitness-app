@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useRef, useState } from "react";
-import { Image } from "react-native";
 import {
   categoryLabel,
   type CategoryId,
@@ -14,6 +13,7 @@ import { deletePhoto, writePhoto } from "../storage/photos";
 import { Choice } from "./choice";
 import { Field } from "./field";
 import { PeerCell, PeerRow } from "./peer";
+import { PhotoFrame } from "./photo-frame";
 import { BorderButton, PrimaryButton, Screen } from "./screen";
 import { Stack } from "./stack";
 import { Surface } from "./surface";
@@ -173,7 +173,7 @@ export function MovementDraft({
           {photos.map((photo) => (
             <PeerCell key={photo.key}>
               <Surface>
-                <Image source={{ uri: photo.uri }} style={{ width: "100%", aspectRatio: 1 }} />
+                <PhotoFrame uri={photo.uri} />
                 <BorderButton label="刪除" onPress={() => void removeStaged(photo)} />
               </Surface>
             </PeerCell>
