@@ -377,11 +377,24 @@ function evidencePath(file) {
   return resolved;
 }
 
+async function oneVisible(locator, message) {
+  const visible = locator.filter({ visible: true });
+  const visibleCount = await visible.count();
+  if (visibleCount !== 1) {
+    fail(`${message}, found ${visibleCount} visible of ${await locator.count()}.`);
+  }
+  return visible;
+}
+
 async function clickLocator(page, flags) {
   if (flags.testid) {
     const locator = page.getByTestId(flags.testid);
-    if ((await locator.count()) !== 1) fail(`Expected one testid ${flags.testid}, found ${await locator.count()}.`);
-    return locator;
+    try {
+      return await oneVisible(locator, `Expected one visible testid ${flags.testid}`);
+    } catch (error) {
+      await dumpPage(page);
+      throw error;
+    }
   }
   const role = flags.role || "button";
   const name = flags.name;
@@ -391,24 +404,28 @@ async function clickLocator(page, flags) {
     return buttonWithinText(page, flags["within-text"], role, name);
   }
   if (flags["in-button"]) {
-    const anchor = page.getByRole("button", { name: flags["in-button"], exact: true });
-    if ((await anchor.count()) !== 1) {
+    const anchor = await oneVisible(
+      page.getByRole("button", { name: flags["in-button"], exact: true }),
+      `Expected one visible button named ${flags["in-button"]}`,
+    ).catch(async (error) => {
       await dumpPage(page);
-      fail(`Expected one button named ${flags["in-button"]}, found ${await anchor.count()}.`);
-    }
+      throw error;
+    });
     const locator = anchor.locator("xpath=..").getByRole(role, { name, exact: true });
-    if ((await locator.count()) !== 1) {
+    try {
+      return await oneVisible(locator, `Expected one visible ${role} named ${name} inside ${flags["in-button"]}`);
+    } catch (error) {
       await dumpPage(page);
-      fail(`Expected one ${role} named ${name} inside ${flags["in-button"]}, found ${await locator.count()}.`);
+      throw error;
     }
-    return locator;
   }
   const locator = page.getByRole(role, { name, exact });
-  if ((await locator.count()) !== 1) {
+  try {
+    return await oneVisible(locator, `Expected one visible ${role} named ${name}`);
+  } catch (error) {
     await dumpPage(page);
-    fail(`Expected one ${role} named ${name}, found ${await locator.count()}.`);
+    throw error;
   }
-  return locator;
 }
 
 async function buttonWithinText(page, within, role, name) {
@@ -444,16 +461,21 @@ async function buttonWithinText(page, within, role, name) {
 async function fieldLocator(page, flags) {
   if (flags.testid) {
     const locator = page.getByTestId(flags.testid);
-    if ((await locator.count()) !== 1) fail(`Expected one testid ${flags.testid}, found ${await locator.count()}.`);
-    return locator;
+    try {
+      return await oneVisible(locator, `Expected one visible testid ${flags.testid}`);
+    } catch (error) {
+      await dumpPage(page);
+      throw error;
+    }
   }
   if (flags.placeholder && typeof flags.placeholder === "string") {
     const locator = page.getByPlaceholder(flags.placeholder, { exact: true });
-    if ((await locator.count()) !== 1) {
+    try {
+      return await oneVisible(locator, `Expected one visible field with placeholder ${flags.placeholder}`);
+    } catch (error) {
       await dumpPage(page);
-      fail(`Expected one field with placeholder ${flags.placeholder}, found ${await locator.count()}.`);
+      throw error;
     }
-    return locator;
   }
   fail("fill and value require --testid or --placeholder.");
 }
@@ -897,6 +919,20 @@ async function runBrowserAction(page, action, flags) {
           if (gap < min) fail(`The control ends ${gap}px above the viewport, which is under ${min}px.`);
           return;
         }
+        if (action === "pick") {
+          if (typeof flags.name !== "string") fail("pick requires --name.");
+          if (typeof flags.file !== "string") fail("pick requires --file.");
+          const file = path.resolve(flags.file);
+          if (!fs.existsSync(file)) fail(`No file at ${file}.`);
+          const locator = await clickLocator(page, { role: flags.role || "button", name: flags.name, contains: flags.contains });
+          const [chooser] = await Promise.all([
+            page.waitForEvent("filechooser", { timeout: actionMs }),
+            locator.click(),
+          ]);
+          await chooser.setFiles(file);
+          console.log(`picked=${file}`);
+          return;
+        }
     fail(`Unknown browser action ${action}.`);
   } catch (error) {
     if (!(error instanceof Error) || !error.message.startsWith("Text ")) await dumpPage(page).catch(() => {});
@@ -946,7 +982,7 @@ try {
   else if (group === "browser" && action) await browserCommand(action, parsed.flags);
   else {
     fail(
-      "Usage: fitness-verify.mjs launch|doctor|cleanup|storage|browser <open|click|fill|value|selected|see|absent|reload|url|snapshot|screenshot|clearance>",
+      "Usage: fitness-verify.mjs launch|doctor|cleanup|storage|browser <open|click|fill|value|selected|see|absent|reload|url|snapshot|screenshot|clearance|pick>",
     );
   }
 } catch (error) {

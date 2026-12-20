@@ -6,6 +6,7 @@ Log a set lets a person open a training day, choose an exercise for one category
 
 - `log-open-day` opens a day from home.
 - `log-pick-movement` chooses a seeded exercise for the category.
+- `log-note` stores one `備註` on the chosen exercise.
 - `log-enter-set` fills the first set.
 - `log-save` writes the visit and switches the dock label to `已儲存`.
 - `log-persist` shows the same weight after reload, once `高位下拉` is chosen again. The day row stays `選動作`.
@@ -29,12 +30,13 @@ Preconditions:
 
 - **Open the first day.** Choose `開始` on `第1天`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid day-link-full_a`. The title contains `第1天` and `全身 A`, and the first category contains `背闊 · 垂直拉` and `選動作`.
 - **Open the category.** Choose that row. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid category-lat_vertical`. The title is `選動作`, the category `背闊 · 垂直拉` is visible, and `高位下拉` is visible.
-- **Choose the exercise.** Choose `高位下拉`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid movement-lat_pulldown`. The title contains `高位下拉`, `換動作` is visible, `第1組` is visible, the caption is `沒有最佳`, and `歷史紀錄` with `還沒有紀錄` is visible.
+- **Choose the exercise.** Choose `高位下拉`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid movement-lat_pulldown`. The title contains `高位下拉`, `換動作` is visible, `第1組` is visible, the caption is `沒有最佳`, `備註` is visible, and `歷史紀錄` with `還沒有紀錄` is visible.
+- **Write a note.** Fill `備註` with `窄握`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser fill --testid movement-note --value "窄握"`. `storage --expect "窄握"` contains that note.
 - **Enter the first set.** Fill weight `40` and reps `8`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser fill --testid set-weight-0 --value "40"` and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser fill --testid set-reps-0 --value "8"`. `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser value --testid set-weight-0 --expect "40"` prints `40`.
 - **Save.** Choose the dock button. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid save-log` and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser see --text "已儲存"`. The label is no longer the unsaved `儲存` state.
 - **Confirm the stored visit.** Read the snapshot. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs storage --expect "\"weight\":\"40\""`. The JSON also contains `"reps":"8"` and the local training date.
 - **Reload.** Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser reload`. The title is `選動作`. Choose `高位下拉` again. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid movement-lat_pulldown` and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser value --testid set-weight-0 --expect "40"`. The field is `40` and `已儲存` is visible.
-- **See the day row.** Choose `返回`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid screen-back`. The `背闊 · 垂直拉` row shows `選動作`.
+- **See the day row.** After reload, `返回` leaves to home because the log URL has no day route under it. Reopen day 1. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid screen-back`, `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid day-link-full_a`, and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser see --text "背闊 · 垂直拉"`. The `背闊 · 垂直拉` row shows `選動作`.
 - **Switch exercise.** Open the row, choose `高位下拉`, then choose `換動作`. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid category-lat_vertical`, `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --testid movement-lat_pulldown`, and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser click --role button --name "換動作"`. The title is `選動作`.
 - **Gym filter.** With a current gym that does not contain this category, open the same row. The text `這間沒有這個種類的動作` is visible and `高位下拉` is absent until `不限健身房` is chosen.
 - **Proof.** Capture the saved set before leaving the log. Run `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser snapshot --aria --path "$FITNESS_VERIFY_EVIDENCE/log-set/saved.aria.txt"` and `node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser screenshot --path "$FITNESS_VERIFY_EVIDENCE/log-set/saved.png"`. Both show `高位下拉`, `第1組`, and `已儲存`.
@@ -54,8 +56,9 @@ Preconditions:
 - The category title is `第1個` and `背闊 · 垂直拉` in one text node. Match `背闊 · 垂直拉` as a substring, and click `category-lat_vertical`.
 - This manual plan stores 3 sets for that category, so the log shows `第1組`, `第2組`, and `第3組`.
 - `沒有最佳` is the caption when that set index has no earlier completed set. `歷史紀錄` shows `還沒有紀錄` until this plan, day, block, and selected movement has a saved session.
-- Reload opens on `選動作`. The saved weight is on the set form after the same movement is chosen again.
+- Reload opens on `選動作`. The saved weight is on the set form after the same movement is chosen again. Reloading the log URL drops the day route, so `返回` goes home. Open `開始` again to see the day row.
 - The day row stays `選動作` after a save.
+- `備註` writes through as soon as the field changes. It does not wait for `儲存`.
 - A current gym filters the picker. The baseline has no current gym. `不限健身房` appears only while a gym is current.
 - Each movement choice shows that movement's photos in stored order. A missing file says `找不到這張照片`.
 - The training date is the computer's local date, not UTC.
