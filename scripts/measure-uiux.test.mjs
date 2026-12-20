@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  DIMENSION_IDS,
+  REQUIRED_SCREEN_NAMES,
+  assembleReport,
+  compareReports,
+  contrastNeed,
+  contrastRatio,
+  isLargeText,
+  parseCssColor,
+  readSourceMetrics,
+  reportHasScoreField,
+  textMeetsContrast,
+  validateReport,
+} from './measure-uiux.mjs';
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function rgb(value) {
+  const parsed = parseCssColor(value);
+  assert.ok(parsed);
+  return parsed;
+}
+
+function mockScreens() {
+  const screens = [];
+  for (const scheme of ['light', 'dark']) {
+    for (const name of REQUIRED_SCREEN_NAMES) {
+      screens.push({
+        name,
+        scheme,
+        url: `http://127.0.0.1/${name}`,
+        minTextContrast: 5,
+        failingTextCount: 0,
+        controlCount: 4,
+        undersized44Count: 0,
+        occludedControlCount: 0,
+        dockBottomGaps: name === 'manual-review' ? [64] : [],
+        emptyCopyVisible: name === 'gyms-empty' || name === 'plans-empty',
+      });
+    }
+  }
+  return screens;
+}
+
+function mockLive() {
+  return {
+    minNonTextContrast: 4,
+    failingNonTextCount: 0,
+    minTouchSide: 44,
+    undersized44Count: 0,
+    undersized24Count: 0,
+    maxChoiceCount: 6,
+    maxBackCost: 3,
+    choicesMissingSelected: 0,
+    unnamedControlCount: 0,
+  };
+}
+
+function mockReport(overrides = {}) {
+  return assembleReport({
+    measuredAt: '2026-12-20T00:00:00.000Z',
+    screens: mockScreens(),
+    live: { ...mockLive(), ...overrides.live },
+    source: readSourceMetrics(repoRoot),
+  });
+}
+
+test('black on white contrast is 21', () => {
+  assert.equal(contrastRatio(rgb('rgb(0, 0, 0)'), rgb('rgb(255, 255, 255)')), 21);
+});
+
+test('light muted on canvas stays below 4.5 without rounding', () => {
+  const ratio = contrastRatio(rgb('#8E8E93'), rgb('#F2F2F7'));
+  assert.equal(ratio < 4.5, true);
+  assert.equal(textMeetsContrast(ratio, 17, 400), false);
+  assert.equal(Number(ratio.toFixed(2)) < 4.5, true);
+});
+
+test('a ratio just under 4.5 fails even if rounding would show 4.50', () => {
+  assert.equal(textMeetsContrast(4.499999, 17, 400), false);
+  assert.equal(textMeetsContrast(4.5, 17, 400), true);
+});
+
+test('large text uses the 3.0 threshold', () => {
+  assert.equal(isLargeText(24, 400), true);
+  assert.equal(isLargeText(18.67, 700), true);
+  assert.equal(isLargeText(18.66, 700), false);
+  assert.equal(isLargeText(22, 600), false);
+  assert.equal(isLargeText(17, 600), false);
+  assert.equal(contrastNeed(34, 400), 3);
+  assert.equal(contrastNeed(17, 400), 4.5);
+  assert.equal(textMeetsContrast(3.26, 34, 400), true);
+  assert.equal(textMeetsContrast(3.26, 17, 600), false);
+});
+
+test('compare marks equal measured dimensions same', () => {
+  const report = mockReport();
+  const deltas = compareReports(report, report);
+  assert.equal(deltas.length, 18);
+  for (const delta of deltas) {
+    if (delta.before.status === 'unmeasured' || delta.after.status === 'unmeasured') {
+      assert.equal(delta.change, 'incomparable');
+    } else {
+      assert.equal(delta.change, 'same');
+    }
+  }
+});
+
+test('compare marks higher contrast better and lower contrast worse', () => {
+  const before = mockReport();
+  const afterBetter = mockReport();
+  const afterWorse = mockReport();
+  const beforeContrast = before.dimensions.find((item) => item.id === 'textContrast');
+  const betterContrast = afterBetter.dimensions.find((item) => item.id === 'textContrast');
+  const worseContrast = afterWorse.dimensions.find((item) => item.id === 'textContrast');
+  assert.ok(beforeContrast && betterContrast && worseContrast);
+  betterContrast.value = beforeContrast.value + 1;
+  worseContrast.value = beforeContrast.value - 1;
+  const better = compareReports(before, afterBetter).find((item) => item.id === 'textContrast');
+  const worse = compareReports(before, afterWorse).find((item) => item.id === 'textContrast');
+  assert.equal(better?.change, 'better');
+  assert.equal(worse?.change, 'worse');
+});
+
+test('compare marks fewer occlusions better', () => {
+  const before = mockReport();
+  const after = mockReport();
+  const beforeOcc = before.dimensions.find((item) => item.id === 'occlusion');
+  const afterOcc = after.dimensions.find((item) => item.id === 'occlusion');
+  assert.ok(beforeOcc && afterOcc);
+  beforeOcc.value = 2;
+  beforeOcc.status = 'fail';
+  afterOcc.value = 0;
+  afterOcc.status = 'pass';
+  const delta = compareReports(before, after).find((item) => item.id === 'occlusion');
+  assert.equal(delta?.change, 'better');
+});
+
+test('assembled report contains every dimension and no score field', () => {
+  const report = mockReport();
+  assert.deepEqual(
+    report.dimensions.map((item) => item.id),
+    DIMENSION_IDS,
+  );
+  assert.equal(report.dimensions.length, 18);
+  assert.equal(reportHasScoreField(report), false);
+  assert.equal('score' in report, false);
+  assert.equal(validateReport(report).length, 0);
+  const outcome = report.dimensions.find((item) => item.id === 'taskOutcome');
+  assert.equal(outcome?.status, 'unmeasured');
+});
