@@ -11,7 +11,7 @@ function categoryNamed(id: string): CategoryId {
   return id;
 }
 
-test("placedWeek fills every day for 3, 4, 5, and 6 with the default category", () => {
+void test("placedWeek fills every day for 3, 4, 5, and 6 with the default category", () => {
   for (const dayCount of [3, 4, 5, 6] as const satisfies readonly DayCount[]) {
     const week = placedWeek(program, dayCount);
     assert.equal(week.dayCount, dayCount);
@@ -21,13 +21,13 @@ test("placedWeek fills every day for 3, 4, 5, and 6 with the default category", 
   }
 });
 
-test("placedWeek uses the given sets and category", () => {
+void test("placedWeek uses the given sets and category", () => {
   const week = placedWeek(program, 4, { sets: 5, categoryId: categoryNamed("chest_horizontal") });
   assert.equal(week.id, "four_day");
   assert.equal(week.days[1]?.blocks[0]?.sets, 5);
   assert.equal(week.days[1]?.blocks[0]?.categoryId, "chest_horizontal");
 });
 
-test("placedWeek rejects a category the program does not have", () => {
+void test("placedWeek rejects a category the program does not have", () => {
   assert.throws(() => placedWeek(program, 3, { categoryId: categoryNamed("not_a_category") }));
 });

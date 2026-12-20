@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { putFile, resetFileSystem } from "../../scripts/unit/mocks/expo-file-system.mjs";
 import { openRpBackup } from "./rp-file";
 
-test("openRpBackup reads a local file handle", async () => {
+void test("openRpBackup reads a local file handle", async () => {
   resetFileSystem();
   putFile("file://cache/backup.zip", new Uint8Array([9, 8, 7, 6]));
   const opened = await openRpBackup("file://cache/backup.zip");
@@ -12,11 +12,11 @@ test("openRpBackup reads a local file handle", async () => {
   opened.close();
 });
 
-test("openRpBackup falls back to fetch when the handle cannot open", async () => {
+void test("openRpBackup falls back to fetch when the handle cannot open", async () => {
   resetFileSystem();
   const original = globalThis.fetch;
-  globalThis.fetch = (async () =>
-    new Response(new Uint8Array([1, 2, 3]), { status: 200 })) as typeof fetch;
+  globalThis.fetch = () =>
+    Promise.resolve(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
   try {
     const opened = await openRpBackup("file://missing.zip");
     assert.equal(opened.reader.size, 3);
@@ -27,10 +27,10 @@ test("openRpBackup falls back to fetch when the handle cannot open", async () =>
   }
 });
 
-test("openRpBackup throws when fetch fails", async () => {
+void test("openRpBackup throws when fetch fails", async () => {
   resetFileSystem();
   const original = globalThis.fetch;
-  globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
+  globalThis.fetch = () => Promise.resolve(new Response(null, { status: 404 }));
   try {
     await assert.rejects(() => openRpBackup("file://missing.zip"), /file/);
   } finally {

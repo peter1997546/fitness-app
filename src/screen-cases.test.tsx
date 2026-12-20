@@ -34,7 +34,7 @@ import Movements from "./app/movements/index";
 import Plans from "./app/plans";
 import { placedWeek } from "./domain/placed-week";
 
-test("day screen names the current gym", async () => {
+void test("day screen names the current gym", async () => {
   await resetUnitEnv();
   const state = withGymMovement();
   await seedState(state);
@@ -45,7 +45,7 @@ test("day screen names the current gym", async () => {
   assert.equal(textOf(tree).includes("這次在 北館"), true);
 });
 
-test("log screen records a set, shows history, and saves", async () => {
+void test("log screen records a set, shows history, and saves", async () => {
   await resetUnitEnv();
   const state = withLoggedSet();
   await seedState(state);
@@ -77,7 +77,7 @@ test("log screen records a set, shows history, and saves", async () => {
   assert.equal(textOf(tree).length > 0, true);
 });
 
-test("movement detail can add and the library can rank gym members", async () => {
+void test("movement detail can add and the library can rank gym members", async () => {
   await resetUnitEnv();
   const state = withLoggedSet();
   await seedState(state);
@@ -110,7 +110,7 @@ test("movement detail can add and the library can rank gym members", async () =>
   pressLabel(library, "編輯");
 });
 
-test("ranked gym members can move and photos can be reordered or deleted", async () => {
+void test("ranked gym members can move and photos can be reordered or deleted", async () => {
   await resetUnitEnv();
   const ranked = withRankedGym();
   await seedState(ranked);
@@ -150,7 +150,7 @@ test("ranked gym members can move and photos can be reordered or deleted", async
   });
 });
 
-test("movement detail without a gym offers to add one", async () => {
+void test("movement detail without a gym offers to add one", async () => {
   await resetUnitEnv();
   const state = withPlan(4);
   await seedState(state);
@@ -162,7 +162,7 @@ test("movement detail without a gym offers to add one", async () => {
   pressLabel(tree, "新增健身房");
 });
 
-test("gym detail deletes after confirm and can cancel rename", async () => {
+void test("gym detail deletes after confirm and can cancel rename", async () => {
   await resetUnitEnv();
   const state = withGymMovement();
   await seedState(state);
@@ -178,7 +178,7 @@ test("gym detail deletes after confirm and can cancel rename", async () => {
   pressLabel(tree, "刪除");
 });
 
-test("plans can load a saved plan and ask before replacing an unsaved one", async () => {
+void test("plans can load a saved plan and ask before replacing an unsaved one", async () => {
   await resetUnitEnv();
   const saved = withSavedPlan("甲", 4);
   const unsaved = adoptPlan(saved, { week: placedWeek(program, 3) });
@@ -192,7 +192,7 @@ test("plans can load a saved plan and ask before replacing an unsaved one", asyn
   pressLabel(tree, "仍要載入");
 });
 
-test("manual review can save a named plan", async () => {
+void test("manual review can save a named plan", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(Manual));
   pressLabel(tree, "4 天");
@@ -207,7 +207,7 @@ test("manual review can save a named plan", async () => {
   pressLabel(tree, "儲存課表");
 });
 
-test("import reads a valid backup and reports a skipped photo", async () => {
+void test("import reads a valid backup and reports a skipped photo", async () => {
   await resetUnitEnv();
   await seedState(withPlan(4));
   const manifest = {
@@ -244,7 +244,7 @@ test("import reads a valid backup and reports a skipped photo", async () => {
   if (textOf(tree).includes("知道了")) pressLabel(tree, "知道了");
 });
 
-test("import reports a thrown picker", async () => {
+void test("import reports a thrown picker", async () => {
   await resetUnitEnv();
   globalThis.__documentPicker = () => {
     throw new Error("picker");

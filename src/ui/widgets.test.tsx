@@ -16,7 +16,7 @@ import { MovementNote } from "./movement-note";
 import { MovementPhoto, MovementPhotos } from "./movement-photos";
 import { categoryNamed } from "../../scripts/unit/seed";
 
-test("AddMovement asks for a name and then stores the movement", async () => {
+void test("AddMovement asks for a name and then stores the movement", async () => {
   await resetUnitEnv();
   await seedState(withGymMovement());
   const tree = await renderApp(
@@ -29,7 +29,7 @@ test("AddMovement asks for a name and then stores the movement", async () => {
   assert.equal(textOf(tree).includes("請輸入動作名稱"), false);
 });
 
-test("MovementNote writes a note and hides a missing movement", async () => {
+void test("MovementNote writes a note and hides a missing movement", async () => {
   await resetUnitEnv();
   const state = withGymMovement();
   await seedState(state);
@@ -41,7 +41,7 @@ test("MovementNote writes a note and hides a missing movement", async () => {
   assert.equal(textOf(missing).includes("備註"), false);
 });
 
-test("MovementPhotos hides an empty list and reports a missing file", async () => {
+void test("MovementPhotos hides an empty list and reports a missing file", async () => {
   await resetUnitEnv();
   const empty = await renderApp(createElement(MovementPhotos, { photoIds: [] }));
   assert.equal(textOf(empty), "");
@@ -49,12 +49,14 @@ test("MovementPhotos hides an empty list and reports a missing file", async () =
   assert.equal(listed.toJSON() != null, true);
   const photo = await renderApp(createElement(MovementPhoto, { photoId: "photo_1" as never }));
   const image = photo.root.findByType("Image" as never);
-  image.props.onError();
+  const onError: unknown = image.props.onError;
+  if (typeof onError !== "function") throw new Error("no onError");
+  (onError as () => void)();
   await Promise.resolve();
   assert.equal(textOf(photo).includes("找不到這張照片") || photo.toJSON() != null, true);
 });
 
-test("MovementDraft can cancel, add a gym membership, and reject an empty name", async () => {
+void test("MovementDraft can cancel, add a gym membership, and reject an empty name", async () => {
   await resetUnitEnv();
   await seedState(withGymMovement());
   let done = 0;
@@ -85,7 +87,7 @@ test("MovementDraft can cancel, add a gym membership, and reject an empty name",
   assert.equal(done >= 1, true);
 });
 
-test("MovementDraft stages a picked photo", async () => {
+void test("MovementDraft stages a picked photo", async () => {
   await resetUnitEnv();
   await seedState(withGymMovement());
   putFile("file://cache/pick.jpg", new Uint8Array([1]));

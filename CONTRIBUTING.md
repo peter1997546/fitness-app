@@ -17,8 +17,11 @@ python3 scripts/check-repo.py
 For the mobile app, also run:
 
 ```
+npm run lint
 npm run typecheck
 ```
+
+`npm run lint` runs ESLint.
 
 CI jobs are `hygiene`, `mobile`, `client`, and `boot`. The steps for each job are in `.github/workflows/ci.yml`.
 

@@ -50,6 +50,7 @@ export async function renderApp(node: ReactNode): Promise<ReactTestRenderer> {
     tree = TestRenderer.create(
       createElement(ThemeProvider, null, createElement(TrainingProvider, null, node)),
     );
+    await Promise.resolve();
   });
   if (!tree) throw new Error("render");
   mounted.push(tree);
@@ -67,10 +68,14 @@ export function byTestId(tree: ReactTestRenderer, testID: string): ReactTestInst
   return tree.root.findByProps({ testID });
 }
 
+function asHandler(handler: unknown, label: string): (...args: unknown[]) => void {
+  if (typeof handler !== "function") throw new Error(label);
+  return handler as (...args: unknown[]) => void;
+}
+
 export function press(tree: ReactTestRenderer, testID: string) {
   const node = byTestId(tree, testID);
-  const onPress = node.props.onPress;
-  if (typeof onPress !== "function") throw new Error(`no onPress ${testID}`);
+  const onPress = asHandler(node.props.onPress, `no onPress ${testID}`);
   act(() => {
     onPress();
   });
@@ -84,7 +89,7 @@ export function pressLabel(tree: ReactTestRenderer, label: string) {
     labeled.find((item) => item.text.includes(label))?.node;
   if (!match) throw new Error(`no pressable ${label}`);
   act(() => {
-    match.props.onPress();
+    asHandler(match.props.onPress, `no onPress ${label}`)();
   });
 }
 
@@ -98,14 +103,13 @@ export function pressInside(tree: ReactTestRenderer, parentText: string, label: 
   });
   if (!match) throw new Error(`no pressable ${label} in ${parentText}`);
   act(() => {
-    match.props.onPress();
+    asHandler(match.props.onPress, `no pressable ${label} in ${parentText}`)();
   });
 }
 
 export function changeText(tree: ReactTestRenderer, testID: string, value: string) {
   const node = byTestId(tree, testID);
-  const onChangeText = node.props.onChangeText;
-  if (typeof onChangeText !== "function") throw new Error(`no onChangeText ${testID}`);
+  const onChangeText = asHandler(node.props.onChangeText, `no onChangeText ${testID}`);
   act(() => {
     onChangeText(value);
   });
@@ -114,7 +118,7 @@ export function changeText(tree: ReactTestRenderer, testID: string, value: strin
 export function changePlaceholder(tree: ReactTestRenderer, placeholder: string, value: string) {
   const node = tree.root.findByProps({ placeholder });
   act(() => {
-    node.props.onChangeText(value);
+    asHandler(node.props.onChangeText, `no onChangeText ${placeholder}`)(value);
   });
 }
 
@@ -127,7 +131,7 @@ function collect(node: unknown): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(collect).join("");
   if (typeof node === "object" && node !== null && "children" in node) {
-    return collect((node as { children: unknown }).children);
+    return collect((node).children);
   }
   if (typeof node === "object" && node !== null && "props" in node) {
     return collect((node as { props: { children?: unknown } }).props.children);

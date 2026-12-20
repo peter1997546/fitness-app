@@ -32,13 +32,13 @@ import MovementScreen from "./app/movements/[movementId]";
 import Movements from "./app/movements/index";
 import Plans from "./app/plans";
 
-test("root layout mounts the stack", async () => {
+void test("root layout mounts the stack", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(RootLayout));
   assert.equal(tree.toJSON() != null, true);
 });
 
-test("home without a plan opens manual, library, gyms, plans, and import", async () => {
+void test("home without a plan opens manual, library, gyms, plans, and import", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(Home));
   pressLabel(tree, "排課表");
@@ -50,7 +50,7 @@ test("home without a plan opens manual, library, gyms, plans, and import", async
   assert.equal(routerCalls().length >= 5, true);
 });
 
-test("home with a plan starts a day and shows the current gym", async () => {
+void test("home with a plan starts a day and shows the current gym", async () => {
   await resetUnitEnv();
   await seedState(withGymMovement());
   const tree = await renderApp(createElement(Home));
@@ -62,7 +62,7 @@ test("home with a plan starts a day and shows the current gym", async () => {
   assert.equal(routerCalls().some((call) => Array.isArray(call) && call[0] === "push"), true);
 });
 
-test("day screen shows blocks and a missing day", async () => {
+void test("day screen shows blocks and a missing day", async () => {
   await resetUnitEnv();
   const state = withPlan(4);
   await seedState(state);
@@ -81,7 +81,7 @@ test("day screen shows blocks and a missing day", async () => {
   assert.equal(textOf(missing).includes("找不到這一天"), true);
 });
 
-test("gyms screen adds, selects, and opens a gym", async () => {
+void test("gyms screen adds, selects, and opens a gym", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(Gyms));
   pressLabel(tree, "新增");
@@ -94,7 +94,7 @@ test("gyms screen adds, selects, and opens a gym", async () => {
   pressLabel(tree, "北館");
 });
 
-test("gym detail renames, ranks, and deletes", async () => {
+void test("gym detail renames, ranks, and deletes", async () => {
   await resetUnitEnv();
   const state = withGymMovement();
   await seedState(state);
@@ -118,7 +118,7 @@ test("gym detail renames, ranks, and deletes", async () => {
   assert.equal(textOf(missing).includes("找不到這間健身房"), true);
 });
 
-test("movement library walks regions and blocks a logged remove", async () => {
+void test("movement library walks regions and blocks a logged remove", async () => {
   await resetUnitEnv();
   await seedState(withLoggedSet());
   const tree = await renderApp(createElement(Movements));
@@ -131,7 +131,7 @@ test("movement library walks regions and blocks a logged remove", async () => {
   assert.equal(textOf(tree).includes("加入動作"), true);
 });
 
-test("movement detail edits gyms and photos", async () => {
+void test("movement detail edits gyms and photos", async () => {
   await resetUnitEnv();
   const state = withGymMovement();
   await seedState(state);
@@ -148,7 +148,7 @@ test("movement detail edits gyms and photos", async () => {
   assert.equal(textOf(missing).includes("找不到這個動作"), true);
 });
 
-test("plans list loads, renames, and deletes a saved plan", async () => {
+void test("plans list loads, renames, and deletes a saved plan", async () => {
   await resetUnitEnv();
   const empty = await renderApp(createElement(Plans));
   assert.equal(textOf(empty).includes("還沒有已存課表"), true);
@@ -167,7 +167,7 @@ test("plans list loads, renames, and deletes a saved plan", async () => {
   assert.equal(textOf(tree).includes("還沒有已存課表") || textOf(tree).includes("已存課表"), true);
 });
 
-test("manual flow can pick days, place a category, and adopt", async () => {
+void test("manual flow can pick days, place a category, and adopt", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(Manual));
   pressLabel(tree, "4 天");
@@ -185,7 +185,7 @@ test("manual flow can pick days, place a category, and adopt", async () => {
   assert.equal(textOf(six).includes("自己排") || textOf(six).includes("這一份"), true);
 });
 
-test("log screen picks a movement, edits a set, and saves", async () => {
+void test("log screen picks a movement, edits a set, and saves", async () => {
   await resetUnitEnv();
   const state = withGymMovement();
   await seedState(state);
@@ -210,7 +210,7 @@ test("log screen picks a movement, edits a set, and saves", async () => {
   assert.equal(textOf(missingBlock).includes("找不到這個種類"), true);
 });
 
-test("import screen reports a cancelled pick and a bad file", async () => {
+void test("import screen reports a cancelled pick and a bad file", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(ImportRp));
   globalThis.__documentPicker = () => ({ canceled: true, assets: [] });

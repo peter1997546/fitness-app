@@ -15,19 +15,19 @@ function Probe() {
   });
 }
 
-test("useTraining throws outside the provider", async () => {
+void test("useTraining throws outside the provider", async () => {
   await resetUnitEnv();
   assert.throws(() => renderUi(createElement(Probe)), /training/);
 });
 
-test("TrainingProvider loads a seeded plan and reports a clean screen", async () => {
+void test("TrainingProvider loads a seeded plan and reports a clean screen", async () => {
   await resetUnitEnv();
   await seedState(withPlan(4));
   const tree = await renderApp(createElement(Probe));
   assert.equal(textOf(tree).includes("planned:clean:0"), true);
 });
 
-test("saved mutations persist and visit edits stay dirty until save", async () => {
+void test("saved mutations persist and visit edits stay dirty until save", async () => {
   await resetUnitEnv();
   await seedState(withGymMovement());
   let api: ReturnType<typeof useTraining> | null = null;
@@ -58,10 +58,10 @@ test("saved mutations persist and visit edits stay dirty until save", async () =
   });
   const gym = training.addGym({ name: "南館" });
   assert.equal(gym.ok, true);
-  const renamed = training.renameGym({ gymId: training.state.gyms[0]!.id, name: "北館二" });
+  const renamed = training.renameGym({ gymId: training.state.gyms[0].id, name: "北館二" });
   assert.equal(renamed.ok, true);
-  training.setCurrentGym({ gymId: training.state.gyms[0]!.id });
-  training.setMembership({ movementId: movement.id, gymId: training.state.gyms[0]!.id, member: true });
+  training.setCurrentGym({ gymId: training.state.gyms[0].id });
+  training.setMembership({ movementId: movement.id, gymId: training.state.gyms[0].id, member: true });
   training.setMovementNote({ movementId: movement.id, note: "窄握" });
   const photo = training.preparePhoto({ movementId: movement.id });
   if (!photo.ok) throw new Error(photo.reason);
@@ -76,7 +76,7 @@ test("saved mutations persist and visit edits stay dirty until save", async () =
   training.removeSavedPlan({ planId: saved.planId });
   training.setDraft(null);
   training.resetPeak({ movementId: movement.id, visitId, blockId: block.id });
-  training.removeGym({ gymId: training.state.gyms[training.state.gyms.length - 1]!.id });
+  training.removeGym({ gymId: training.state.gyms[training.state.gyms.length - 1].id });
   const added = training.addMovement({ categoryId: movement.categoryId, name: "坐姿下拉", gymId: null });
   assert.equal(added.ok, true);
   if (added.ok) training.removeMovement({ movementId: added.movementId });
@@ -84,12 +84,12 @@ test("saved mutations persist and visit edits stay dirty until save", async () =
   assert.equal(textOf(tree).includes("clean") || textOf(tree).includes("dirty"), true);
 });
 
-test("TrainingProvider stays on the loading canvas until storage returns", async () => {
+void test("TrainingProvider stays on the loading canvas until storage returns", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(Text, { role: "body", children: "child" }));
   assert.equal(textOf(tree).includes("child"), true);
 });
 
-test("TrainingProvider wrapper is a function component", () => {
+void test("TrainingProvider wrapper is a function component", () => {
   assert.equal(typeof TrainingProvider, "function");
 });

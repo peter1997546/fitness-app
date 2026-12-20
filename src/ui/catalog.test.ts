@@ -6,7 +6,7 @@ import { catalogRegions, categoriesIn, regionIdForCategory, regionLabel, retreat
 
 const program = loadProgram(programSource);
 
-test("every variant sits in its muscle", () => {
+void test("every variant sits in its muscle", () => {
   const regions = catalogRegions(program);
   assert.deepEqual(
     regions.map((region) => [region.label, region.categories.map((item) => item.label)]),
@@ -19,7 +19,7 @@ test("every variant sits in its muscle", () => {
   assert.equal(seen.size, program.categories.length);
 });
 
-test("an unknown variant appears under 其他 and retreats compose, detail, category, region", () => {
+void test("an unknown variant appears under 其他 and retreats compose, detail, category, region", () => {
   const extra = variant("extra_move", "missing_muscle", "額外");
   const source = { muscles: program.muscles, categories: [extra, ...program.categories] };
   const regions = catalogRegions(source);
@@ -45,7 +45,7 @@ test("an unknown variant appears under 其他 and retreats compose, detail, cate
   assert.equal(retreatCatalog(regionStep, source), null);
 });
 
-test("retreat from compose returns that variant, then its muscle", () => {
+void test("retreat from compose returns that variant, then its muscle", () => {
   const row = mustCategory("mid_back_row");
   assert.deepEqual(retreatCatalog({ kind: "compose", categoryId: row }, program), {
     kind: "detail",

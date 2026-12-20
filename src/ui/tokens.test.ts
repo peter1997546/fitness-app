@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hex, isHexColor, lightTheme } from "./tokens";
 
-test("hex accepts a six digit color and rejects junk", () => {
+void test("hex accepts a six digit color and rejects junk", () => {
   const accent = lightTheme.color.accent;
   assert.equal(isHexColor(accent), true);
   assert.equal(isHexColor(accent.slice(1)), false);

@@ -83,7 +83,7 @@ function rowsOf(state: AppState, visitId: VisitId): readonly SetRow[] {
   return log.rows;
 }
 
-test("fresh state has no plan", () => {
+void test("fresh state has no plan", () => {
   const state = initialState(program);
   assert.equal(state.plan, null);
   assert.deepEqual(state.library, []);
@@ -102,7 +102,7 @@ test("fresh state has no plan", () => {
   );
 });
 
-test("opening a day without a plan fails", () => {
+void test("opening a day without a plan fails", () => {
   const upper = dayLabeled(4, "上肢 A");
   assert.deepEqual(
     openVisit(initialState(program), {
@@ -114,7 +114,7 @@ test("opening a day without a plan fails", () => {
   );
 });
 
-test("adopting the example 4-day plan then opening 上肢 A logs a set", () => {
+void test("adopting the example 4-day plan then opening 上肢 A logs a set", () => {
   const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
     openVisit(adoptPlan(initialState(program), planFor(4)), {
@@ -134,7 +134,7 @@ test("adopting the example 4-day plan then opening 上肢 A logs a set", () => {
   assert.deepEqual(rowsOf(state, opened.visitId)[0], { weight: "80", reps: "8" });
 });
 
-test("openVisit reuses the same day and date", () => {
+void test("openVisit reuses the same day and date", () => {
   const upper = dayLabeled(4, "上肢 A");
   const first = mustOpen(
     openVisit(adoptPlan(initialState(program), planFor(4)), {
@@ -170,7 +170,7 @@ test("openVisit reuses the same day and date", () => {
   assert.deepEqual(created.slots[0]?.rows[0], { weight: "", reps: "" });
 });
 
-test("withinSession keeps a gap of one hour and rejects a millisecond more or a backward gap", () => {
+void test("withinSession keeps a gap of one hour and rejects a millisecond more or a backward gap", () => {
   const earlier = "2026-12-04T08:00:00.000Z";
   const exactly = new Date(Date.parse(earlier) + SESSION_WINDOW_MS).toISOString();
   const over = new Date(Date.parse(earlier) + SESSION_WINDOW_MS + 1).toISOString();
@@ -182,7 +182,7 @@ test("withinSession keeps a gap of one hour and rejects a millisecond more or a 
   assert.equal(withinSession(earlier, "not-a-time"), false);
 });
 
-test("openVisit starts a new visit when the same plan day is already filled and an hour has passed", () => {
+void test("openVisit starts a new visit when the same plan day is already filled and an hour has passed", () => {
   const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
     openVisit(adoptPlan(initialState(program), planFor(4)), {
@@ -209,7 +209,7 @@ test("openVisit starts a new visit when the same plan day is already filled and 
   assert.deepEqual(created?.slots[0]?.rows[0], { weight: "", reps: "" });
 });
 
-test("openVisit reuses one blank visit and refreshes updatedAt after an hour", () => {
+void test("openVisit reuses one blank visit and refreshes updatedAt after an hour", () => {
   const upper = dayLabeled(4, "上肢 A");
   const first = mustOpen(
     openVisit(adoptPlan(initialState(program), planFor(4)), {
@@ -230,7 +230,7 @@ test("openVisit reuses one blank visit and refreshes updatedAt after an hour", (
   );
 });
 
-test("markSavedVisits overwrites one visit inside the hour and keeps the latest slots", () => {
+void test("markSavedVisits overwrites one visit inside the hour and keeps the latest slots", () => {
   const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
     openVisit(adoptPlan(initialState(program), planFor(4)), {
@@ -258,7 +258,7 @@ test("markSavedVisits overwrites one visit inside the hour and keeps the latest 
   assert.equal(markSavedVisits(secondSaved, secondSaved, "2026-12-04T08:50:00.000Z"), secondSaved);
 });
 
-test("markSavedVisits stamps a first save and does not archive it", () => {
+void test("markSavedVisits stamps a first save and does not archive it", () => {
   const upper = dayLabeled(4, "上肢 A");
   const planned = adoptPlan(initialState(program), planFor(4));
   const opened = mustOpen(
@@ -280,7 +280,7 @@ test("markSavedVisits stamps a first save and does not archive it", () => {
   assert.deepEqual(rowsOf(saved, opened.visitId)[0], { weight: "40", reps: "8" });
 });
 
-test("markSavedVisits archives the prior slots when the next save is more than one hour later", () => {
+void test("markSavedVisits archives the prior slots when the next save is more than one hour later", () => {
   const upper = dayLabeled(4, "上肢 A");
   const lower = dayLabeled(4, "下肢 A");
   const openedUpper = mustOpen(
@@ -365,7 +365,7 @@ test("markSavedVisits archives the prior slots when the next save is more than o
   assert.equal(rowsOf(archived, openedLower.visitId)[0]?.weight, "70");
 });
 
-test("openVisit rejects a day from another week", () => {
+void test("openVisit rejects a day from another week", () => {
   const full = dayLabeled(3, "全身 A");
   const result = openVisit(adoptPlan(initialState(program), planFor(4)), {
     dayId: full.id,
@@ -375,7 +375,7 @@ test("openVisit rejects a day from another week", () => {
   assert.deepEqual(result, { ok: false, reason: "unknown_day" });
 });
 
-test("a three-set prescription seeds only indexes 0, 1, and 2 from a four-set peak", () => {
+void test("a three-set prescription seeds only indexes 0, 1, and 2 from a four-set peak", () => {
   let state = adoptPlan(initialState(program), planFor(3, 4));
   const lat = movementNamed(state, "高位下拉");
   const full = dayLabeled(3, "全身 A");
@@ -420,7 +420,7 @@ test("a three-set prescription seeds only indexes 0, 1, and 2 from a four-set pe
   ]);
 });
 
-test("a gap in the peak stays empty in the new prescription", () => {
+void test("a gap in the peak stays empty in the new prescription", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const full = dayLabeled(3, "全身 A");
@@ -451,7 +451,7 @@ test("a gap in the peak stays empty in the new prescription", () => {
   ]);
 });
 
-test("chooseMovement seeds from the other visit, not the one being edited", () => {
+void test("chooseMovement seeds from the other visit, not the one being edited", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const pullup = movementNamed(state, "引體向上");
@@ -484,7 +484,7 @@ test("chooseMovement seeds from the other visit, not the one being edited", () =
   assert.equal(rowsOf(state, second.visitId)[0]?.reps, "8");
 });
 
-test("editSet on the current visit does not change peakBefore", () => {
+void test("editSet on the current visit does not change peakBefore", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const full = dayLabeled(3, "全身 A");
@@ -573,7 +573,7 @@ function mixedPull(): { state: AppState; visitId: VisitId } {
   return { state: third.state, visitId: third.visitId };
 }
 
-test("peakBefore keeps the heavier set at each index when visits disagree", () => {
+void test("peakBefore keeps the heavier set at each index when visits disagree", () => {
   const mixed = mixedPull();
   const lat = movementNamed(mixed.state, "高位下拉");
   assert.deepEqual(peakBefore(mixed.state, { movementId: lat.id, excludingVisitId: mixed.visitId }), [
@@ -582,7 +582,7 @@ test("peakBefore keeps the heavier set at each index when visits disagree", () =
   ]);
 });
 
-test("resetPeak clears the saved peak and keeps the earlier session", () => {
+void test("resetPeak clears the saved peak and keeps the earlier session", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const fullA = dayLabeled(3, "全身 A");
@@ -644,7 +644,7 @@ test("resetPeak clears the saved peak and keeps the earlier session", () => {
   );
 });
 
-test("a later visit after resetPeak can record a new peak", () => {
+void test("a later visit after resetPeak can record a new peak", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const fullA = dayLabeled(3, "全身 A");
@@ -699,7 +699,7 @@ test("a later visit after resetPeak can record a new peak", () => {
   ]);
 });
 
-test("chooseMovement after resetPeak seeds empty rows", () => {
+void test("chooseMovement after resetPeak seeds empty rows", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const fullA = dayLabeled(3, "全身 A");
@@ -744,7 +744,7 @@ test("chooseMovement after resetPeak seeds empty rows", () => {
   assert.deepEqual(peakBefore(state, { movementId: lat.id, excludingVisitId: second.visitId }), []);
 });
 
-test("chooseMovement seeds each set from that per-index peak", () => {
+void test("chooseMovement seeds each set from that per-index peak", () => {
   const mixed = mixedPull();
   const lat = movementNamed(mixed.state, "高位下拉");
   const state = chooseMovement(program, mixed.state, {
@@ -759,7 +759,7 @@ test("chooseMovement seeds each set from that per-index peak", () => {
   ]);
 });
 
-test("an empty row does not create a peak", () => {
+void test("an empty row does not create a peak", () => {
   let state = adoptPlan(initialState(program), planFor(4));
   const lat = movementNamed(state, "高位下拉");
   const upper = dayLabeled(4, "上肢 A");
@@ -781,7 +781,7 @@ test("an empty row does not create a peak", () => {
   assert.deepEqual(latestPeak(state, lat.id), []);
 });
 
-test("a later empty visit does not hide an earlier peak", () => {
+void test("a later empty visit does not hide an earlier peak", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const full = dayLabeled(3, "全身 A");
@@ -811,7 +811,7 @@ test("a later empty visit does not hide an earlier peak", () => {
   assert.equal(movementProgress(state, lat.id)?.trainingDate, "2026-12-01");
 });
 
-test("the same timestamp keeps the later visit", () => {
+void test("the same timestamp keeps the later visit", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const full = dayLabeled(3, "全身 A");
@@ -827,7 +827,7 @@ test("the same timestamp keeps the later visit", () => {
   assert.deepEqual(latestPeak(state, lat.id), [{ index: 0, weight: 90, reps: 6 }]);
 });
 
-test("lastMovementForCategory follows the latest other visit", () => {
+void test("lastMovementForCategory follows the latest other visit", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");
   const pullup = movementNamed(state, "引體向上");
@@ -863,7 +863,7 @@ test("lastMovementForCategory follows the latest other visit", () => {
   assert.equal(lastMovementForCategory(third.state, { categoryId: pull, excludingVisitId: third.visitId }), pullup.id);
 });
 
-test("adopting another plan keeps the visits already stored", () => {
+void test("adopting another plan keeps the visits already stored", () => {
   const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
     openVisit(adoptPlan(initialState(program), planFor(4)), {
@@ -879,7 +879,7 @@ test("adopting another plan keeps the visits already stored", () => {
   assert.equal(adoptPlan(next, planFor(6)), next);
 });
 
-test("chooseMovement leaves a visit from another week alone", () => {
+void test("chooseMovement leaves a visit from another week alone", () => {
   const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
     openVisit(adoptPlan(initialState(program), planFor(4)), {
@@ -906,7 +906,7 @@ test("chooseMovement leaves a visit from another week alone", () => {
   assert.equal(rowsOf(kept, opened.visitId)[0]?.weight, "80");
 });
 
-test("addMovement stays on that category", () => {
+void test("addMovement stays on that category", () => {
   const state = initialState(program);
   const category = program.categories[0];
   const other = program.categories[1];
@@ -943,7 +943,7 @@ test("addMovement stays on that category", () => {
   });
 });
 
-test("setMovementNote sets that movement and leaves another note empty", () => {
+void test("setMovementNote sets that movement and leaves another note empty", () => {
   const state = initialState(program);
   const lat = movementNamed(state, "高位下拉");
   const pullup = movementNamed(state, "引體向上");
@@ -953,7 +953,7 @@ test("setMovementNote sets that movement and leaves another note empty", () => {
   assert.equal(noted.state.movements.find((item) => item.id === pullup.id)?.note, "");
 });
 
-test("setMovementNote returns the same state when the note is unchanged", () => {
+void test("setMovementNote returns the same state when the note is unchanged", () => {
   const state = initialState(program);
   const lat = movementNamed(state, "高位下拉");
   const noted = setMovementNote(state, { movementId: lat.id, note: "窄握" });
@@ -963,7 +963,7 @@ test("setMovementNote returns the same state when the note is unchanged", () => 
   assert.equal(again.state, noted.state);
 });
 
-test("setMovementNote rejects an unknown movement", () => {
+void test("setMovementNote rejects an unknown movement", () => {
   const missing = "missing_move";
   if (!isMovementId(missing)) throw new Error(missing);
   assert.deepEqual(setMovementNote(initialState(program), { movementId: missing, note: "窄握" }), {
@@ -972,7 +972,7 @@ test("setMovementNote rejects an unknown movement", () => {
   });
 });
 
-test("setMovementNote clears a note with an empty string", () => {
+void test("setMovementNote clears a note with an empty string", () => {
   const state = initialState(program);
   const lat = movementNamed(state, "高位下拉");
   const noted = setMovementNote(state, { movementId: lat.id, note: "窄握" });
@@ -982,7 +982,7 @@ test("setMovementNote clears a note with an empty string", () => {
   assert.equal(cleared.state.movements.find((item) => item.id === lat.id)?.note, "");
 });
 
-test("removeMovement fails once a visit references it", () => {
+void test("removeMovement fails once a visit references it", () => {
   const state = initialState(program);
   const category = program.categories.find((item) => item.id === "lat_vertical");
   if (!category) throw new Error("category");
@@ -1011,7 +1011,7 @@ test("removeMovement fails once a visit references it", () => {
   assert.deepEqual(removeMovement(chosen, { movementId: added.movementId }), { ok: false, reason: "logged" });
 });
 
-test("the session whose sets changed on save becomes the peak", () => {
+void test("the session whose sets changed on save becomes the peak", () => {
   const lat = movementNamed(initialState(program), "高位下拉");
   const fullA = dayLabeled(3, "全身 A");
   const fullB = dayLabeled(3, "全身 B");
@@ -1049,7 +1049,7 @@ test("the session whose sets changed on save becomes the peak", () => {
   assert.equal(markSavedVisits(savedA, savedA, "2026-12-04T04:00:00.000Z"), savedA);
 });
 
-test("a movement from another category is ignored", () => {
+void test("a movement from another category is ignored", () => {
   const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
     openVisit(adoptPlan(initialState(program), planFor(4)), {
@@ -1068,7 +1068,7 @@ test("a movement from another category is ignored", () => {
   assert.equal(next.visits[0]?.slots[0]?.movementId, null);
 });
 
-test("adopting the same week keeps the plan id", () => {
+void test("adopting the same week keeps the plan id", () => {
   const first = planFor(3);
   const state = adoptPlan(initialState(program), first);
   assert.equal(adoptPlan(state, first).plan?.id, state.plan?.id);
@@ -1078,7 +1078,7 @@ test("adopting the same week keeps the plan id", () => {
   assert.equal(replaced.plan?.week.dayCount, 3);
 });
 
-test("two blocks of one category keep their own reps and logged sets", () => {
+void test("two blocks of one category keep their own reps and logged sets", () => {
   const flat = categoryNamed("chest_horizontal");
   let board = addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: flat });
   board = addCategory(program, board, { dayIndex: 0, categoryId: flat });
@@ -1146,7 +1146,7 @@ test("two blocks of one category keep their own reps and logged sets", () => {
   );
 });
 
-test("storedVisits drops a new visit unless it came from an RP log, and edited slots stay saved", () => {
+void test("storedVisits drops a new visit unless it came from an RP log, and edited slots stay saved", () => {
   const saved = initialState(program);
   const upper = dayLabeled(4, "上肢 A");
   const opened = mustOpen(
@@ -1173,7 +1173,7 @@ test("storedVisits drops a new visit unless it came from an RP log, and edited s
   assert.equal(same[0], opened.state.visits[0]);
 });
 
-test("save, load, and rename keep a plan", () => {
+void test("save, load, and rename keep a plan", () => {
   const placed = planFor(3);
   const other = planFor(4);
   assert.deepEqual(savePlan(initialState(program), { name: "   ", overwrite: false, plan: placed }), {
@@ -1205,7 +1205,7 @@ test("save, load, and rename keep a plan", () => {
   assert.equal(renamed.state.plan?.week.id, "four_day");
 });
 
-test("saving over a name that belongs to another plan copies the active week", () => {
+void test("saving over a name that belongs to another plan copies the active week", () => {
   const first = savePlan(initialState(program), { name: "甲", overwrite: false, plan: planFor(3) });
   if (!first.ok) throw new Error(first.reason);
   const second = savePlan(first.state, { name: "乙", overwrite: false, plan: planFor(4) });
@@ -1217,7 +1217,7 @@ test("saving over a name that belongs to another plan copies the active week", (
   assert.notEqual(overwritten.planId, first.planId);
 });
 
-test("removeSavedPlan drops a name and rejects a miss", () => {
+void test("removeSavedPlan drops a name and rejects a miss", () => {
   const saved = savePlan(initialState(program), { name: "甲", overwrite: false, plan: planFor(3) });
   if (!saved.ok) throw new Error(saved.reason);
   assert.deepEqual(removeSavedPlan(saved.state, { planId: "plan_9" as typeof saved.planId }), {
@@ -1230,7 +1230,7 @@ test("removeSavedPlan drops a name and rejects a miss", () => {
   assert.equal(removed.state.plan?.id, saved.planId);
 });
 
-test("addMovement rejects an unknown category or gym", () => {
+void test("addMovement rejects an unknown category or gym", () => {
   assert.deepEqual(
     addMovement(program, initialState(program), {
       categoryId: "missing" as CategoryId,
@@ -1249,7 +1249,7 @@ test("addMovement rejects an unknown category or gym", () => {
   );
 });
 
-test("saving the same named plan again keeps the library entry", () => {
+void test("saving the same named plan again keeps the library entry", () => {
   const saved = savePlan(initialState(program), { name: "甲", overwrite: false, plan: planFor(3) });
   if (!saved.ok) throw new Error(saved.reason);
   const again = savePlan(saved.state, { name: "甲", overwrite: true, plan: planFor(3) });
@@ -1258,7 +1258,7 @@ test("saving the same named plan again keeps the library entry", () => {
   assert.equal(again.state.library.length, 1);
 });
 
-test("photos add, reject misses, and move inside the list", () => {
+void test("photos add, reject misses, and move inside the list", () => {
   const movement = initialState(program).movements[0];
   if (!movement) throw new Error("movement");
   assert.deepEqual(addPhoto(initialState(program), { movementId: "mv_missing" as typeof movement.id }), {
@@ -1303,7 +1303,7 @@ function chestBoard() {
   });
 }
 
-test("recentSessions returns the newest ten and drops another day, plan, or unfinished slot", () => {
+void test("recentSessions returns the newest ten and drops another day, plan, or unfinished slot", () => {
   const upper = dayLabeled(4, "上肢 A");
   const otherDay = dayLabeled(4, "上肢 B");
   let state = adoptPlan(initialState(program), planFor(4));
@@ -1415,7 +1415,7 @@ test("recentSessions returns the newest ten and drops another day, plan, or unfi
   );
 });
 
-test("recentSessions drops a different block on the same day", () => {
+void test("recentSessions drops a different block on the same day", () => {
   const flat = categoryNamed("chest_horizontal");
   let board = addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: flat });
   board = addCategory(program, board, { dayIndex: 0, categoryId: flat });
@@ -1463,7 +1463,7 @@ test("recentSessions drops a different block on the same day", () => {
   assert.equal(otherSessions[0]?.visitId, opened.visitId);
 });
 
-test("recentSessions keeps only the selected movement on that block", () => {
+void test("recentSessions keeps only the selected movement on that block", () => {
   const upper = dayLabeled(4, "上肢 A");
   let state = adoptPlan(initialState(program), planFor(4));
   const lat = movementNamed(state, "高位下拉");
@@ -1518,7 +1518,7 @@ test("recentSessions keeps only the selected movement on that block", () => {
   assert.equal(latSessions[0]?.updatedAt, "2026-12-04T08:00:00.000Z");
 });
 
-test("recentSessions limit counts only the selected movement", () => {
+void test("recentSessions limit counts only the selected movement", () => {
   const upper = dayLabeled(4, "上肢 A");
   let state = adoptPlan(initialState(program), planFor(4));
   const lat = movementNamed(state, "高位下拉");
@@ -1575,7 +1575,7 @@ test("recentSessions limit counts only the selected movement", () => {
   assert.deepEqual(sessions[0]?.sets, [{ index: 0, weight: 40, reps: 8 }]);
 });
 
-test("an equal draft write keeps the state and adopting that board clears the draft", () => {
+void test("an equal draft write keeps the state and adopting that board clears the draft", () => {
   const board = chestBoard();
   const drafted = setDraft(initialState(program), board);
   assert.equal(drafted.draft, board);
@@ -1600,7 +1600,7 @@ test("an equal draft write keeps the state and adopting that board clears the dr
   assert.equal(adopted.plan?.week.days[0]?.blocks[0]?.sets, 3);
 });
 
-test("saving clears a draft, reloading the active plan keeps one, and loading another plan drops it", () => {
+void test("saving clears a draft, reloading the active plan keeps one, and loading another plan drops it", () => {
   const board = chestBoard();
   const week = boardWeek(board);
   if (!week) throw new Error("week");

@@ -21,7 +21,7 @@ import { Surface } from "./surface";
 import { Text } from "./text";
 import { ThemeProvider, useTheme } from "./theme";
 
-test("text, stack, surface, field, and choice render and take input", async () => {
+void test("text, stack, surface, field, and choice render and take input", async () => {
   await resetUnitEnv();
   let typed = "";
   let chosen = 0;
@@ -34,7 +34,7 @@ test("text, stack, surface, field, and choice render and take input", async () =
         key: "p",
         testID: "press-card",
         fill: true,
-        onPress: async () => {
+        onPress: () => {
           pressed += 1;
         },
       }),
@@ -50,7 +50,7 @@ test("text, stack, surface, field, and choice render and take input", async () =
         key: "c",
         label: "使用",
         selected: true,
-        onPress: async () => {
+        onPress: () => {
           chosen += 1;
         },
         accessibilityLabel: "使用",
@@ -60,7 +60,7 @@ test("text, stack, surface, field, and choice render and take input", async () =
         key: "a",
         label: "主要",
         testID: "primary",
-        onPress: async () => {
+        onPress: () => {
           pressed += 1;
         },
       }),
@@ -68,7 +68,7 @@ test("text, stack, surface, field, and choice render and take input", async () =
         key: "b",
         label: "次要",
         testID: "border",
-        onPress: async () => {
+        onPress: () => {
           pressed += 1;
         },
       }),
@@ -85,12 +85,12 @@ test("text, stack, surface, field, and choice render and take input", async () =
   assert.equal(typed, "深蹲");
 });
 
-test("peer layout, photo frame, and screen chrome cover dock, back, and keyboard", async () => {
+void test("peer layout, photo frame, and screen chrome cover dock, back, and keyboard", async () => {
   await resetUnitEnv();
   let backs = 0;
   const tree = renderUi(
     createElement(Screen, {
-      back: async () => {
+      back: () => {
         backs += 1;
       },
       avoidKeyboard: true,
@@ -117,7 +117,7 @@ test("peer layout, photo frame, and screen chrome cover dock, back, and keyboard
   pressLabel(tree, "返回");
 });
 
-test("popRoute goes back when it can and otherwise replaces home", async () => {
+void test("popRoute goes back when it can and otherwise replaces home", async () => {
   await resetUnitEnv();
   globalThis.__canGoBack = true;
   popRoute();
@@ -127,7 +127,7 @@ test("popRoute goes back when it can and otherwise replaces home", async () => {
   assert.deepEqual(routerCalls()[0], ["replace", "/"]);
 });
 
-test("theme follows the dark scheme and native platform skips the web font", async () => {
+void test("theme follows the dark scheme and native platform skips the web font", async () => {
   await resetUnitEnv();
   globalThis.__colorScheme = "dark";
   globalThis.__platformOS = "ios";
@@ -141,7 +141,7 @@ test("theme follows the dark scheme and native platform skips the web font", asy
   assert.equal(textOf(light).includes("淺"), true);
 });
 
-test("photo frame keeps the default ratio when size lookup fails or is invalid", async () => {
+void test("photo frame keeps the default ratio when size lookup fails or is invalid", async () => {
   await resetUnitEnv();
   globalThis.__imageSize = "fail";
   const failed = renderUi(createElement(PhotoFrame, { uri: "file://missing.jpg" }));

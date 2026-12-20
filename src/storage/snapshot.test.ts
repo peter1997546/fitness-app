@@ -10,14 +10,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const program = loadProgram(programSource);
 
-test("loadTraining returns the initial state when the store is empty", async () => {
+void test("loadTraining returns the initial state when the store is empty", async () => {
   resetAsyncStorage();
   const loaded = await loadTraining();
   assert.equal(loaded.plan, null);
   assert.equal(loaded.movements.length, initialState(program).movements.length);
 });
 
-test("saveTraining round-trips a snapshot and a bad file falls back", async () => {
+void test("saveTraining round-trips a snapshot and a bad file falls back", async () => {
   resetAsyncStorage();
   const state = initialState(program);
   await saveTraining(state);
@@ -28,7 +28,7 @@ test("saveTraining round-trips a snapshot and a bad file falls back", async () =
   assert.equal(repaired.plan, null);
 });
 
-test("loadTraining falls back when AsyncStorage throws", async () => {
+void test("loadTraining falls back when AsyncStorage throws", async () => {
   resetAsyncStorage();
   globalThis.__asyncStorageFail = "get";
   const loaded = await loadTraining();
