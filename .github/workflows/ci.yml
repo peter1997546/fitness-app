@@ -70,6 +70,9 @@ jobs:
       - name: Check UI tokens
         run: npm run check:ui
 
+      - name: Test UI/UX measurement
+        run: npm run test:uiux
+
   client:
     name: client
     runs-on: ubuntu-latest
@@ -94,6 +97,9 @@ jobs:
 
       - name: Check the review dock clears the navigation bar
         run: bash scripts/check-dock-clearance.sh
+
+      - name: Check UI UX dimensions against the baseline
+        run: npm run check:uiux
 
   boot:
     name: boot

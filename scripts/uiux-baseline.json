@@ -1,0 +1,541 @@
+{
+  "measuredAt": "2026-12-20T05:19:51.281Z",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "screens": [
+    {
+      "name": "home-empty",
+      "scheme": "light",
+      "url": "http://localhost:4175/",
+      "minTextContrast": 2.9219584714880904,
+      "failingTextCount": 1,
+      "controlCount": 6,
+      "undersized44Count": 0,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "manual-days",
+      "scheme": "light",
+      "url": "http://localhost:4175/manual",
+      "minTextContrast": 5.772423740740584,
+      "failingTextCount": 0,
+      "controlCount": 6,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "manual-board",
+      "scheme": "light",
+      "url": "http://localhost:4175/manual",
+      "minTextContrast": 2.9219584714880904,
+      "failingTextCount": 1,
+      "controlCount": 13,
+      "undersized44Count": 1,
+      "occludedControlCount": 1,
+      "dockBottomGaps": [
+        64
+      ]
+    },
+    {
+      "name": "manual-review",
+      "scheme": "light",
+      "url": "http://localhost:4175/manual",
+      "minTextContrast": 2.9219584714880904,
+      "failingTextCount": 2,
+      "controlCount": 4,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": [
+        64,
+        64
+      ]
+    },
+    {
+      "name": "home-plan",
+      "scheme": "light",
+      "url": "http://localhost:4175/",
+      "minTextContrast": 2.9219584714880904,
+      "failingTextCount": 4,
+      "controlCount": 9,
+      "undersized44Count": 0,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "day",
+      "scheme": "light",
+      "url": "http://localhost:4175/day/full_a",
+      "minTextContrast": 3.260528410471992,
+      "failingTextCount": 1,
+      "controlCount": 2,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "log-picker",
+      "scheme": "light",
+      "url": "http://localhost:4175/log/full_a/block_1",
+      "minTextContrast": 2.9219584714880904,
+      "failingTextCount": 2,
+      "controlCount": 6,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "log-sets",
+      "scheme": "light",
+      "url": "http://localhost:4175/log/full_a/block_1",
+      "minTextContrast": 2.9219584714880904,
+      "failingTextCount": 5,
+      "controlCount": 10,
+      "undersized44Count": 1,
+      "occludedControlCount": 2,
+      "dockBottomGaps": [
+        64
+      ]
+    },
+    {
+      "name": "library-regions",
+      "scheme": "light",
+      "url": "http://localhost:4175/movements",
+      "minTextContrast": 5.772423740740584,
+      "failingTextCount": 0,
+      "controlCount": 13,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "library-chest",
+      "scheme": "light",
+      "url": "http://localhost:4175/movements",
+      "minTextContrast": 5.772423740740584,
+      "failingTextCount": 0,
+      "controlCount": 4,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "library-detail",
+      "scheme": "light",
+      "url": "http://localhost:4175/movements",
+      "minTextContrast": 3.260528410471992,
+      "failingTextCount": 3,
+      "controlCount": 8,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": [
+        64
+      ]
+    },
+    {
+      "name": "gyms-empty",
+      "scheme": "light",
+      "url": "http://localhost:4175/gyms",
+      "minTextContrast": 3.260528410471992,
+      "failingTextCount": 1,
+      "controlCount": 3,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "plans-empty",
+      "scheme": "light",
+      "url": "http://localhost:4175/plans",
+      "minTextContrast": 2.9219584714880904,
+      "failingTextCount": 1,
+      "controlCount": 1,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "home-empty",
+      "scheme": "dark",
+      "url": "http://localhost:4175/",
+      "minTextContrast": 6.44127963748317,
+      "failingTextCount": 0,
+      "controlCount": 6,
+      "undersized44Count": 0,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "manual-days",
+      "scheme": "dark",
+      "url": "http://localhost:4175/manual",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 6,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "manual-board",
+      "scheme": "dark",
+      "url": "http://localhost:4175/manual",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 13,
+      "undersized44Count": 1,
+      "occludedControlCount": 1,
+      "dockBottomGaps": [
+        64
+      ]
+    },
+    {
+      "name": "manual-review",
+      "scheme": "dark",
+      "url": "http://localhost:4175/manual",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 4,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": [
+        64,
+        64
+      ]
+    },
+    {
+      "name": "home-plan",
+      "scheme": "dark",
+      "url": "http://localhost:4175/",
+      "minTextContrast": 5.936534471503739,
+      "failingTextCount": 0,
+      "controlCount": 9,
+      "undersized44Count": 0,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "day",
+      "scheme": "dark",
+      "url": "http://localhost:4175/day/full_a",
+      "minTextContrast": 2.641514756145783,
+      "failingTextCount": 2,
+      "controlCount": 2,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "log-picker",
+      "scheme": "dark",
+      "url": "http://localhost:4175/log/full_a/block_1",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 6,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "log-sets",
+      "scheme": "dark",
+      "url": "http://localhost:4175/log/full_a/block_1",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 10,
+      "undersized44Count": 1,
+      "occludedControlCount": 2,
+      "dockBottomGaps": [
+        64
+      ]
+    },
+    {
+      "name": "library-regions",
+      "scheme": "dark",
+      "url": "http://localhost:4175/movements",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 13,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "library-chest",
+      "scheme": "dark",
+      "url": "http://localhost:4175/movements",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 4,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "library-detail",
+      "scheme": "dark",
+      "url": "http://localhost:4175/movements",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 8,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": [
+        64
+      ]
+    },
+    {
+      "name": "gyms-empty",
+      "scheme": "dark",
+      "url": "http://localhost:4175/gyms",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 3,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    },
+    {
+      "name": "plans-empty",
+      "scheme": "dark",
+      "url": "http://localhost:4175/plans",
+      "minTextContrast": 3.2602217543539878,
+      "failingTextCount": 1,
+      "controlCount": 1,
+      "undersized44Count": 1,
+      "occludedControlCount": 0,
+      "dockBottomGaps": []
+    }
+  ],
+  "dimensions": [
+    {
+      "id": "textContrast",
+      "unit": "ratio",
+      "value": 2.641514756145783,
+      "status": "fail",
+      "evidence": "Minimum text contrast 2.641514756145783. 33 text samples below the WCAG threshold. Normal text needs 4.5. Large text needs 3. Ratios are not rounded before the compare.",
+      "formula": "(Lmax + 0.05) / (Lmin + 0.05)",
+      "inputs": {
+        "failingText": 33,
+        "thresholdNormal": 4.5,
+        "thresholdLarge": 3
+      }
+    },
+    {
+      "id": "nonTextContrast",
+      "unit": "ratio",
+      "value": 1.115870893541986,
+      "status": "fail",
+      "evidence": "Minimum control boundary contrast 1.115870893541986. 205 boundaries below 3.",
+      "formula": "(Lmax + 0.05) / (Lmin + 0.05)",
+      "inputs": {
+        "failingBoundaries": 205,
+        "threshold": 3
+      }
+    },
+    {
+      "id": "touchSize",
+      "unit": "px",
+      "value": 33.203125,
+      "status": "fail",
+      "evidence": "Smallest control side 33.203125px on light-manual-days 返回. 22 controls under 44px. 0 controls under 24px.",
+      "formula": "min(width, height)",
+      "inputs": {
+        "undersized44": 22,
+        "undersized24": 0,
+        "smallestName": "返回",
+        "smallestScreen": "light-manual-days"
+      }
+    },
+    {
+      "id": "dockClearance",
+      "unit": "px",
+      "value": 64,
+      "status": "pass",
+      "evidence": "Smallest dock gap to the viewport bottom 64px. Threshold 48px.",
+      "formula": "viewportHeight - (y + height)",
+      "inputs": {
+        "threshold": 48
+      }
+    },
+    {
+      "id": "occlusion",
+      "unit": "count",
+      "value": 6,
+      "status": "fail",
+      "evidence": "6 visible non-dock controls intersect [data-testid=screen-dock].",
+      "formula": "count(control box intersects dock box)",
+      "inputs": {
+        "occluded": 6
+      }
+    },
+    {
+      "id": "typeScale",
+      "unit": "ratio",
+      "value": 1.2941176470588236,
+      "status": "pass",
+      "evidence": "Token font sizes: 13, 17, 22, 34. Smallest adjacent step 1.2941176470588236.",
+      "formula": "min(size[i] / size[i-1])",
+      "inputs": {
+        "sizes": "13,17,22,34",
+        "steps": 3
+      }
+    },
+    {
+      "id": "spaceScale",
+      "unit": "count",
+      "value": 5,
+      "status": "pass",
+      "evidence": "Token space values: 0, 4, 8, 16, 24.",
+      "formula": "count(unique space tokens)",
+      "inputs": {
+        "values": "0,4,8,16,24"
+      }
+    },
+    {
+      "id": "density",
+      "unit": "controls",
+      "value": 13,
+      "status": "pass",
+      "evidence": "Highest control count on one measured screen: 13.",
+      "formula": "max(visible controls on one screen)",
+      "inputs": {
+        "viewport": "390x844"
+      }
+    },
+    {
+      "id": "choiceLoad",
+      "unit": "bits",
+      "value": 3.700439718141092,
+      "status": "pass",
+      "evidence": "Highest visible choice count 13. Hick entropy log2(13) = 3.700439718141092.",
+      "formula": "log2(n)",
+      "inputs": {
+        "choices": 13
+      }
+    },
+    {
+      "id": "navDepth",
+      "unit": "routes",
+      "value": 3,
+      "status": "pass",
+      "evidence": "Deepest route under src/app is 3. Routes: day/[dayId].tsx, gyms/[gymId].tsx, gyms/index.tsx, import-rp.tsx, index.tsx, log/[dayId]/[blockId].tsx, manual.tsx, movements/[movementId].tsx, movements/index.tsx, plans.tsx.",
+      "formula": "max(path segments under src/app)",
+      "inputs": {
+        "routes": 10
+      }
+    },
+    {
+      "id": "taskSteps",
+      "unit": "steps",
+      "value": 6,
+      "status": "pass",
+      "evidence": "Known core paths: log first set 6, adopt one category 10, reload re-pick 1 extra. KLM model for log first set 15.50s. KLM model for adopt 24.50s.",
+      "formula": "KLM = 1.1P + 1.35M + 0.2K",
+      "inputs": {
+        "logFirstSetSteps": 6,
+        "adoptSteps": 10,
+        "logKlmSeconds": 15.5,
+        "adoptKlmSeconds": 24.5
+      }
+    },
+    {
+      "id": "backCost",
+      "unit": "steps",
+      "value": 3,
+      "status": "pass",
+      "evidence": "Most 返回 presses from a measured screen back to home: 3.",
+      "formula": "max(返回 presses to home)",
+      "inputs": {
+        "maxBackCost": 3
+      }
+    },
+    {
+      "id": "errorRecovery",
+      "unit": "count",
+      "value": 4,
+      "status": "pass",
+      "evidence": "Error copy strings: >找不到這間健身房</Text>\n      </Screen>\n    );\n  }\n\n  const current = gym;\n  const prior = retreatCatalog(step, program);\n\n  function submitRename() {\n    const result = renameGym({ gymId: current.id, name: renameValue });\n    if (!result.ok) {\n      if (result.reason ===  | >無法加入照片</Text> : null}\n      {photos.length > 0 ? (\n        <PeerRow>\n          {photos.map((photo) => (\n            <PeerCell key={photo.key}>\n              <Surface>\n                <PhotoFrame uri={photo.uri} />\n                <BorderButton label= | >目前這份還沒存</Text>\n          <PrimaryButton label= | 請輸入備註.",
+      "formula": "count(error copy strings)",
+      "inputs": {
+        "strings": 4
+      }
+    },
+    {
+      "id": "emptyState",
+      "unit": "count",
+      "value": 5,
+      "status": "pass",
+      "evidence": "Empty copy strings in src: >還沒有健身房</Text>\n          <BorderButton label= | >還沒有健身房</Text> : null}\n      <Field\n        value={name}\n        onChangeText={(value) => {\n          setName(value);\n          setMessage(null);\n        }}\n        onSubmitEditing={submit}\n        placeholder= | >還沒有已存課表</Text> : null}\n        <PeerRow>\n          {state.library.map((entry) => {\n            const active = state.plan?.id === entry.id;\n            return (\n              <PeerCell key={entry.id}>\n                <Surface onPress={() => openPlan(entry.id)}>\n                  <Text role= | 尚無紀錄 | 這種類還沒有動作. Empty gyms and empty plans show empty copy.",
+      "formula": "count(empty copy strings)",
+      "inputs": {
+        "strings": 5,
+        "emptyCopySeen": true
+      }
+    },
+    {
+      "id": "stateVisibility",
+      "unit": "count",
+      "value": 0,
+      "status": "pass",
+      "evidence": "0 choice controls lack aria-selected.",
+      "formula": "count(choice controls without aria-selected)",
+      "inputs": {
+        "missing": 0
+      }
+    },
+    {
+      "id": "consistency",
+      "unit": "count",
+      "value": 1,
+      "status": "fail",
+      "evidence": "1 app route files use Pressable outside the shared UI primitives.",
+      "formula": "count(src/app files that use Pressable)",
+      "inputs": {
+        "files": 1
+      }
+    },
+    {
+      "id": "a11yName",
+      "unit": "count",
+      "value": 12,
+      "status": "fail",
+      "evidence": "12 visible controls have an empty accessible name.",
+      "formula": "count(visible controls with empty accessible name)",
+      "inputs": {
+        "unnamed": 12
+      }
+    },
+    {
+      "id": "taskOutcome",
+      "unit": "ratio",
+      "value": null,
+      "status": "unmeasured",
+      "evidence": "Task completion was not driven in this measure run. verify-fitness-app records journey proof.",
+      "formula": "completed tasks / attempted tasks",
+      "inputs": {
+        "measured": false
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "log-first-set",
+      "steps": 6,
+      "evidence": "Known core path: 開始, category row, pick movement, fill weight, fill reps, 儲存."
+    },
+    {
+      "id": "adopt-one-category",
+      "steps": 10,
+      "evidence": "Known core path: 排課表, 3 天, 下一步, 加入種類, 胸, 水平推, 返回, 返回, 下一步, 使用這份課表."
+    },
+    {
+      "id": "reload-re-pick",
+      "steps": 1,
+      "evidence": "Known extra step after reload: the log reopens on 選動作, so the same movement must be chosen again."
+    }
+  ]
+}
