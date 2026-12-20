@@ -894,3 +894,26 @@ void test("a draft round-trips and a broken draft is dropped", () => {
   assert.equal(broken.plan?.id, state.plan?.id);
   assert.equal(broken.movements.length, state.movements.length);
 });
+
+void test("parseSnapshot drops a bad current gym, a non-list visit table, and a repeated visit", () => {
+  const opened = loggedUpper(initialState(program));
+  const raw = jsonOf(opened);
+  const unknownGym = parseSnapshot(
+    { ...raw, currentGymId: "gym_missing" },
+    program,
+  );
+  assert.equal(unknownGym.currentGymId, null);
+  const numericGym = parseSnapshot({ ...raw, currentGymId: 1 }, program);
+  assert.equal(numericGym.currentGymId, null);
+  const noVisits = parseSnapshot({ ...raw, visits: "nope" }, program);
+  assert.deepEqual(noVisits.visits, []);
+  if (!isUnknownList(raw.visits) || !isRecord(raw.visits[0])) {
+    throw new Error("visit");
+  }
+  const repeated = parseSnapshot(
+    { ...raw, visits: [raw.visits[0], raw.visits[0]] },
+    program,
+  );
+  assert.equal(repeated.visits.length, 1);
+  assert.equal(repeated.visits[0]?.id, opened.visits[0]?.id);
+});

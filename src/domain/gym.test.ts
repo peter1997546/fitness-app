@@ -194,6 +194,12 @@ void test("removeGym keeps movements and visits", () => {
     removed.state.movements.find((item) => item.id === movement.id)?.gymIds,
     [],
   );
+  assert.equal(
+    removed.state.movements.some(
+      (item) => item.id !== movement.id && item.gymIds.length === 0,
+    ),
+    true,
+  );
   assert.deepEqual(removed.state.visits, opened.state.visits);
 });
 

@@ -13,7 +13,16 @@ import {
   submitPlaceholder,
   textOf,
 } from "../../scripts/unit/render";
-import { seedState, withGymMovement, withPlan } from "../../scripts/unit/seed";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  program,
+  seedState,
+  SNAPSHOT_KEY,
+  withGymMovement,
+  withPlan,
+} from "../../scripts/unit/seed";
+import { addGym } from "../domain/gym";
+import { parseSnapshot } from "../domain/snapshot";
 import { photoUri } from "../storage/photos";
 import { AddMovement } from "./add-movement";
 import { MovementDraft } from "./movement-draft";
@@ -161,6 +170,36 @@ void test("MovementDraft offers a gym when none exist", async () => {
   assert.equal(textOf(tree).includes("還沒有健身房"), true);
   pressLabel(tree, "新增健身房");
   assert.deepEqual(routerCalls().at(-1), ["push", { pathname: "/gyms" }]);
+});
+
+void test("MovementDraft leaves an unselected gym off the new movement", async () => {
+  await resetUnitEnv();
+  const seeded = withGymMovement();
+  const second = addGym(seeded, { name: "南館" });
+  if (!second.ok) throw new Error(second.reason);
+  await seedState(second.state);
+  let finished = 0;
+  const tree = await renderApp(
+    createElement(MovementDraft, {
+      categoryId: categoryNamed("chest_horizontal"),
+      onCancel: () => undefined,
+      onDone: () => {
+        finished += 1;
+      },
+    }),
+  );
+  changePlaceholder(tree, "請輸入動作名稱", "上斜臥推");
+  pressLabel(tree, "北館");
+  pressLabel(tree, "加入");
+  await flushUpdates();
+  assert.equal(finished, 1);
+  const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!raw) throw new Error("snapshot");
+  const stored = parseSnapshot(JSON.parse(raw), program);
+  const created = stored.movements.find((item) => item.name === "上斜臥推");
+  if (!created) throw new Error("movement");
+  assert.deepEqual(created.gymIds, seeded.gyms[0] ? [seeded.gyms[0].id] : []);
+  assert.equal(created.gymIds.includes(second.gymId), false);
 });
 
 void test("MovementDraft stages a picked photo", async () => {
