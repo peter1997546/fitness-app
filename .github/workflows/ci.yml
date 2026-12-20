@@ -82,6 +82,12 @@ jobs:
       - name: Check unit test coverage drop
         run: npm run check:coverage
 
+      - name: Test branch coverage gates
+        run: npm run test:branch-coverage
+
+      - name: Check unit test branch coverage drop
+        run: npm run check:branch-coverage
+
       - name: Test line coverage gates
         run: npm run test:line-coverage
 

@@ -12,7 +12,7 @@ function walkTs(dir, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walkTs(full, acc);
-    else if (entry.name.endsWith(".ts")) acc.push(full);
+    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) acc.push(full);
   }
   return acc;
 }
@@ -22,7 +22,7 @@ function relativePosix(filePath) {
 }
 
 function excluded(rel, gates) {
-  if (rel.endsWith(".test.ts")) return true;
+  if (rel.endsWith(".test.ts") || rel.endsWith(".test.tsx")) return true;
   return gates.exclude.includes(rel);
 }
 

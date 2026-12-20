@@ -48,4 +48,7 @@ test("the current tree matches the committed baseline", () => {
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /check:coverage gates pass/);
   assert.match(result.stdout, new RegExp(`all\\t${baseline.covered}\\t${baseline.total}\\t`));
+  assert.match(result.stdout, /src\/app\/manual\.tsx/);
+  assert.match(result.stdout, /src\/storage\/photos\.ts/);
+  assert.match(result.stdout, /src\/storage\/rp-file\.ts/);
 });

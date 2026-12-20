@@ -1,0 +1,5 @@
+{
+  "metric": "branches",
+  "maxDrop": 0.25,
+  "source": "c8 --all branch coverage from npm test over src TypeScript. Percent is 100 * covered / total from coverage-summary.json total.branches, not c8's rounded pct. 0.25 points is seven lost branches of slack near 3180 branches. Node lcov branch totals moved between runs, so the drop gate uses c8. The 80% floor stays in check:unit-coverage."
+}
