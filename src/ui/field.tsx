@@ -1,5 +1,5 @@
-import { TextInput, type TextInputProps } from "react-native";
-import { layout, radius, space, typeRole } from "./tokens";
+import { Platform, TextInput, type TextInputProps } from "react-native";
+import { fontFamily, layout, radius, space, typeRole } from "./tokens";
 import { useTheme } from "./theme";
 
 export function Field(props: TextInputProps) {
@@ -17,6 +17,7 @@ export function Field(props: TextInputProps) {
         backgroundColor: theme.color.surface,
         color: theme.color.text,
         ...typeRole.input,
+        ...(Platform.OS === "web" ? { fontFamily: `${fontFamily.cjk}, System` } : {}),
       }}
     />
   );

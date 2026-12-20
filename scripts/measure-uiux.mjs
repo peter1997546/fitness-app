@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -16,6 +16,21 @@ export const DOCK_MIN = 48;
 export const TEXT_CONTRAST_NORMAL = 4.5;
 export const TEXT_CONTRAST_LARGE = 3;
 export const NON_TEXT_CONTRAST_MIN = 3;
+export const CJK_FONT = 'Droid Sans Fallback';
+
+export function requireCjkFont() {
+  let listed = '';
+  try {
+    listed = execFileSync('fc-list', [CJK_FONT, 'family'], { encoding: 'utf8' });
+  } catch (error) {
+    throw new Error(
+      `Missing ${CJK_FONT}. Install fonts-droid-fallback before measuring UI/UX. ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (!listed.includes(CJK_FONT)) {
+    throw new Error(`Missing ${CJK_FONT}. Install fonts-droid-fallback before measuring UI/UX.`);
+  }
+}
 
 export const DIMENSION_IDS = [
   'textContrast',
@@ -59,13 +74,13 @@ const HIGHER_IS_BETTER = new Set([
   'nonTextContrast',
   'touchSize',
   'dockClearance',
+  'typeScale',
   'errorRecovery',
   'emptyState',
 ]);
 
 const LOWER_IS_BETTER = new Set([
   'occlusion',
-  'typeScale',
   'spaceScale',
   'density',
   'choiceLoad',
@@ -1243,6 +1258,7 @@ function aggregateLive(lives) {
 }
 
 export async function measureToFile(outPath) {
+  requireCjkFont();
   const playwright = await loadPlaywright();
   const port = await freePort();
   const scratch = fs.mkdtempSync('/tmp/uiux-measure-');

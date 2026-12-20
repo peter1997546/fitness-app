@@ -95,10 +95,13 @@ jobs:
       - name: Install the web client driver
         run: npm install --prefix .cursor/skills/verify-fitness-app/scripts
 
+      - name: Install the CJK fallback font
+        run: sudo apt-get update && sudo apt-get install -y fontconfig fonts-droid-fallback
+
       - name: Check the review dock clears the navigation bar
         run: bash scripts/check-dock-clearance.sh
 
-      - name: Check UI UX dimensions against the baseline
+      - name: Check UI UX floors and baseline drops
         run: npm run check:uiux
 
   boot:

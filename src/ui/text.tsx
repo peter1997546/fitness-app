@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Text as NativeText } from "react-native";
-import { typeRole, type TypeRoleName } from "./tokens";
+import { Platform, Text as NativeText } from "react-native";
+import { fontFamily, typeRole, type TypeRoleName } from "./tokens";
 import { useTheme } from "./theme";
 
 export type TextTone = "primary" | "secondary" | "accent" | "onAccent";
@@ -22,7 +22,14 @@ type TextProps = {
 export function Text({ role, tone = "primary", children, testID }: TextProps) {
   const theme = useTheme();
   return (
-    <NativeText testID={testID} style={{ ...typeRole[role], color: theme.color[toneColor[tone]] }}>
+    <NativeText
+      testID={testID}
+      style={{
+        ...typeRole[role],
+        color: theme.color[toneColor[tone]],
+        ...(Platform.OS === "web" ? { fontFamily: `${fontFamily.cjk}, System` } : {}),
+      }}
+    >
       {children}
     </NativeText>
   );

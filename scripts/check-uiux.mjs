@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compareReports, measureToFile, validateReport } from "./measure-uiux.mjs";
+import { evaluateGates, loadGates } from "./uiux-gates.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const baselinePath = path.join(scriptDir, "uiux-baseline.json");
@@ -47,11 +48,22 @@ async function main(argv) {
     console.log(`wrote ${baselinePath}`);
     return;
   }
-  const baseline = fs.existsSync(baselinePath)
-    ? JSON.parse(fs.readFileSync(baselinePath, "utf8"))
-    : null;
+  if (!fs.existsSync(baselinePath)) {
+    throw new Error(`Missing ${baselinePath}. Run node scripts/check-uiux.mjs --write-baseline`);
+  }
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
   printReport(report, baseline);
   console.log("check:uiux measured 18 dimensions");
+  const failures = evaluateGates({
+    report,
+    previous: baseline,
+    gates: loadGates(),
+  });
+  if (failures.length) {
+    for (const failure of failures) console.error(failure);
+    process.exit(1);
+  }
+  console.log("check:uiux gates pass");
 }
 
 const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

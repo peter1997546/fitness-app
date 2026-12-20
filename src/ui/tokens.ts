@@ -87,6 +87,10 @@ export const typeRole = {
 
 export type TypeRoleName = keyof typeof typeRole;
 
+export const fontFamily = {
+  cjk: "Droid Sans Fallback",
+} satisfies { cjk: string };
+
 export const layout = {
   minTouch: 44,
   line: 1,

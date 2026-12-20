@@ -12,7 +12,11 @@ npm run check:ui
 npm run check:uiux
 ```
 
-`check:uiux` measures 18 dimensions. Each dimension has a formula, a value, and a unit. Compare the printed table to `scripts/uiux-baseline.json`. Put every dimension in the change summary: formula, value, baseline, and delta. Do not collapse the result to pass or fail. Do not invent a total score. Do not mark `taskOutcome` as pass.
+`check:uiux` measures 18 dimensions. Each dimension has a formula, a value, and a unit. Compare the printed table to `scripts/uiux-baseline.json`. Put every dimension in the change summary: formula, value, baseline, and delta. Do not invent a total score. Do not mark `taskOutcome` as pass.
+
+The web client renders CJK copy with `Droid Sans Fallback`. Measurement fails if that font is missing. GitHub `ubuntu-latest` does not ship it, so the `client` job installs `fonts-droid-fallback` first. Without that font, Chrome draws `返回` with Liberation Sans and `touchSize` becomes 24.703125 instead of 33.203125.
+
+`scripts/uiux-gates.json` holds two limits for every measured dimension. The repo bound is the floor or ceiling the tree cannot cross. `maxDrop` is how far one change may worsen that dimension against `scripts/uiux-baseline.json`. `taskOutcome` stays skipped.
 
 The formulas are:
 
@@ -20,7 +24,7 @@ The formulas are:
 - `touchSize`: `min(width, height)`
 - `dockClearance`: `viewportHeight - (y + height)`
 - `occlusion`: count of control boxes that intersect the dock
-- `typeScale`: `min(size[i] / size[i-1])`
+- `typeScale`: `min(size[i] / size[i-1])`. A larger smallest step is better.
 - `spaceScale`: count of space tokens
 - `density`: max visible controls on one screen
 - `choiceLoad`: `log2(n)`

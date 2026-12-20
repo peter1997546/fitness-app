@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { DIMENSION_IDS } from "./measure-uiux.mjs";
+import { evaluateGates, loadGates } from "./uiux-gates.mjs";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const baseline = JSON.parse(readFileSync(join(repoRoot, "scripts/uiux-baseline.json"), "utf8"));
+const gates = loadGates();
+
+function cloneReport(report) {
+  return JSON.parse(JSON.stringify(report));
+}
+
+function setValue(report, id, value) {
+  const dimension = report.dimensions.find((item) => item.id === id);
+  assert.ok(dimension);
+  dimension.value = value;
+}
+
+test("every dimension has a gate", () => {
+  assert.deepEqual(Object.keys(gates.dimensions), DIMENSION_IDS);
+});
+
+test("the committed baseline meets every repo floor and ceiling", () => {
+  assert.deepEqual(evaluateGates({ report: baseline, gates }), []);
+});
+
+test("touchSize 24.703125 stays above the WCAG 24 floor", () => {
+  const report = cloneReport(baseline);
+  setValue(report, "touchSize", 24.703125);
+  assert.deepEqual(evaluateGates({ report, gates }), []);
+});
+
+test("touchSize under 24 fails the repo floor", () => {
+  const report = cloneReport(baseline);
+  setValue(report, "touchSize", 23.9);
+  assert.match(evaluateGates({ report, gates }).join("\n"), /touchSize 23.9 is under the repo floor 24/);
+});
+
+test("a PR that lowers text contrast fails the drop gate", () => {
+  const after = cloneReport(baseline);
+  setValue(after, "textContrast", baseline.dimensions.find((item) => item.id === "textContrast").value - 0.01);
+  const failures = evaluateGates({ report: after, previous: baseline, gates });
+  assert.match(failures.join("\n"), /textContrast dropped/);
+});
+
+test("a PR that adds one control on the densest screen stays inside the drop allowance", () => {
+  const after = cloneReport(baseline);
+  setValue(after, "density", 14);
+  setValue(after, "choiceLoad", Math.log2(14));
+  assert.deepEqual(evaluateGates({ report: after, previous: baseline, gates }), []);
+});
+
+test("a PR that adds two controls on the densest screen fails the drop gate", () => {
+  const after = cloneReport(baseline);
+  setValue(after, "density", 15);
+  const failures = evaluateGates({ report: after, previous: baseline, gates });
+  assert.match(failures.join("\n"), /density dropped/);
+});
+
+test("taskOutcome stays outside the gates", () => {
+  const after = cloneReport(baseline);
+  const outcome = after.dimensions.find((item) => item.id === "taskOutcome");
+  outcome.value = 0;
+  outcome.status = "fail";
+  assert.deepEqual(evaluateGates({ report: after, previous: baseline, gates }), []);
+});
