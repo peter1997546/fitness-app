@@ -38,7 +38,7 @@ The first run downloads Node, JDK 17, or the Android SDK into `.toolchain` when 
 
 The home screen is the week of categories. The log screen stores weight and reps for the exercise chosen in the gym against the previous session.
 
-The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene` and `mobile`.
+The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene`, `mobile`, `client`, and `boot`.
 
 ## Check the repository
 
@@ -50,7 +50,12 @@ python3 scripts/check-repo.py
 
 The command reads `.editorconfig` and checks the contributor files, the editor defaults, and the CI files. It parses the YAML under `.github`.
 
-CI runs that command, then `bash scripts/run-actionlint.sh`, then lint, then TypeScript. The job names are `hygiene` and `mobile`.
+CI has four jobs.
+
+- `hygiene` runs that command, `python3 scripts/check-program-docs.py`, `python3 scripts/emit-program.py --check`, and `bash scripts/run-actionlint.sh`.
+- `mobile` runs `node --test scripts/apk/*.test.mjs`, `npm test`, `npm run lint`, `npm run test:lint`, `npm run verify:training-save`, `npm run typecheck`, `npm run check:ui`, and `npm run test:uiux`.
+- `client` runs `bash scripts/check-dock-clearance.sh` and `npm run check:uiux`.
+- `boot` runs `bash scripts/check-cloud-agent-boot.test.sh`, `bash scripts/check-cloud-agent-build-handoff.test.sh`, and `bash scripts/check-cloud-agent-boot.sh`.
 
 ## Layout
 

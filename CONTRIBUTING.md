@@ -21,7 +21,7 @@ npm run lint
 npm run typecheck
 ```
 
-CI runs the repository check, actionlint, lint, and TypeScript. The job names are `hygiene` and `mobile`.
+CI jobs are `hygiene`, `mobile`, `client`, and `boot`. The steps for each job are in `.github/workflows/ci.yml`.
 
 ## Report a vulnerability
 
