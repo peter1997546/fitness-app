@@ -2,21 +2,21 @@
   "dimensions": {
     "textContrast": {
       "direction": "higher",
-      "bound": 2.641514756145783,
+      "bound": 5.366038265129555,
       "maxDrop": 0,
-      "source": "Current measured minimum. WCAG 2.2 SC 1.4.3 asks 4.5 for normal text and 3 for large text. The repo does not meet that yet."
+      "source": "Current measured minimum. WCAG 2.2 SC 1.4.3 asks 4.5 for normal text and 3 for large text."
     },
     "nonTextContrast": {
       "direction": "higher",
-      "bound": 1.115870893541986,
+      "bound": 3.2466681469197094,
       "maxDrop": 0,
-      "source": "Current measured minimum. WCAG 2.2 SC 1.4.11 asks 3. The repo does not meet that yet."
+      "source": "Current measured minimum. WCAG 2.2 SC 1.4.11 asks 3."
     },
     "touchSize": {
       "direction": "higher",
       "bound": 24,
       "maxDrop": 0,
-      "source": "WCAG 2.2 SC 2.5.8 Target Size (Minimum) is 24 CSS px. Current measured minimum is 33.203125."
+      "source": "WCAG 2.2 SC 2.5.8 Target Size (Minimum) is 24 CSS px. Current measured minimum is 44."
     },
     "dockClearance": {
       "direction": "higher",
@@ -26,9 +26,9 @@
     },
     "occlusion": {
       "direction": "lower",
-      "bound": 6,
+      "bound": 0,
       "maxDrop": 0,
-      "source": "Current measured occlusion count is 6."
+      "source": "Current measured occlusion count is 0."
     },
     "typeScale": {
       "direction": "higher",
@@ -92,13 +92,13 @@
     },
     "consistency": {
       "direction": "lower",
-      "bound": 1,
+      "bound": 0,
       "maxDrop": 0,
       "source": "Current count of src/app files that use Pressable outside the shared primitives."
     },
     "a11yName": {
       "direction": "lower",
-      "bound": 12,
+      "bound": 0,
       "maxDrop": 0,
       "source": "Current count of visible controls with an empty accessible name."
     },

@@ -1,6 +1,5 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable } from "react-native";
 import { useTraining } from "../../state/training";
 import { Choice } from "../../ui/choice";
 import { Field } from "../../ui/field";
@@ -8,7 +7,6 @@ import { PeerCell, PeerRow } from "../../ui/peer";
 import { BorderButton, PrimaryButton, Screen } from "../../ui/screen";
 import { Surface } from "../../ui/surface";
 import { Text } from "../../ui/text";
-import { layout } from "../../ui/tokens";
 
 export default function Gyms() {
   const { state, addGym, setCurrentGym } = useTraining();
@@ -47,13 +45,10 @@ export default function Gyms() {
         {state.gyms.map((gym) => (
           <PeerCell key={gym.id}>
             <Surface>
-              <Pressable
-                accessibilityRole="button"
+              <BorderButton
+                label={gym.name}
                 onPress={() => router.push({ pathname: "/gyms/[gymId]", params: { gymId: gym.id } })}
-                style={{ minHeight: layout.minTouch, justifyContent: "center" }}
-              >
-                <Text role="title">{gym.name}</Text>
-              </Pressable>
+              />
               <Choice
                 label="使用這間"
                 selected={state.currentGymId === gym.id}

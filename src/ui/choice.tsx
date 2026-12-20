@@ -1,5 +1,5 @@
 import { Pressable } from "react-native";
-import { layout, opacity, radius } from "./tokens";
+import { layout, opacity, radius, space } from "./tokens";
 import { Stack } from "./stack";
 import { Text, type TextTone } from "./text";
 import { useTheme } from "./theme";
@@ -26,6 +26,8 @@ export function Choice({ label, selected, onPress, accessibilityLabel, testID }:
         alignSelf: "stretch",
         minHeight: layout.minTouch,
         borderRadius: radius.pill,
+        borderWidth: selected ? space.none : layout.line,
+        borderColor: theme.color.border,
         backgroundColor: selected ? theme.color.accent : theme.color.surface,
         alignItems: "center",
         justifyContent: "center",

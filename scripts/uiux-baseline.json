@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-20T05:19:51.281Z",
+  "measuredAt": "2026-12-20T08:07:35.859Z",
   "viewport": {
     "width": 390,
     "height": 844
@@ -8,9 +8,9 @@
     {
       "name": "home-empty",
       "scheme": "light",
-      "url": "http://localhost:4175/",
-      "minTextContrast": 2.9219584714880904,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/",
+      "minTextContrast": 5.366038265129555,
+      "failingTextCount": 0,
       "controlCount": 6,
       "undersized44Count": 0,
       "occludedControlCount": 0,
@@ -19,23 +19,23 @@
     {
       "name": "manual-days",
       "scheme": "light",
-      "url": "http://localhost:4175/manual",
+      "url": "http://localhost:4174/manual",
       "minTextContrast": 5.772423740740584,
       "failingTextCount": 0,
       "controlCount": 6,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "manual-board",
       "scheme": "light",
-      "url": "http://localhost:4175/manual",
-      "minTextContrast": 2.9219584714880904,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/manual",
+      "minTextContrast": 5.366038265129555,
+      "failingTextCount": 0,
       "controlCount": 13,
-      "undersized44Count": 1,
-      "occludedControlCount": 1,
+      "undersized44Count": 0,
+      "occludedControlCount": 0,
       "dockBottomGaps": [
         64
       ]
@@ -43,11 +43,11 @@
     {
       "name": "manual-review",
       "scheme": "light",
-      "url": "http://localhost:4175/manual",
-      "minTextContrast": 2.9219584714880904,
-      "failingTextCount": 2,
+      "url": "http://localhost:4174/manual",
+      "minTextContrast": 5.366038265129555,
+      "failingTextCount": 0,
       "controlCount": 4,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": [
         64,
@@ -57,9 +57,9 @@
     {
       "name": "home-plan",
       "scheme": "light",
-      "url": "http://localhost:4175/",
-      "minTextContrast": 2.9219584714880904,
-      "failingTextCount": 4,
+      "url": "http://localhost:4174/",
+      "minTextContrast": 5.366038265129555,
+      "failingTextCount": 0,
       "controlCount": 9,
       "undersized44Count": 0,
       "occludedControlCount": 0,
@@ -68,34 +68,34 @@
     {
       "name": "day",
       "scheme": "light",
-      "url": "http://localhost:4175/day/full_a",
-      "minTextContrast": 3.260528410471992,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/day/full_a",
+      "minTextContrast": 5.772423740740584,
+      "failingTextCount": 0,
       "controlCount": 2,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "log-picker",
       "scheme": "light",
-      "url": "http://localhost:4175/log/full_a/block_1",
-      "minTextContrast": 2.9219584714880904,
-      "failingTextCount": 2,
+      "url": "http://localhost:4174/log/full_a/block_1",
+      "minTextContrast": 5.366038265129555,
+      "failingTextCount": 0,
       "controlCount": 6,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "log-sets",
       "scheme": "light",
-      "url": "http://localhost:4175/log/full_a/block_1",
-      "minTextContrast": 2.9219584714880904,
-      "failingTextCount": 5,
+      "url": "http://localhost:4174/log/full_a/block_1",
+      "minTextContrast": 5.366038265129555,
+      "failingTextCount": 0,
       "controlCount": 10,
-      "undersized44Count": 1,
-      "occludedControlCount": 2,
+      "undersized44Count": 0,
+      "occludedControlCount": 0,
       "dockBottomGaps": [
         64
       ]
@@ -103,33 +103,33 @@
     {
       "name": "library-regions",
       "scheme": "light",
-      "url": "http://localhost:4175/movements",
+      "url": "http://localhost:4174/movements",
       "minTextContrast": 5.772423740740584,
       "failingTextCount": 0,
       "controlCount": 13,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "library-chest",
       "scheme": "light",
-      "url": "http://localhost:4175/movements",
+      "url": "http://localhost:4174/movements",
       "minTextContrast": 5.772423740740584,
       "failingTextCount": 0,
       "controlCount": 4,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "library-detail",
       "scheme": "light",
-      "url": "http://localhost:4175/movements",
-      "minTextContrast": 3.260528410471992,
-      "failingTextCount": 3,
+      "url": "http://localhost:4174/movements",
+      "minTextContrast": 5.772423740740584,
+      "failingTextCount": 0,
       "controlCount": 8,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": [
         64
@@ -138,30 +138,30 @@
     {
       "name": "gyms-empty",
       "scheme": "light",
-      "url": "http://localhost:4175/gyms",
-      "minTextContrast": 3.260528410471992,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/gyms",
+      "minTextContrast": 5.772423740740584,
+      "failingTextCount": 0,
       "controlCount": 3,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "plans-empty",
       "scheme": "light",
-      "url": "http://localhost:4175/plans",
-      "minTextContrast": 2.9219584714880904,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/plans",
+      "minTextContrast": 5.366038265129555,
+      "failingTextCount": 0,
       "controlCount": 1,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "home-empty",
       "scheme": "dark",
-      "url": "http://localhost:4175/",
-      "minTextContrast": 6.44127963748317,
+      "url": "http://localhost:4174/",
+      "minTextContrast": 7.327015222776477,
       "failingTextCount": 0,
       "controlCount": 6,
       "undersized44Count": 0,
@@ -171,23 +171,23 @@
     {
       "name": "manual-days",
       "scheme": "dark",
-      "url": "http://localhost:4175/manual",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/manual",
+      "minTextContrast": 10.386777474913053,
+      "failingTextCount": 0,
       "controlCount": 6,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "manual-board",
       "scheme": "dark",
-      "url": "http://localhost:4175/manual",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/manual",
+      "minTextContrast": 7.327015222776477,
+      "failingTextCount": 0,
       "controlCount": 13,
-      "undersized44Count": 1,
-      "occludedControlCount": 1,
+      "undersized44Count": 0,
+      "occludedControlCount": 0,
       "dockBottomGaps": [
         64
       ]
@@ -195,11 +195,11 @@
     {
       "name": "manual-review",
       "scheme": "dark",
-      "url": "http://localhost:4175/manual",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/manual",
+      "minTextContrast": 5.936534471503739,
+      "failingTextCount": 0,
       "controlCount": 4,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": [
         64,
@@ -209,7 +209,7 @@
     {
       "name": "home-plan",
       "scheme": "dark",
-      "url": "http://localhost:4175/",
+      "url": "http://localhost:4174/",
       "minTextContrast": 5.936534471503739,
       "failingTextCount": 0,
       "controlCount": 9,
@@ -220,34 +220,34 @@
     {
       "name": "day",
       "scheme": "dark",
-      "url": "http://localhost:4175/day/full_a",
-      "minTextContrast": 2.641514756145783,
-      "failingTextCount": 2,
+      "url": "http://localhost:4174/day/full_a",
+      "minTextContrast": 5.936534471503739,
+      "failingTextCount": 0,
       "controlCount": 2,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "log-picker",
       "scheme": "dark",
-      "url": "http://localhost:4175/log/full_a/block_1",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/log/full_a/block_1",
+      "minTextContrast": 5.936534471503739,
+      "failingTextCount": 0,
       "controlCount": 6,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "log-sets",
       "scheme": "dark",
-      "url": "http://localhost:4175/log/full_a/block_1",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/log/full_a/block_1",
+      "minTextContrast": 5.936534471503739,
+      "failingTextCount": 0,
       "controlCount": 10,
-      "undersized44Count": 1,
-      "occludedControlCount": 2,
+      "undersized44Count": 0,
+      "occludedControlCount": 0,
       "dockBottomGaps": [
         64
       ]
@@ -255,33 +255,33 @@
     {
       "name": "library-regions",
       "scheme": "dark",
-      "url": "http://localhost:4175/movements",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/movements",
+      "minTextContrast": 10.386777474913053,
+      "failingTextCount": 0,
       "controlCount": 13,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "library-chest",
       "scheme": "dark",
-      "url": "http://localhost:4175/movements",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/movements",
+      "minTextContrast": 10.386777474913053,
+      "failingTextCount": 0,
       "controlCount": 4,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "library-detail",
       "scheme": "dark",
-      "url": "http://localhost:4175/movements",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/movements",
+      "minTextContrast": 5.936534471503739,
+      "failingTextCount": 0,
       "controlCount": 8,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": [
         64
@@ -290,22 +290,22 @@
     {
       "name": "gyms-empty",
       "scheme": "dark",
-      "url": "http://localhost:4175/gyms",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/gyms",
+      "minTextContrast": 5.936534471503739,
+      "failingTextCount": 0,
       "controlCount": 3,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     },
     {
       "name": "plans-empty",
       "scheme": "dark",
-      "url": "http://localhost:4175/plans",
-      "minTextContrast": 3.2602217543539878,
-      "failingTextCount": 1,
+      "url": "http://localhost:4174/plans",
+      "minTextContrast": 7.327015222776477,
+      "failingTextCount": 0,
       "controlCount": 1,
-      "undersized44Count": 1,
+      "undersized44Count": 0,
       "occludedControlCount": 0,
       "dockBottomGaps": []
     }
@@ -314,12 +314,12 @@
     {
       "id": "textContrast",
       "unit": "ratio",
-      "value": 2.641514756145783,
-      "status": "fail",
-      "evidence": "Minimum text contrast 2.641514756145783. 33 text samples below the WCAG threshold. Normal text needs 4.5. Large text needs 3. Ratios are not rounded before the compare.",
+      "value": 5.366038265129555,
+      "status": "pass",
+      "evidence": "Minimum text contrast 5.366038265129555. 0 text samples below the WCAG threshold. Normal text needs 4.5. Large text needs 3. Ratios are not rounded before the compare.",
       "formula": "(Lmax + 0.05) / (Lmin + 0.05)",
       "inputs": {
-        "failingText": 33,
+        "failingText": 0,
         "thresholdNormal": 4.5,
         "thresholdLarge": 3
       }
@@ -327,27 +327,27 @@
     {
       "id": "nonTextContrast",
       "unit": "ratio",
-      "value": 1.115870893541986,
-      "status": "fail",
-      "evidence": "Minimum control boundary contrast 1.115870893541986. 205 boundaries below 3.",
+      "value": 3.2466681469197094,
+      "status": "pass",
+      "evidence": "Minimum control boundary contrast 3.2466681469197094. 0 boundaries below 3.",
       "formula": "(Lmax + 0.05) / (Lmin + 0.05)",
       "inputs": {
-        "failingBoundaries": 205,
+        "failingBoundaries": 0,
         "threshold": 3
       }
     },
     {
       "id": "touchSize",
       "unit": "px",
-      "value": 33.203125,
-      "status": "fail",
-      "evidence": "Smallest control side 33.203125px on light-manual-days 返回. 22 controls under 44px. 0 controls under 24px.",
+      "value": 44,
+      "status": "pass",
+      "evidence": "Smallest control side 44px on light-home-empty 排課表. 0 controls under 44px. 0 controls under 24px.",
       "formula": "min(width, height)",
       "inputs": {
-        "undersized44": 22,
+        "undersized44": 0,
         "undersized24": 0,
-        "smallestName": "返回",
-        "smallestScreen": "light-manual-days"
+        "smallestName": "排課表",
+        "smallestScreen": "light-home-empty"
       }
     },
     {
@@ -364,12 +364,12 @@
     {
       "id": "occlusion",
       "unit": "count",
-      "value": 6,
-      "status": "fail",
-      "evidence": "6 visible non-dock controls intersect [data-testid=screen-dock].",
+      "value": 0,
+      "status": "pass",
+      "evidence": "0 visible non-dock controls intersect [data-testid=screen-dock].",
       "formula": "count(control box intersects dock box)",
       "inputs": {
-        "occluded": 6
+        "occluded": 0
       }
     },
     {
@@ -490,23 +490,23 @@
     {
       "id": "consistency",
       "unit": "count",
-      "value": 1,
-      "status": "fail",
-      "evidence": "1 app route files use Pressable outside the shared UI primitives.",
+      "value": 0,
+      "status": "pass",
+      "evidence": "0 app route files use Pressable outside the shared UI primitives.",
       "formula": "count(src/app files that use Pressable)",
       "inputs": {
-        "files": 1
+        "files": 0
       }
     },
     {
       "id": "a11yName",
       "unit": "count",
-      "value": 12,
-      "status": "fail",
-      "evidence": "12 visible controls have an empty accessible name.",
+      "value": 0,
+      "status": "pass",
+      "evidence": "0 visible controls have an empty accessible name.",
       "formula": "count(visible controls with empty accessible name)",
       "inputs": {
-        "unnamed": 12
+        "unnamed": 0
       }
     },
     {

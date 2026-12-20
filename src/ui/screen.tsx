@@ -33,10 +33,10 @@ export function Screen({
       style={{ flex: 1, minHeight: layout.flexMin }}
       contentContainerStyle={{
         flexGrow: 1,
-        paddingTop: space.md,
+        paddingTop: space.sm,
         paddingHorizontal: space.md,
         paddingBottom: padding.scrollPaddingBottom,
-        gap: space.md,
+        gap: space.sm,
       }}
       keyboardShouldPersistTaps="handled"
     >
@@ -57,7 +57,12 @@ export function Screen({
             accessibilityRole="button"
             testID="screen-back"
             onPress={typeof back === "function" ? back : popRoute}
-            style={{ alignSelf: "flex-start", minHeight: layout.minTouch, justifyContent: "center" }}
+            style={{
+              alignSelf: "flex-start",
+              minHeight: layout.minTouch,
+              minWidth: layout.minTouch,
+              justifyContent: "center",
+            }}
           >
             <Text role="control" tone="accent">
               返回
