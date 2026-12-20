@@ -123,7 +123,13 @@ jobs:
         run: npm ci
 
       - name: Audit dependencies
-        run: npm audit
+        run: npm audit --audit-level=info
+
+      - name: Install the web client driver
+        run: npm ci --prefix .cursor/skills/verify-fitness-app/scripts
+
+      - name: Audit the web client driver
+        run: npm audit --prefix .cursor/skills/verify-fitness-app/scripts --audit-level=info
 
   client:
     name: client
@@ -145,7 +151,7 @@ jobs:
         run: npm ci
 
       - name: Install the web client driver
-        run: npm install --prefix .cursor/skills/verify-fitness-app/scripts
+        run: npm ci --prefix .cursor/skills/verify-fitness-app/scripts
 
       - name: Install the CJK fallback font
         run: sudo apt-get update && sudo apt-get install -y fontconfig fonts-droid-fallback
