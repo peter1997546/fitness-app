@@ -481,6 +481,139 @@ void test("import stages a backup photo that includes bytes", async () => {
   assert.deepEqual(readFile("file://document/photos/photo_1.jpg"), photo);
 });
 
+void test("import reports a skipped exercise and a skipped gym name", async () => {
+  await resetUnitEnv();
+  await seedState(withPlan(4));
+  const manifest = {
+    format: 1,
+    exercises: [
+      {
+        id: "back",
+        name: "背孤立",
+        tags: [{ muscleId: "back", categoryId: "isolation" }],
+        credits: [],
+        photos: [],
+      },
+    ],
+    gyms: [{ id: "blank", name: "   ", exerciseIds: [], deprecatedIds: [] }],
+    program: [],
+    slots: [],
+    logs: [],
+    ranks: [],
+    savedPrograms: [],
+  };
+  putFile(
+    "file://cache/skip.zip",
+    storedZip(
+      "manifest.json",
+      new TextEncoder().encode(JSON.stringify(manifest)),
+    ),
+  );
+  globalThis.__documentPicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/skip.zip" }],
+  });
+  const tree = await renderApp(createElement(ImportRp));
+  pressLabel(tree, "選擇備份");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("背孤立 這個種類不讀入"), true);
+  assert.equal(textOf(tree).includes("健身房名稱不讀入"), true);
+  assert.equal(textOf(tree).includes("略過 2 個"), true);
+});
+
+void test("manual review asks before overwriting a saved name", async () => {
+  await resetUnitEnv();
+  const saved = withSavedPlan("手排", 4);
+  await seedState({ ...saved, plan: null });
+  const tree = await renderApp(createElement(Manual));
+  pressLabel(tree, "4 天");
+  pressLabel(tree, "下一步");
+  pressLabel(tree, "加入種類");
+  pressLabel(tree, "胸");
+  pressLabel(tree, "水平推");
+  pressLabel(tree, "返回");
+  pressLabel(tree, "返回");
+  pressLabel(tree, "下一步");
+  changePlaceholder(tree, "請輸入課表名稱", "手排");
+  pressLabel(tree, "儲存課表");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("已有同名課表"), true);
+  pressLabel(tree, "覆蓋");
+  await flushUpdates();
+  assert.deepEqual(routerCalls().at(-1), ["replace", "/"]);
+});
+
+void test("import rejects a zip with no manifest and a manifest that is not RP", async () => {
+  await resetUnitEnv();
+  putFile(
+    "file://cache/empty.zip",
+    storedZip("notes.txt", new TextEncoder().encode("no")),
+  );
+  globalThis.__documentPicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/empty.zip" }],
+  });
+  const missing = await renderApp(createElement(ImportRp));
+  pressLabel(missing, "選擇備份");
+  await flushUpdates();
+  assert.equal(textOf(missing).includes("這不是 RP 備份"), true);
+  press(missing, "rp-import-notice-dismiss");
+  putFile(
+    "file://cache/shape.zip",
+    storedZip(
+      "manifest.json",
+      new TextEncoder().encode(JSON.stringify({ format: 2 })),
+    ),
+  );
+  globalThis.__documentPicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/shape.zip" }],
+  });
+  pressLabel(missing, "選擇備份");
+  await flushUpdates();
+  assert.equal(textOf(missing).includes("這不是 RP 備份"), true);
+});
+
+void test("movement detail ignores a cancelled pick and a missing movement id", async () => {
+  await resetUnitEnv();
+  const state = withGymMovement();
+  await seedState(state);
+  const movement = state.movements.find((item) => item.name === "高位下拉");
+  if (!movement) throw new Error("movement");
+  globalThis.__routeParams = { movementId: [movement.id] };
+  globalThis.__imagePicker = () => ({ canceled: true, assets: [] });
+  const tree = await renderApp(createElement(MovementScreen));
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("刪除"), false);
+  globalThis.__imagePicker = () => ({ canceled: false, assets: [{}] });
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("高位下拉"), true);
+  await resetUnitEnv();
+  await seedState(withPlan(4));
+  globalThis.__routeParams = { movementId: movement.id };
+  const bare = await renderApp(createElement(MovementScreen));
+  assert.equal(textOf(bare).includes("還沒有健身房"), true);
+  pressLabel(bare, "新增健身房");
+  assert.deepEqual(routerCalls().at(-1), ["push", { pathname: "/gyms" }]);
+  await resetUnitEnv();
+  await seedState(state);
+  globalThis.__routeParams = { movementId: movement.id };
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/missing.jpg" }],
+  });
+  const broken = await renderApp(createElement(MovementScreen));
+  pressLabel(broken, "加入照片");
+  await flushUpdates();
+  assert.equal(textOf(broken).includes("無法加入照片"), true);
+  await resetUnitEnv();
+  globalThis.__routeParams = { movementId: [] };
+  const empty = await renderApp(createElement(MovementScreen));
+  assert.equal(textOf(empty).includes("找不到這個動作"), true);
+});
+
 void test("import reports a thrown picker", async () => {
   await resetUnitEnv();
   globalThis.__documentPicker = () => {

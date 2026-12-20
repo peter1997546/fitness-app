@@ -93,6 +93,18 @@ void test("text, stack, surface, field, and choice render and take input", async
   assert.equal(pressed, 3);
   assert.equal(chosen, 1);
   assert.equal(typed, "深蹲");
+  globalThis.__platformOS = "android";
+  const android = renderUi(
+    createElement(Field, {
+      placeholder: "公斤",
+      value: "40",
+      onChangeText: () => undefined,
+    }),
+  );
+  const field = android.root.findByType("TextInput" as never);
+  const style = field.props.style as { fontFamily?: string };
+  assert.equal(style.fontFamily, undefined);
+  assert.equal(field.props.placeholder, "公斤");
 });
 
 void test("peer layout, photo frame, and screen chrome cover dock, back, and keyboard", async () => {

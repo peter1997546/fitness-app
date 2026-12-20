@@ -45,6 +45,13 @@ void test("AddMovement asks for a name and then stores the movement", async () =
   pressLabel(tree, "加入");
   await flushUpdates();
   assert.equal(textOf(tree).includes("請輸入動作名稱"), false);
+  const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!raw) throw new Error("snapshot");
+  const stored = parseSnapshot(JSON.parse(raw), program);
+  assert.equal(
+    stored.movements.some((item) => item.name === "直臂下壓"),
+    true,
+  );
 });
 
 void test("MovementNote writes a note and hides a missing movement", async () => {
@@ -60,6 +67,14 @@ void test("MovementNote writes a note and hides a missing movement", async () =>
   await flushUpdates();
   assert.equal(
     tree.root.findByProps({ placeholder: "請輸入備註" }).props.value,
+    "肩胛後收",
+  );
+  const noted = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!noted) throw new Error("snapshot");
+  assert.equal(
+    parseSnapshot(JSON.parse(noted), program).movements.find(
+      (item) => item.id === movement.id,
+    )?.note,
     "肩胛後收",
   );
   const missing = await renderApp(
@@ -152,6 +167,25 @@ void test("MovementDraft can cancel, add a gym membership, and reject an empty n
   submitPlaceholder(tree, "請輸入動作名稱");
   await flushUpdates();
   assert.equal(finished, 1);
+  const drafted = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!drafted) throw new Error("snapshot");
+  const created = parseSnapshot(JSON.parse(drafted), program).movements.find(
+    (item) => item.name === "臥推",
+  );
+  if (!created) throw new Error("movement");
+  assert.equal(created.photoIds.length, 1);
+  assert.equal(created.gymIds.length, 1);
+  pressLabel(tree, "刪除");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  const afterDelete = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!afterDelete) throw new Error("snapshot");
+  assert.equal(
+    parseSnapshot(JSON.parse(afterDelete), program).movements.find(
+      (item) => item.id === created.id,
+    )?.photoIds.length,
+    0,
+  );
   pressLabel(tree, "返回");
   await flushUpdates();
   assert.equal(cancelled, 1);
@@ -200,6 +234,53 @@ void test("MovementDraft leaves an unselected gym off the new movement", async (
   if (!created) throw new Error("movement");
   assert.deepEqual(created.gymIds, seeded.gyms[0] ? [seeded.gyms[0].id] : []);
   assert.equal(created.gymIds.includes(second.gymId), false);
+});
+
+void test("MovementDraft ignores a denied, cancelled, or empty photo pick", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  const tree = await renderApp(
+    createElement(MovementDraft, {
+      categoryId: categoryNamed("chest_horizontal"),
+      onCancel: () => undefined,
+      onDone: () => undefined,
+    }),
+  );
+  globalThis.__imagePermission = () => ({ granted: false });
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  globalThis.__imagePermission = () => ({ granted: true });
+  globalThis.__imagePicker = () => ({ canceled: true, assets: [] });
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  globalThis.__imagePicker = () => ({ canceled: false, assets: [{}] });
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+});
+
+void test("MovementDraft reports a photo file it cannot write", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/missing-draft.jpg" }],
+  });
+  const tree = await renderApp(
+    createElement(MovementDraft, {
+      categoryId: categoryNamed("chest_horizontal"),
+      onCancel: () => undefined,
+      onDone: () => undefined,
+    }),
+  );
+  changePlaceholder(tree, "請輸入動作名稱", "飛鳥");
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  pressLabel(tree, "加入");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("無法加入照片"), true);
 });
 
 void test("MovementDraft stages a picked photo", async () => {

@@ -1,7 +1,7 @@
 {
-  "covered": 1333,
+  "covered": 1336,
   "total": 1342,
-  "functions": 99.32935916542473,
+  "functions": 99.55290611028316,
   "files": [
     {
       "path": "src/app/_layout.tsx",
@@ -25,7 +25,7 @@
     },
     {
       "path": "src/app/import-rp.tsx",
-      "covered": 17,
+      "covered": 19,
       "total": 19
     },
     {
@@ -40,7 +40,7 @@
     },
     {
       "path": "src/app/manual.tsx",
-      "covered": 55,
+      "covered": 56,
       "total": 56
     },
     {

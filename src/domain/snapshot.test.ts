@@ -917,3 +917,59 @@ void test("parseSnapshot drops a bad current gym, a non-list visit table, and a 
   assert.equal(repeated.visits.length, 1);
   assert.equal(repeated.visits[0]?.id, opened.visits[0]?.id);
 });
+
+void test("parseSnapshot keeps a current gym that still exists", () => {
+  const gym = addGym(initialState(program), { name: "北館" });
+  if (!gym.ok) throw new Error(gym.reason);
+  const raw = jsonOf(gym.state);
+  raw.currentGymId = gym.gymId;
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.currentGymId, gym.gymId);
+  assert.equal(parsed.gyms[0]?.name, "北館");
+});
+
+void test("a version 2 visit on the stored plan day keeps repaired slots", () => {
+  const opened = loggedUpper(initialState(program));
+  const raw = jsonOf(opened);
+  raw.version = 2;
+  if (!isRecord(raw.plan)) throw new Error("plan");
+  delete raw.plan.id;
+  delete raw.library;
+  delete raw.gyms;
+  delete raw.ranks;
+  delete raw.currentGymId;
+  if (!isUnknownList(raw.visits) || !isRecord(raw.visits[0]))
+    throw new Error("visit");
+  delete raw.visits[0].planId;
+  raw.visits.push("skip", { id: "nope" }, raw.visits[0]);
+  const parsed = parseSnapshot(raw, program);
+  const visit = parsed.visits[0];
+  if (!visit) throw new Error("visit");
+  assert.equal(parsed.visits.length, 1);
+  assert.equal(visit.weekId, "four_day");
+  assert.equal(visit.slots[0]?.rows[0]?.weight, "80");
+  assert.equal(parsed.plan?.week.id, "four_day");
+});
+
+void test("a version 1 visit keeps known slots when the day is not in the catalog", () => {
+  const opened = loggedUpper(initialState(program));
+  const raw = jsonOf(opened);
+  raw.version = 1;
+  delete raw.plan;
+  delete raw.library;
+  delete raw.gyms;
+  delete raw.ranks;
+  delete raw.currentGymId;
+  if (!isUnknownList(raw.visits) || !isRecord(raw.visits[0]))
+    throw new Error("visit");
+  raw.visits[0].weekId = "four_day";
+  raw.visits[0].dayId = "missing_day";
+  delete raw.visits[0].planId;
+  const parsed = parseSnapshot(raw, program);
+  const visit = parsed.visits[0];
+  if (!visit) throw new Error("visit");
+  assert.equal(parsed.plan, null);
+  assert.equal(parsed.visits.length, 1);
+  assert.equal(visit.dayId, "missing_day");
+  assert.equal(visit.slots[0]?.rows[0]?.weight, "80");
+});
