@@ -67,6 +67,9 @@ jobs:
       - name: Check unit coverage floor
         run: npm run test:coverage
 
+      - name: Check unsaved visits stay off disk
+        run: npm run verify:training-save
+
       - name: Typecheck
         run: npm run typecheck
 

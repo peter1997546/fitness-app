@@ -1,6 +1,6 @@
 ---
 name: verify-fitness-app
-description: "Drive the fitness-app web client and prove schedule, set logging, the movement library, gyms, and saved plans. Use when verifying fitness-app user-facing behavior, or when /maintain-verification-skill audits this map."
+description: "Drive the fitness-app web client and prove schedule, set logging, the movement library, gyms, saved plans, the six-day sheet, and RP backup import. Use when verifying fitness-app user-facing behavior, or when /maintain-verification-skill audits this map."
 ---
 
 # Verify fitness-app
@@ -83,12 +83,13 @@ node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser see --
 node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser absent --text "排課表"
 node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser reload
 node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser url
+node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs browser pick --name "選擇備份" --file .cursor/skills/verify-fitness-app/scripts/fixtures/rp-fitness-backup.zip
 node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs storage --expect "全身 A"
 ```
 
 Launch starts a browser driver and leaves that Chrome process open. Later `browser` and `storage` commands talk to it, so React state that is not saved yet (the schedule step, an unsaved set) stays on the page. `browser open` loads `/` in that same page and waits until it shows `app-ready`. That drops unsaved on-screen edits. Doctor checks `app-ready` in a second tab and does not reload the page a drive is using. The driver log is `$FITNESS_VERIFY_HOME/driver.log`. Cleanup stops the driver.
 
-`--name` is the exact accessible name. `--contains` matches a button whose name includes that string. `--within-text` clicks the control in the same card as that visible text. `--in-button` clicks the control in the parent of the named button. `--testid` matches `data-testid`. `see` and `absent` match a visible substring; add `--exact` only when the whole text node must equal the string. `see` waits up to 15 seconds.
+`--name` is the exact accessible name. `--contains` matches a button whose name includes that string. `--within-text` clicks the control in the same card as that visible text. `--in-button` clicks the control in the parent of the named button. `--testid` matches `data-testid`. Click, fill, value, selected, and clearance use the visible match. Expo web keeps earlier screens mounted, so a nested route can leave a hidden `screen-back`, `load-six-day`, or placeholder in the DOM. `see` and `absent` match a visible substring; add `--exact` only when the whole text node must equal the string. `see` waits up to 15 seconds.
 
 `storage` prints the raw `fitness-app.snapshot.v1` JSON from the current origin. `null` means nothing has been saved yet. `--expect` waits up to 10 seconds for that substring. Quote the substring so the shell does not eat characters.
 
@@ -104,9 +105,18 @@ Buttons and fields used by the map:
 | `movement-<movementId>` | A choice in the log picker. `movement-lat_pulldown` is `高位下拉` |
 | `set-weight-<index>`, `set-reps-<index>` | The set fields. Index 0 is `第1組` |
 | `save-log` | The log dock button. Its visible label is `儲存`, then `已儲存` |
+| `reset-peak` | The log `重設最佳` button |
+| `movement-note` | The `備註` field on the log form and the movement editor |
+| `load-six-day` | Home and the schedule board `載入六日課表` |
+| `manual-add` | Board `加入種類` |
+| `manual-day-<dayId>` | A day choice on the board. `manual-day-full_a` is day 1 of the 3-day board |
+| `manual-region-<regionId>` | A region on `加入種類`. `manual-region-chest` is `胸`. `manual-region-lats` is `背闊` |
+| `manual-category-<categoryId>` | A category choice. `manual-category-chest_horizontal` is `水平推`. `manual-category-lat_vertical` is `垂直拉` |
+| `manual-remove-<blockKey>` | `移除` on a placed row. One `水平推` uses `manual-remove-chest_horizontal` |
 | placeholder `請輸入課表名稱` | Schedule review and plan rename |
 | placeholder `請輸入動作名稱` | Add movement |
 | placeholder `請輸入健身房名稱` | Add gym and gym rename |
+| placeholder `請輸入備註` | Movement note |
 
 `返回` is the only back control. The screens do not render `上一步`.
 
@@ -153,7 +163,9 @@ node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs storage [--exp
 node .cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs cleanup
 ```
 
-Browser actions: `open`, `click`, `fill`, `value`, `selected`, `see`, `absent`, `reload`, `url`, `snapshot`, `screenshot`, `clearance`.
+Browser actions: `open`, `click`, `fill`, `value`, `selected`, `see`, `absent`, `reload`, `url`, `snapshot`, `screenshot`, `clearance`, `pick`.
+
+`pick --name "選擇備份" --file <path>` clicks that button and hands the file to the picker. The RP import fixture is `.cursor/skills/verify-fitness-app/scripts/fixtures/rp-fitness-backup.zip`.
 
 `clearance --min 48` measures one control and fails when its bottom edge is closer than that many pixels to the viewport bottom. `scripts/check-dock-clearance.sh` opens the manual review screen and runs it on `使用這份課表`. CI runs that script. A passing `screenPadding` unit test is not a substitute.
 
