@@ -1,7 +1,7 @@
 {
-  "covered": 665,
-  "total": 723,
-  "functions": 91.97786998616874,
+  "covered": 667,
+  "total": 725,
+  "functions": 92,
   "files": [
     {
       "path": "src/data/program.ts",
@@ -35,8 +35,8 @@
     },
     {
       "path": "src/domain/program.ts",
-      "covered": 81,
-      "total": 83
+      "covered": 82,
+      "total": 84
     },
     {
       "path": "src/domain/rp-import.ts",
@@ -55,8 +55,8 @@
     },
     {
       "path": "src/domain/snapshot.ts",
-      "covered": 101,
-      "total": 108
+      "covered": 102,
+      "total": 109
     },
     {
       "path": "src/storage/rp-zip.ts",

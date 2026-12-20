@@ -2,7 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { parseRpManifest, type RpImportPlan } from "../domain/rp-import";
+import { parseRpManifest, type RpImportPlan, type RpManifest } from "../domain/rp-import";
 import type { PhotoId } from "../domain/program";
 import { useTraining } from "../state/training";
 import { openRpBackup } from "../storage/rp-file";
@@ -69,9 +69,10 @@ export default function ImportRp() {
         showFailure("bad");
         return;
       }
-      let manifest;
+      let manifest: RpManifest | null;
       try {
-        manifest = parseRpManifest(JSON.parse(new TextDecoder().decode(raw)));
+        const parsed: unknown = JSON.parse(new TextDecoder().decode(raw));
+        manifest = parseRpManifest(parsed);
       } catch {
         showFailure("bad");
         return;

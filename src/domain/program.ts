@@ -166,6 +166,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isUnknownList(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
 function parseObject(value: unknown, keys: readonly string[], label: string): Record<string, unknown> {
   if (!isRecord(value)) bad(label);
   const actual = Object.keys(value);
@@ -176,7 +180,7 @@ function parseObject(value: unknown, keys: readonly string[], label: string): Re
 }
 
 function parseList(value: unknown, label: string): readonly unknown[] {
-  if (!Array.isArray(value)) bad(label);
+  if (!isUnknownList(value)) bad(label);
   return value;
 }
 
@@ -186,7 +190,7 @@ function parseLabel(value: unknown, label: string): string {
 }
 
 function parseRange(value: unknown, label: string): Range {
-  if (!Array.isArray(value) || value.length !== 2) bad(label);
+  if (!isUnknownList(value) || value.length !== 2) bad(label);
   const lo = value[0];
   const hi = value[1];
   if (typeof lo !== "number" || typeof hi !== "number") bad(label);

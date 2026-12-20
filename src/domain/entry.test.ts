@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatWeight, parseReps, parseWeight } from "./entry";
 
-test("parseWeight accepts a kilogram amount and rejects junk", () => {
+void test("parseWeight accepts a kilogram amount and rejects junk", () => {
   assert.equal(parseWeight("80"), 80);
   assert.equal(parseWeight("80.5"), 80.5);
   assert.equal(parseWeight("80.50"), 80.5);
@@ -19,7 +19,7 @@ test("parseWeight accepts a kilogram amount and rejects junk", () => {
   assert.equal(parseWeight("8.555"), null);
 });
 
-test("parseReps accepts a count of at least one", () => {
+void test("parseReps accepts a count of at least one", () => {
   assert.equal(parseReps("8"), 8);
   assert.equal(parseReps(" 12 "), 12);
   assert.equal(parseReps(""), null);
@@ -30,7 +30,7 @@ test("parseReps accepts a count of at least one", () => {
   assert.equal(parseReps("2.0"), null);
 });
 
-test("formatWeight round-trips 80 and 80.5", () => {
+void test("formatWeight round-trips 80 and 80.5", () => {
   assert.equal(formatWeight(80), "80");
   assert.equal(parseWeight(formatWeight(80)), 80);
   assert.equal(formatWeight(80.5), "80.5");
