@@ -81,15 +81,14 @@ function runCoverage(args, env = {}) {
 
 function testFiles() {
   return [
-    ...fs.globSync("src/domain/*.test.ts", { cwd: repoRoot }),
-    ...fs.globSync("src/storage/*.test.ts", { cwd: repoRoot }),
-    ...fs.globSync("src/ui/*.test.ts", { cwd: repoRoot }),
+    ...fs.globSync("src/**/*.test.ts", { cwd: repoRoot }),
+    ...fs.globSync("src/**/*.test.tsx", { cwd: repoRoot }),
   ].sort();
 }
 
 function loadFileFunctions(rel) {
   const files = runCoverage(
-    ["--import", "tsx", "--test", "scripts/coverage-load-file.mjs"],
+    ["--import", "./scripts/unit/register.mjs", "--import", "tsx", "--test", "scripts/coverage-load-file.mjs"],
     {
       COVERAGE_LOAD_FILE: pathToFileURL(path.join(repoRoot, rel)).href,
     },
@@ -108,6 +107,9 @@ export function measureCoverage(gates = loadGates()) {
   }
   const measured = runCoverage([
     "--test-coverage-exclude=**/*.test.ts",
+    "--test-coverage-exclude=**/*.test.tsx",
+    "--import",
+    "./scripts/unit/register.mjs",
     "--import",
     "tsx",
     "--test",
@@ -116,7 +118,7 @@ export function measureCoverage(gates = loadGates()) {
   const byPath = new Map();
   for (const file of measured) {
     const rel = file.path.replace(/\\/g, "/");
-    if (!rel.startsWith("src/") || rel.endsWith(".test.ts")) continue;
+    if (!rel.startsWith("src/") || rel.endsWith(".test.ts") || rel.endsWith(".test.tsx")) continue;
     byPath.set(rel, { path: rel, covered: file.covered, total: file.total });
   }
 

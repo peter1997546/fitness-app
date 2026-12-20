@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatWeight, parseReps, parseWeight } from "./entry";
+import { completedInRow, formatWeight, parseReps, parseWeight } from "./entry";
 
 void test("parseWeight accepts a kilogram amount and rejects junk", () => {
   assert.equal(parseWeight("80"), 80);
@@ -35,4 +35,15 @@ void test("formatWeight round-trips 80 and 80.5", () => {
   assert.equal(parseWeight(formatWeight(80)), 80);
   assert.equal(formatWeight(80.5), "80.5");
   assert.equal(parseWeight(formatWeight(80.5)), 80.5);
+});
+
+void test("completedInRow keeps a filled row and drops a blank or junk row", () => {
+  assert.deepEqual(completedInRow({ index: 1, weight: "40", reps: "8" }), {
+    index: 1,
+    weight: 40,
+    reps: 8,
+  });
+  assert.equal(completedInRow({ index: 0, weight: "", reps: "8" }), null);
+  assert.equal(completedInRow({ index: 0, weight: "40", reps: "" }), null);
+  assert.equal(completedInRow({ index: 0, weight: "40", reps: "0" }), null);
 });

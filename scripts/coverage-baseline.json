@@ -1,7 +1,7 @@
 {
-  "covered": 667,
-  "total": 725,
-  "functions": 92,
+  "covered": 731,
+  "total": 736,
+  "functions": 99.32065217391305,
   "files": [
     {
       "path": "src/data/program.ts",
@@ -20,8 +20,8 @@
     },
     {
       "path": "src/domain/gym.ts",
-      "covered": 44,
-      "total": 55
+      "covered": 58,
+      "total": 59
     },
     {
       "path": "src/domain/placed-week.ts",
@@ -35,7 +35,7 @@
     },
     {
       "path": "src/domain/program.ts",
-      "covered": 82,
+      "covered": 84,
       "total": 84
     },
     {
@@ -45,8 +45,8 @@
     },
     {
       "path": "src/domain/session.ts",
-      "covered": 131,
-      "total": 138
+      "covered": 145,
+      "total": 145
     },
     {
       "path": "src/domain/sheet.ts",
@@ -55,7 +55,7 @@
     },
     {
       "path": "src/domain/snapshot.ts",
-      "covered": 102,
+      "covered": 105,
       "total": 109
     },
     {
@@ -65,7 +65,7 @@
     },
     {
       "path": "src/storage/snapshot.ts",
-      "covered": 0,
+      "covered": 11,
       "total": 11
     },
     {
@@ -75,12 +75,12 @@
     },
     {
       "path": "src/ui/catalog.ts",
-      "covered": 19,
+      "covered": 21,
       "total": 21
     },
     {
       "path": "src/ui/date.ts",
-      "covered": 0,
+      "covered": 8,
       "total": 8
     },
     {
@@ -105,7 +105,7 @@
     },
     {
       "path": "src/ui/tokens.ts",
-      "covered": 9,
+      "covered": 19,
       "total": 19
     }
   ]

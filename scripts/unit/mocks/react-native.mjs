@@ -1,0 +1,40 @@
+import { createElement, forwardRef } from "react";
+
+function host(name) {
+  const Comp = forwardRef(function MockHost(props, ref) {
+    const { children, style, ...rest } = props;
+    const resolved = typeof style === "function" ? style({ pressed: false }) : style;
+    const kids = typeof children === "function" ? children({ pressed: false }) : children;
+    return createElement(name, { ...rest, style: resolved, ref }, kids);
+  });
+  Comp.displayName = name;
+  return Comp;
+}
+
+export const View = host("View");
+export const Text = host("Text");
+export const ScrollView = host("ScrollView");
+export const TextInput = host("TextInput");
+export const KeyboardAvoidingView = host("KeyboardAvoidingView");
+export const Pressable = host("Pressable");
+
+export const Image = Object.assign(host("Image"), {
+  getSize(_uri, success, failure) {
+    if (globalThis.__imageSize === "fail") {
+      failure?.();
+      return;
+    }
+    const size = globalThis.__imageSize ?? { width: 120, height: 360 };
+    success(size.width, size.height);
+  },
+});
+
+export const Platform = {
+  get OS() {
+    return globalThis.__platformOS ?? "web";
+  },
+};
+
+export function useColorScheme() {
+  return globalThis.__colorScheme ?? "light";
+}

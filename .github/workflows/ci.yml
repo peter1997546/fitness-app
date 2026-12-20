@@ -70,6 +70,9 @@ jobs:
       - name: Test the lint fixture
         run: npm run test:lint
 
+      - name: Check unit coverage floor
+        run: npm run check:unit-coverage
+
       - name: Check unsaved visits stay off disk
         run: npm run verify:training-save
 
