@@ -33,10 +33,10 @@ export function Screen({
       style={{ flex: 1, minHeight: layout.flexMin }}
       contentContainerStyle={{
         flexGrow: 1,
-        paddingTop: space.md,
+        paddingTop: space.sm,
         paddingHorizontal: space.md,
         paddingBottom: padding.scrollPaddingBottom,
-        gap: space.md,
+        gap: space.sm,
       }}
       keyboardShouldPersistTaps="handled"
     >
