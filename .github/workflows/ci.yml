@@ -103,6 +103,12 @@ jobs:
       - name: Check unit test line coverage drop
         run: npm run check:line-coverage
 
+      - name: Test complexity gates
+        run: npm run test:complexity
+
+      - name: Check cyclomatic complexity
+        run: npm run check:complexity
+
       - name: Typecheck
         run: npm run typecheck
 

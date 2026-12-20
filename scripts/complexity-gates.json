@@ -1,0 +1,12 @@
+{
+  "metric": "cyclomatic",
+  "max": 10,
+  "roots": [
+    "src",
+    "scripts",
+    "plugins",
+    "eslint.config.mjs",
+    ".cursor/skills/verify-fitness-app/scripts"
+  ],
+  "source": "ESLint cyclomatic complexity (McCabe). A function at 10 passes. A function at 11 fails. NIST SP 500-235 and McCabe set 10 as the recommended module ceiling. 15 is a weaker allowance NIST reserves for projects with extra process. ESLint default 20 is weaker still. Measured roots match npm run lint: src, scripts, plugins, eslint.config.mjs, and .cursor/skills/verify-fitness-app/scripts. Tests are in scope."
+}
