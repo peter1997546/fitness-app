@@ -12,7 +12,13 @@ type ChoiceProps = {
   testID?: string;
 };
 
-export function Choice({ label, selected, onPress, accessibilityLabel, testID }: ChoiceProps) {
+export function Choice({
+  label,
+  selected,
+  onPress,
+  accessibilityLabel,
+  testID,
+}: ChoiceProps) {
   const theme = useTheme();
   const tone: TextTone = selected ? "onAccent" : "primary";
   return (

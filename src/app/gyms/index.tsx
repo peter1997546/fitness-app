@@ -39,7 +39,10 @@ export default function Gyms() {
       {message ? <Text role="body">{message}</Text> : null}
       <PrimaryButton label="新增" onPress={submit} />
       {state.currentGymId ? (
-        <BorderButton label="不限健身房" onPress={() => setCurrentGym({ gymId: null })} />
+        <BorderButton
+          label="不限健身房"
+          onPress={() => setCurrentGym({ gymId: null })}
+        />
       ) : null}
       <PeerRow>
         {state.gyms.map((gym) => (
@@ -47,7 +50,12 @@ export default function Gyms() {
             <Surface>
               <BorderButton
                 label={gym.name}
-                onPress={() => { router.push({ pathname: "/gyms/[gymId]", params: { gymId: gym.id } }); }}
+                onPress={() => {
+                  router.push({
+                    pathname: "/gyms/[gymId]",
+                    params: { gymId: gym.id },
+                  });
+                }}
               />
               <Choice
                 label="使用這間"

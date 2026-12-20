@@ -8,7 +8,14 @@ import { Text } from "./text";
 export function MovementPhoto({ photoId }: { photoId: PhotoId }) {
   const [missing, setMissing] = useState(false);
   if (missing) return <Text role="body">找不到這張照片</Text>;
-  return <PhotoFrame uri={photoUri(photoId)} onError={() => { setMissing(true); }} />;
+  return (
+    <PhotoFrame
+      uri={photoUri(photoId)}
+      onError={() => {
+        setMissing(true);
+      }}
+    />
+  );
 }
 
 export function MovementPhotos({ photoIds }: { photoIds: readonly PhotoId[] }) {

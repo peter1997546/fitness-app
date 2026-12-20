@@ -60,7 +60,10 @@ if (args.includes("--install")) {
     };
     const snapshot = { sdkRoots: [{ id: "toolchain", path: sdkRoot }] };
     await ensureSdk(root, pins, sdkPlan, snapshot, jdkHome);
-    const license = fs.readFileSync(path.join(sdkRoot, "licenses", "android-sdk-license"), "utf8");
+    const license = fs.readFileSync(
+      path.join(sdkRoot, "licenses", "android-sdk-license"),
+      "utf8",
+    );
     assert.match(license, new RegExp(licenseHash));
     assert.equal(
       fs.existsSync(path.join(sdkRoot, "ndk", "27.1.12297006", "package.xml")),

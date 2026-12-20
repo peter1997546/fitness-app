@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { View } from "react-native";
 import { programSource } from "../data/program";
 import {
@@ -61,7 +69,12 @@ import {
   type SavePlanResult,
   type SetMovementNoteResult,
 } from "../domain/session";
-import { planRpImport, rpImportCounts, type RpImportPlan, type RpManifest } from "../domain/rp-import";
+import {
+  planRpImport,
+  rpImportCounts,
+  type RpImportPlan,
+  type RpManifest,
+} from "../domain/rp-import";
 import { toSnapshot } from "../domain/snapshot";
 import { loadTraining, saveTraining } from "../storage/snapshot";
 import { useTheme } from "../ui/theme";
@@ -73,31 +86,74 @@ type Training = {
   state: AppState;
   clean: boolean;
   adoptPlan: (plan: PlanBody) => void;
-  openVisit: (input: { dayId: DayId; today: string; now: string }) => OpenVisitResult;
-  chooseMovement: (input: { visitId: VisitId; blockId: BlockId; movementId: MovementId }) => void;
-  editSet: (input: { visitId: VisitId; blockId: BlockId; index: number; weight: string; reps: string }) => void;
-  resetPeak: (input: { movementId: MovementId; visitId: VisitId; blockId: BlockId }) => void;
-  addMovement: (input: { categoryId: CategoryId; name: string; gymId: GymId | null }) => AddMovementResult;
+  openVisit: (input: {
+    dayId: DayId;
+    today: string;
+    now: string;
+  }) => OpenVisitResult;
+  chooseMovement: (input: {
+    visitId: VisitId;
+    blockId: BlockId;
+    movementId: MovementId;
+  }) => void;
+  editSet: (input: {
+    visitId: VisitId;
+    blockId: BlockId;
+    index: number;
+    weight: string;
+    reps: string;
+  }) => void;
+  resetPeak: (input: {
+    movementId: MovementId;
+    visitId: VisitId;
+    blockId: BlockId;
+  }) => void;
+  addMovement: (input: {
+    categoryId: CategoryId;
+    name: string;
+    gymId: GymId | null;
+  }) => AddMovementResult;
   removeMovement: (input: { movementId: MovementId }) => RemoveMovementResult;
   addGym: (input: { name: string }) => AddGymResult;
   renameGym: (input: { gymId: GymId; name: string }) => RenameGymResult;
   removeGym: (input: { gymId: GymId }) => RemoveGymResult;
   setCurrentGym: (input: { gymId: GymId | null }) => SetCurrentGymResult;
-  setMembership: (input: { movementId: MovementId; gymId: GymId; member: boolean }) => SetMembershipResult;
-  setMovementNote: (input: { movementId: MovementId; note: string }) => SetMovementNoteResult;
+  setMembership: (input: {
+    movementId: MovementId;
+    gymId: GymId;
+    member: boolean;
+  }) => SetMembershipResult;
+  setMovementNote: (input: {
+    movementId: MovementId;
+    note: string;
+  }) => SetMovementNoteResult;
   moveInRank: (input: {
     gymId: GymId;
     categoryId: CategoryId;
     movementId: MovementId;
     direction: "up" | "down";
   }) => MoveInRankResult;
-  removePhoto: (input: { movementId: MovementId; photoId: PhotoId }) => RemovePhotoResult;
-  movePhoto: (input: { movementId: MovementId; photoId: PhotoId; direction: "up" | "down" }) => MovePhotoResult;
+  removePhoto: (input: {
+    movementId: MovementId;
+    photoId: PhotoId;
+  }) => RemovePhotoResult;
+  movePhoto: (input: {
+    movementId: MovementId;
+    photoId: PhotoId;
+    direction: "up" | "down";
+  }) => MovePhotoResult;
   preparePhoto: (input: { movementId: MovementId }) => AddPhotoResult;
   commitPhoto: (input: { movementId: MovementId; photoId: PhotoId }) => void;
-  savePlan: (input: { name: string; overwrite: boolean; plan: PlanBody }) => SavePlanResult;
+  savePlan: (input: {
+    name: string;
+    overwrite: boolean;
+    plan: PlanBody;
+  }) => SavePlanResult;
   loadPlan: (input: { planId: PlanId; replace: boolean }) => LoadPlanResult;
-  renameSavedPlan: (input: { planId: PlanId; name: string }) => RenameSavedPlanResult;
+  renameSavedPlan: (input: {
+    planId: PlanId;
+    name: string;
+  }) => RenameSavedPlanResult;
   removeSavedPlan: (input: { planId: PlanId }) => RemoveSavedPlanResult;
   importRp: (manifest: RpManifest) => ImportedRp | null;
   setDraft: (draft: ManualBoard | null) => void;
@@ -121,7 +177,10 @@ function snapshotText(state: AppState): string {
 
 function withoutUnsavedVisits(saved: AppState, next: AppState): AppState {
   const visits = storedVisits(saved, next);
-  if (visits.length === next.visits.length && visits.every((visit, index) => visit === next.visits[index])) {
+  if (
+    visits.length === next.visits.length &&
+    visits.every((visit, index) => visit === next.visits[index])
+  ) {
     return next;
   }
   return { ...next, visits };
@@ -228,7 +287,13 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const editSet = useCallback(
-    (input: { visitId: VisitId; blockId: BlockId; index: number; weight: string; reps: string }) => {
+    (input: {
+      visitId: VisitId;
+      blockId: BlockId;
+      index: number;
+      weight: string;
+      reps: string;
+    }) => {
       const current = stateRef.current;
       if (!current) return;
       commit(editSetInState(current, input));
@@ -250,7 +315,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const addMovement = useCallback(
-    (input: { categoryId: CategoryId; name: string; gymId: GymId | null }): AddMovementResult => {
+    (input: {
+      categoryId: CategoryId;
+      name: string;
+      gymId: GymId | null;
+    }): AddMovementResult => {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown_category" };
       const result = addMovementToState(program, current, input);
@@ -316,7 +385,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const setMembership = useCallback(
-    (input: { movementId: MovementId; gymId: GymId; member: boolean }): SetMembershipResult => {
+    (input: {
+      movementId: MovementId;
+      gymId: GymId;
+      member: boolean;
+    }): SetMembershipResult => {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown_movement" };
       const result = setMembershipInState(current, input);
@@ -327,7 +400,10 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const setMovementNote = useCallback(
-    (input: { movementId: MovementId; note: string }): SetMovementNoteResult => {
+    (input: {
+      movementId: MovementId;
+      note: string;
+    }): SetMovementNoteResult => {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown_movement" };
       const result = setMovementNoteInState(current, input);
@@ -353,22 +429,29 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     [commitSaved],
   );
 
-  const preparePhoto = useCallback((input: { movementId: MovementId }): AddPhotoResult => {
-    const current = stateRef.current;
-    if (!current) return { ok: false, reason: "unknown_movement" };
-    return addPhotoToState(current, input);
-  }, []);
+  const preparePhoto = useCallback(
+    (input: { movementId: MovementId }): AddPhotoResult => {
+      const current = stateRef.current;
+      if (!current) return { ok: false, reason: "unknown_movement" };
+      return addPhotoToState(current, input);
+    },
+    [],
+  );
 
   const commitPhoto = useCallback(
     (input: { movementId: MovementId; photoId: PhotoId }) => {
       const current = stateRef.current;
       if (!current) return;
-      const movement = current.movements.find((item) => item.id === input.movementId);
+      const movement = current.movements.find(
+        (item) => item.id === input.movementId,
+      );
       if (!movement || movement.photoIds.includes(input.photoId)) return;
       commitSaved({
         ...current,
         movements: current.movements.map((item) =>
-          item.id === movement.id ? { ...item, photoIds: [...item.photoIds, input.photoId] } : item,
+          item.id === movement.id
+            ? { ...item, photoIds: [...item.photoIds, input.photoId] }
+            : item,
         ),
       });
     },
@@ -376,7 +459,10 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const removePhoto = useCallback(
-    (input: { movementId: MovementId; photoId: PhotoId }): RemovePhotoResult => {
+    (input: {
+      movementId: MovementId;
+      photoId: PhotoId;
+    }): RemovePhotoResult => {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown_movement" };
       const result = removePhotoFromState(current, input);
@@ -387,7 +473,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const movePhoto = useCallback(
-    (input: { movementId: MovementId; photoId: PhotoId; direction: "up" | "down" }): MovePhotoResult => {
+    (input: {
+      movementId: MovementId;
+      photoId: PhotoId;
+      direction: "up" | "down";
+    }): MovePhotoResult => {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "unknown_movement" };
       const result = movePhotoInState(current, input);
@@ -398,7 +488,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const savePlan = useCallback(
-    (input: { name: string; overwrite: boolean; plan: PlanBody }): SavePlanResult => {
+    (input: {
+      name: string;
+      overwrite: boolean;
+      plan: PlanBody;
+    }): SavePlanResult => {
       const current = stateRef.current;
       if (!current) return { ok: false, reason: "empty_name" };
       const result = savePlanInState(current, input);
@@ -469,7 +563,8 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     [commitSaved],
   );
 
-  if (!state) return <View style={{ flex: 1, backgroundColor: theme.color.canvas }} />;
+  if (!state)
+    return <View style={{ flex: 1, backgroundColor: theme.color.canvas }} />;
 
   const value: Training = {
     program,
@@ -502,7 +597,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     save,
   };
 
-  return <TrainingContext.Provider value={value}>{children}</TrainingContext.Provider>;
+  return (
+    <TrainingContext.Provider value={value}>
+      {children}
+    </TrainingContext.Provider>
+  );
 }
 
 export function useTraining(): Training {

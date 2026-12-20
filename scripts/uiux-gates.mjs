@@ -41,10 +41,14 @@ export function evaluateGates({ report, previous = null, gates }) {
       continue;
     }
     if (gate.direction === "higher" && current.value < gate.bound) {
-      failures.push(`${id} ${current.value} is under the repo floor ${gate.bound}`);
+      failures.push(
+        `${id} ${current.value} is under the repo floor ${gate.bound}`,
+      );
     }
     if (gate.direction === "lower" && current.value > gate.bound) {
-      failures.push(`${id} ${current.value} is over the repo ceiling ${gate.bound}`);
+      failures.push(
+        `${id} ${current.value} is over the repo ceiling ${gate.bound}`,
+      );
     }
     if (!previous) continue;
     const before = dimensionById(previous, id);

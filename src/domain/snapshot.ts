@@ -93,7 +93,11 @@ function currentCategory(program: Program, value: string): CategoryId | null {
   return value;
 }
 
-function resolveCategory(program: Program, raw: string, movementId: string | null): CategoryId | null {
+function resolveCategory(
+  program: Program,
+  raw: string,
+  movementId: string | null,
+): CategoryId | null {
   const current = currentCategory(program, raw);
   if (current) return current;
   if (movementId) {
@@ -121,7 +125,10 @@ export function toSnapshot(state: AppState) {
   return {
     version: 4 as const,
     plan: snapshotPlan(state.plan),
-    library: state.library.map((entry) => ({ ...snapshotPlanFields(entry), name: entry.name })),
+    library: state.library.map((entry) => ({
+      ...snapshotPlanFields(entry),
+      name: entry.name,
+    })),
     currentGymId: state.currentGymId,
     gyms: state.gyms.map((gym) => ({ id: gym.id, name: gym.name })),
     ranks: state.ranks.map((rank) => ({
@@ -139,7 +146,10 @@ export function toSnapshot(state: AppState) {
       note: movement.note,
       peakResetAt: movement.peakResetAt,
     })),
-    rpLinks: state.rpLinks.map((link) => ({ rpId: link.rpId, movementId: link.movementId })),
+    rpLinks: state.rpLinks.map((link) => ({
+      rpId: link.rpId,
+      movementId: link.movementId,
+    })),
     draft: snapshotDraft(state.draft),
     visits: state.visits.map((visit) => {
       const stored = {
@@ -164,13 +174,19 @@ export function toSnapshot(state: AppState) {
 
 export function parseSnapshot(input: unknown, program: Program): AppState {
   if (!isRecord(input)) return initialState(program);
-  if (input.version === 1) return migrateLegacy(parseLegacyVersion1(input, program));
-  if (input.version === 2) return migrateLegacy(parseLegacyVersion2(input, program));
-  if (input.version === 3 || input.version === 4) return parseVersion3(input, program);
+  if (input.version === 1)
+    return migrateLegacy(parseLegacyVersion1(input, program));
+  if (input.version === 2)
+    return migrateLegacy(parseLegacyVersion2(input, program));
+  if (input.version === 3 || input.version === 4)
+    return parseVersion3(input, program);
   return initialState(program);
 }
 
-function parseVersion3(input: Record<string, unknown>, program: Program): AppState {
+function parseVersion3(
+  input: Record<string, unknown>,
+  program: Program,
+): AppState {
   const gyms = parseGyms(input.gyms);
   const gymIds = new Set<string>(gyms.map((item) => item.id));
   const movements = parseMovementsV3(input.movements, program, gymIds);
@@ -195,7 +211,11 @@ function parseLegacyVersion2(
 ): { plan: PlanBody | null; movements: Movement[]; visits: StoredVisit[] } {
   const movements = parseLegacyMovements(input.movements, program);
   const plan = parsePlanBody(input.plan, program);
-  return { plan, movements, visits: parseStoredVisits(input.visits, program, movements, plan) };
+  return {
+    plan,
+    movements,
+    visits: parseStoredVisits(input.visits, program, movements, plan),
+  };
 }
 
 function parseLegacyVersion1(
@@ -204,11 +224,21 @@ function parseLegacyVersion1(
 ): { plan: PlanBody | null; movements: Movement[]; visits: StoredVisit[] } {
   const plan = null;
   const movements = parseLegacyMovements(input.movements, program);
-  return { plan, movements, visits: parseStoredVisits(input.visits, program, movements, plan) };
+  return {
+    plan,
+    movements,
+    visits: parseStoredVisits(input.visits, program, movements, plan),
+  };
 }
 
-function migrateLegacy(legacy: { plan: PlanBody | null; movements: Movement[]; visits: StoredVisit[] }): AppState {
-  const plan = legacy.plan ? { id: planId("plan_1"), week: legacy.plan.week } : null;
+function migrateLegacy(legacy: {
+  plan: PlanBody | null;
+  movements: Movement[];
+  visits: StoredVisit[];
+}): AppState {
+  const plan = legacy.plan
+    ? { id: planId("plan_1"), week: legacy.plan.week }
+    : null;
   const emptyGyms: readonly GymId[] = [];
   const emptyPhotos: readonly PhotoId[] = [];
   return {
@@ -217,12 +247,19 @@ function migrateLegacy(legacy: { plan: PlanBody | null; movements: Movement[]; v
     currentGymId: null,
     gyms: [],
     ranks: [],
-    movements: legacy.movements.map((movement) => ({ ...movement, gymIds: emptyGyms, photoIds: emptyPhotos })),
+    movements: legacy.movements.map((movement) => ({
+      ...movement,
+      gymIds: emptyGyms,
+      photoIds: emptyPhotos,
+    })),
     rpLinks: [],
     draft: null,
     visits: legacy.visits.map((visit) => ({
       ...visit,
-      planId: plan && visit.weekId === plan.week.id ? plan.id : legacyPlanId(visit.weekId),
+      planId:
+        plan && visit.weekId === plan.week.id
+          ? plan.id
+          : legacyPlanId(visit.weekId),
     })),
   };
 }
@@ -249,7 +286,11 @@ function parseLegacyMovements(value: unknown, program: Program): Movement[] {
   return movements;
 }
 
-function parseMovementsV3(value: unknown, program: Program, gymIds: ReadonlySet<string>): Movement[] {
+function parseMovementsV3(
+  value: unknown,
+  program: Program,
+  gymIds: ReadonlySet<string>,
+): Movement[] {
   if (!isUnknownList(value)) return seedMovements(program);
   const seen = new Set<string>();
   const movements: Movement[] = [];
@@ -277,15 +318,28 @@ function seedMovements(program: Program): Movement[] {
   }));
 }
 
-function parseLegacyMovement(value: unknown, program: Program): Movement | null {
+function parseLegacyMovement(
+  value: unknown,
+  program: Program,
+): Movement | null {
   const core = parseMovementCore(value, program);
   if (!core) return null;
   const gymIds: readonly GymId[] = [];
   const photoIds: readonly PhotoId[] = [];
-  return { ...core, gymIds, photoIds, note: storedNote(value), peakResetAt: storedPeakResetAt(value) };
+  return {
+    ...core,
+    gymIds,
+    photoIds,
+    note: storedNote(value),
+    peakResetAt: storedPeakResetAt(value),
+  };
 }
 
-function parseMovementV3(value: unknown, program: Program, gymIds: ReadonlySet<string>): Movement | null {
+function parseMovementV3(
+  value: unknown,
+  program: Program,
+  gymIds: ReadonlySet<string>,
+): Movement | null {
   const core = parseMovementCore(value, program);
   if (!core || !isRecord(value)) return null;
   return {
@@ -312,7 +366,12 @@ function storedPeakResetAt(value: unknown): string | null {
 function parseMovementCore(
   value: unknown,
   program: Program,
-): { id: MovementId; categoryId: CategoryId; name: string; bias: Movement["bias"] } | null {
+): {
+  id: MovementId;
+  categoryId: CategoryId;
+  name: string;
+  bias: Movement["bias"];
+} | null {
   if (!isRecord(value)) return null;
   const id = value.id;
   const categoryId = value.categoryId;
@@ -338,14 +397,23 @@ function readIds<T extends string>(
   const ids: T[] = [];
   const seen = new Set<string>();
   for (const item of value) {
-    if (typeof item !== "string" || !accept(item) || seen.has(item) || !allow(item)) continue;
+    if (
+      typeof item !== "string" ||
+      !accept(item) ||
+      seen.has(item) ||
+      !allow(item)
+    )
+      continue;
     seen.add(item);
     ids.push(item);
   }
   return ids;
 }
 
-function parseRpLinks(value: unknown, movements: readonly Movement[]): RpLink[] {
+function parseRpLinks(
+  value: unknown,
+  movements: readonly Movement[],
+): RpLink[] {
   if (!isUnknownList(value)) return [];
   const live = new Set<string>();
   for (const movement of movements) live.add(movement.id);
@@ -356,7 +424,12 @@ function parseRpLinks(value: unknown, movements: readonly Movement[]): RpLink[] 
     const rpId = item.rpId;
     const movementId = item.movementId;
     if (typeof rpId !== "string" || rpId.length === 0) continue;
-    if (typeof movementId !== "string" || !isMovementId(movementId) || !live.has(movementId)) continue;
+    if (
+      typeof movementId !== "string" ||
+      !isMovementId(movementId) ||
+      !live.has(movementId)
+    )
+      continue;
     if (seen.has(rpId)) continue;
     seen.add(rpId);
     links.push({ rpId, movementId });
@@ -416,14 +489,19 @@ function parseLibrary(value: unknown, program: Program): SavedPlan[] {
   return library;
 }
 
-function alignLibrary(plan: Plan | null, library: readonly SavedPlan[]): readonly SavedPlan[] {
+function alignLibrary(
+  plan: Plan | null,
+  library: readonly SavedPlan[],
+): readonly SavedPlan[] {
   if (!plan) return library;
   const index = library.findIndex((item) => item.id === plan.id);
   if (index < 0) return library;
   const entry = library[index];
   if (!entry || samePlanBody(entry, plan)) return library;
   return library.map((item, itemIndex) =>
-    itemIndex === index ? { id: item.id, name: item.name, week: plan.week } : item,
+    itemIndex === index
+      ? { id: item.id, name: item.name, week: plan.week }
+      : item,
   );
 }
 
@@ -441,25 +519,38 @@ function parseRanks(
     if (!isRecord(item)) continue;
     const gymId = item.gymId;
     const categoryId = item.categoryId;
-    if (typeof gymId !== "string" || !isGymId(gymId) || !gymIds.has(gymId)) continue;
+    if (typeof gymId !== "string" || !isGymId(gymId) || !gymIds.has(gymId))
+      continue;
     if (typeof categoryId !== "string") continue;
     const resolved = resolveCategory(program, categoryId, null);
     if (!resolved) continue;
     const key = `${gymId}\0${resolved}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const members = movements.filter((movement) => movement.categoryId === resolved && movement.gymIds.includes(gymId));
+    const members = movements.filter(
+      (movement) =>
+        movement.categoryId === resolved && movement.gymIds.includes(gymId),
+    );
     const memberIds = new Set<string>(members.map((movement) => movement.id));
     const listed: MovementId[] = [];
     const used = new Set<string>();
     if (isUnknownList(item.movementIds)) {
       for (const id of item.movementIds) {
-        if (typeof id !== "string" || !isMovementId(id) || !memberIds.has(id) || used.has(id)) continue;
+        if (
+          typeof id !== "string" ||
+          !isMovementId(id) ||
+          !memberIds.has(id) ||
+          used.has(id)
+        )
+          continue;
         used.add(id);
         listed.push(id);
       }
     }
-    const missing = members.filter((movement) => !used.has(movement.id)).slice().sort(compareMovements);
+    const missing = members
+      .filter((movement) => !used.has(movement.id))
+      .slice()
+      .sort(compareMovements);
     const movementIds = [...listed, ...missing.map((movement) => movement.id)];
     if (movementIds.length === 0) continue;
     ranks.push({ gymId, categoryId: resolved, movementIds });
@@ -500,7 +591,8 @@ function parseStoredVisit(
   if (typeof id !== "string" || !isVisitId(id)) return null;
   if (typeof weekId !== "string" || !isWeekId(weekId)) return null;
   if (typeof dayId !== "string" || !isDayId(dayId)) return null;
-  if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate)) return null;
+  if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate))
+    return null;
   if (typeof updatedAt !== "string") return null;
   const dayPlan = dayForLegacyVisit(program, plan, weekId, dayId);
   return {
@@ -509,7 +601,9 @@ function parseStoredVisit(
     dayId,
     trainingDate,
     updatedAt,
-    slots: dayPlan ? repairSlots(value.slots, dayPlan, program, movements) : keepKnownSlots(value.slots, program, movements),
+    slots: dayPlan
+      ? repairSlots(value.slots, dayPlan, program, movements)
+      : keepKnownSlots(value.slots, program, movements),
   };
 }
 
@@ -553,10 +647,18 @@ function parseVisitV3(
   if (typeof storedPlanId !== "string" || !isPlanId(storedPlanId)) return null;
   if (typeof weekId !== "string" || !isWeekId(weekId)) return null;
   if (typeof dayId !== "string" || !isDayId(dayId)) return null;
-  if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate)) return null;
+  if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate))
+    return null;
   if (typeof updatedAt !== "string") return null;
   const rpLogId = readRpLogId(value.rpLogId);
-  const dayPlan = dayForStoredVisit(program, plan, library, storedPlanId, weekId, dayId);
+  const dayPlan = dayForStoredVisit(
+    program,
+    plan,
+    library,
+    storedPlanId,
+    weekId,
+    dayId,
+  );
   const visit: Visit = {
     id,
     planId: storedPlanId,
@@ -564,13 +666,20 @@ function parseVisitV3(
     dayId,
     trainingDate,
     updatedAt,
-    slots: dayPlan ? repairSlots(value.slots, dayPlan, program, movements) : keepKnownSlots(value.slots, program, movements),
+    slots: dayPlan
+      ? repairSlots(value.slots, dayPlan, program, movements)
+      : keepKnownSlots(value.slots, program, movements),
   };
   if (rpLogId === undefined) return visit;
   return { ...visit, rpLogId };
 }
 
-function dayForLegacyVisit(program: Program, plan: PlanBody | null, weekId: WeekId, dayId: DayId): Day | null {
+function dayForLegacyVisit(
+  program: Program,
+  plan: PlanBody | null,
+  weekId: WeekId,
+  dayId: DayId,
+): Day | null {
   if (plan?.week.id === weekId) {
     const planned = plan.week.days.find((item) => item.id === dayId);
     if (planned) return planned;
@@ -598,15 +707,27 @@ function dayForStoredVisit(
   return catalogDay(program, weekId, dayId);
 }
 
-function catalogDay(program: Program, weekId: WeekId, dayId: DayId): Day | null {
+function catalogDay(
+  program: Program,
+  weekId: WeekId,
+  dayId: DayId,
+): Day | null {
   const found = day(program, { weekId, dayId });
   if (!found || found.blocks.length === 0) return null;
   return found;
 }
 
-function keepKnownSlots(value: unknown, program: Program, movements: readonly Movement[]): VisitSlot[] {
+function keepKnownSlots(
+  value: unknown,
+  program: Program,
+  movements: readonly Movement[],
+): VisitSlot[] {
   if (!isUnknownList(value)) return [];
-  const kept: { categoryId: CategoryId; blockId: BlockId | null; item: Record<string, unknown> }[] = [];
+  const kept: {
+    categoryId: CategoryId;
+    blockId: BlockId | null;
+    item: Record<string, unknown>;
+  }[] = [];
   const seenBlock = new Set<string>();
   const seenCategory = new Set<string>();
   for (const item of value) {
@@ -630,13 +751,19 @@ function keepKnownSlots(value: unknown, program: Program, movements: readonly Mo
   }
   return kept.map((slot) => {
     const blockId = slot.blockId ?? takeBlockId(ids);
-    const movement = movementOnSlot(slot.item.movementId, slot.categoryId, movements);
+    const movement = movementOnSlot(
+      slot.item.movementId,
+      slot.categoryId,
+      movements,
+    );
     const rows = isUnknownList(slot.item.rows) ? slot.item.rows : [];
     return {
       blockId,
       categoryId: slot.categoryId,
       movementId: movement?.id ?? null,
-      rows: movement ? repairRows(slot.item.rows, rows.length) : rows.map(() => ({ weight: "", reps: "" })),
+      rows: movement
+        ? repairRows(slot.item.rows, rows.length)
+        : rows.map(() => ({ weight: "", reps: "" })),
     };
   });
 }
@@ -651,7 +778,9 @@ function repairSlots(
   const used = new Set<Record<string, unknown>>();
   return dayPlan.blocks.map((block) => {
     const matched =
-      rawSlots.find((item) => !used.has(item) && readStoredBlockId(item) === block.id) ??
+      rawSlots.find(
+        (item) => !used.has(item) && readStoredBlockId(item) === block.id,
+      ) ??
       rawSlots.find((item) => {
         if (used.has(item) || readStoredBlockId(item)) return false;
         return readBlockCategory(item, program) === block.categoryId;
@@ -708,8 +837,14 @@ function repairRows(value: unknown, sets: number): SetRow[] {
 
 function blankSlot(block: Block): VisitSlot {
   const rows: SetRow[] = [];
-  for (let index = 0; index < block.sets; index += 1) rows.push({ weight: "", reps: "" });
-  return { blockId: block.id, categoryId: block.categoryId, movementId: null, rows };
+  for (let index = 0; index < block.sets; index += 1)
+    rows.push({ weight: "", reps: "" });
+  return {
+    blockId: block.id,
+    categoryId: block.categoryId,
+    movementId: null,
+    rows,
+  };
 }
 
 function takeBlockId(ids: string[]): BlockId {
@@ -738,7 +873,8 @@ function snapshotDraft(draft: ManualBoard | null) {
 function parseDraft(value: unknown, program: Program): ManualBoard | null {
   if (!isRecord(value)) return null;
   const dayCount = value.dayCount;
-  if (dayCount !== 3 && dayCount !== 4 && dayCount !== 5 && dayCount !== 6) return null;
+  if (dayCount !== 3 && dayCount !== 4 && dayCount !== 5 && dayCount !== 6)
+    return null;
   const week = parseStoredWeek(
     { id: weekIdForDayCount(dayCount), dayCount, days: value.days },
     program,
@@ -785,7 +921,8 @@ function parsePlanBody(value: unknown, program: Program): PlanBody | null {
   if (!isRecord(value)) return null;
   const manual = value.placed === true || typeof value.dayCount !== "number";
   const week = parseStoredWeek(value.week, program, manual);
-  if (!week || !week.days.some((dayPlan) => dayPlan.blocks.length > 0)) return null;
+  if (!week || !week.days.some((dayPlan) => dayPlan.blocks.length > 0))
+    return null;
   if (manual && !placedSets(week)) return null;
   return { week };
 }
@@ -799,7 +936,11 @@ function placedSets(week: Week): boolean {
   return true;
 }
 
-function parseStoredWeek(value: unknown, program: Program, manual: boolean): Week | null {
+function parseStoredWeek(
+  value: unknown,
+  program: Program,
+  manual: boolean,
+): Week | null {
   if (!isRecord(value)) return null;
   const days = parseStoredDays(value.days, program, manual);
   if (!days) return null;
@@ -831,7 +972,11 @@ type StoredDayDraft = {
   readonly blocks: readonly StoredBlockDraft[];
 };
 
-function parseStoredDays(value: unknown, program: Program, manual: boolean): Day[] | null {
+function parseStoredDays(
+  value: unknown,
+  program: Program,
+  manual: boolean,
+): Day[] | null {
   if (!isUnknownList(value)) return null;
   const seen = new Set<string>();
   const days: StoredDayDraft[] = [];
@@ -844,7 +989,11 @@ function parseStoredDays(value: unknown, program: Program, manual: boolean): Day
   return assignBlockIds(days);
 }
 
-function parseStoredDay(value: unknown, program: Program, manual: boolean): StoredDayDraft | null {
+function parseStoredDay(
+  value: unknown,
+  program: Program,
+  manual: boolean,
+): StoredDayDraft | null {
   if (!isRecord(value)) return null;
   const id = value.id;
   const label = value.label;
@@ -855,7 +1004,11 @@ function parseStoredDay(value: unknown, program: Program, manual: boolean): Stor
   return { id, label, blocks };
 }
 
-function parseStoredBlocks(value: unknown, program: Program, manual: boolean): StoredBlockDraft[] | null {
+function parseStoredBlocks(
+  value: unknown,
+  program: Program,
+  manual: boolean,
+): StoredBlockDraft[] | null {
   if (!isUnknownList(value)) return null;
   const blocks: StoredBlockDraft[] = [];
   for (const item of value) {
@@ -879,9 +1032,15 @@ function parseStoredBlock(
   const found = category(program, { categoryId });
   if (!found) return null;
   const sets = item.sets;
-  if (typeof sets !== "number" || !Number.isInteger(sets) || sets < 1) return null;
+  if (typeof sets !== "number" || !Number.isInteger(sets) || sets < 1)
+    return null;
   if (manual && (sets < 2 || sets > 10)) return null;
-  return { categoryId, sets, id: readStoredBlockId(item), reps: readStoredReps(item.reps, found.reps) };
+  return {
+    categoryId,
+    sets,
+    id: readStoredBlockId(item),
+    reps: readStoredReps(item.reps, found.reps),
+  };
 }
 
 function assignBlockIds(days: readonly StoredDayDraft[]): Day[] {
@@ -904,10 +1063,20 @@ function assignBlockIds(days: readonly StoredDayDraft[]): Day[] {
     label: dayPlan.label,
     blocks: dayPlan.blocks.map((block) => {
       if (block.id && counts.get(block.id) === 1) {
-        return { id: block.id, categoryId: block.categoryId, sets: block.sets, reps: block.reps };
+        return {
+          id: block.id,
+          categoryId: block.categoryId,
+          sets: block.sets,
+          reps: block.reps,
+        };
       }
       const id = takeBlockId(assigned);
-      return { id, categoryId: block.categoryId, sets: block.sets, reps: block.reps };
+      return {
+        id,
+        categoryId: block.categoryId,
+        sets: block.sets,
+        reps: block.reps,
+      };
     }),
   }));
 }
@@ -926,12 +1095,23 @@ function readStoredReps(value: unknown, fallback: Range): Range {
   const low = value[0];
   const high = value[1];
   if (typeof low !== "number" || typeof high !== "number") return copy;
-  if (!Number.isInteger(low) || !Number.isInteger(high) || low < 1 || high > 99 || low > high) return copy;
+  if (
+    !Number.isInteger(low) ||
+    !Number.isInteger(high) ||
+    low < 1 ||
+    high > 99 ||
+    low > high
+  )
+    return copy;
   return [low, high];
 }
 
-function readBlockCategory(item: Record<string, unknown>, program: Program): CategoryId | "skip" | null {
-  if (typeof item.categoryId === "string") return resolveCategory(program, item.categoryId, null);
+function readBlockCategory(
+  item: Record<string, unknown>,
+  program: Program,
+): CategoryId | "skip" | null {
+  if (typeof item.categoryId === "string")
+    return resolveCategory(program, item.categoryId, null);
   if (typeof item.slotId !== "string") return null;
   const mapped = LEGACY_SLOT[item.slotId];
   if (!mapped) return "skip";
@@ -939,9 +1119,11 @@ function readBlockCategory(item: Record<string, unknown>, program: Program): Cat
 }
 
 function readRpLogId(value: unknown): string | undefined {
-  if (typeof value !== "string" || !/^[1-9][0-9]*$/.test(value)) return undefined;
+  if (typeof value !== "string" || !/^[1-9][0-9]*$/.test(value))
+    return undefined;
   const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed < 1 || String(parsed) !== value) return undefined;
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || String(parsed) !== value)
+    return undefined;
   return value;
 }
 
@@ -952,7 +1134,11 @@ function isTrainingDate(value: string): boolean {
   const month = Number(match[2]);
   const dayOfMonth = Number(match[3]);
   const date = new Date(Date.UTC(year, month - 1, dayOfMonth));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === dayOfMonth;
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === dayOfMonth
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

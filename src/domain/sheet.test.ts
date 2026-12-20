@@ -53,12 +53,16 @@ void test("the six day sheet builds one board and a second build matches it", ()
   assert.deepEqual(setsOf("legs_a"), [2, 2, 3, 2, 2, 4]);
   assert.deepEqual(setsOf("legs_b"), [2, 2, 3, 2, 2, 4]);
   const flat = first.days[0]?.blocks[0];
-  const found = flat ? category(program, { categoryId: flat.categoryId }) : null;
+  const found = flat
+    ? category(program, { categoryId: flat.categoryId })
+    : null;
   assert.deepEqual(flat?.reps, found?.reps);
 });
 
 void test("a bad sheet builds nothing", () => {
-  const chest = program.categories.find((item) => item.id === "chest_horizontal");
+  const chest = program.categories.find(
+    (item) => item.id === "chest_horizontal",
+  );
   if (!chest) throw new Error("chest");
   const firstDay = sixDaySheet.days[0];
   if (!firstDay) throw new Error("sheet day");
@@ -74,7 +78,9 @@ void test("a bad sheet builds nothing", () => {
   assert.equal(boardFromSheet(program, missing), null);
   const low: PlanSheet = {
     weekId: "six_day",
-    days: [{ dayId: firstDay.dayId, blocks: [{ categoryId: chest.id, sets: 1 }] }],
+    days: [
+      { dayId: firstDay.dayId, blocks: [{ categoryId: chest.id, sets: 1 }] },
+    ],
   };
   assert.equal(boardFromSheet(program, low), null);
   const repeated: PlanSheet = {

@@ -17,8 +17,17 @@ export default function MovementScreen() {
   const params = useLocalSearchParams<{ movementId?: string | string[] }>();
   const rawId = one(params.movementId);
   const movementId = isMovementId(rawId) ? rawId : null;
-  const { state, setMembership, movePhoto, removePhoto, preparePhoto, commitPhoto } = useTraining();
-  const movement = movementId ? (state.movements.find((item) => item.id === movementId) ?? null) : null;
+  const {
+    state,
+    setMembership,
+    movePhoto,
+    removePhoto,
+    preparePhoto,
+    commitPhoto,
+  } = useTraining();
+  const movement = movementId
+    ? (state.movements.find((item) => item.id === movementId) ?? null)
+    : null;
   const [photoError, setPhotoError] = useState(false);
   const [adding, setAdding] = useState(false);
 
@@ -35,9 +44,12 @@ export default function MovementScreen() {
     if (adding) return;
     setAdding(true);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) return;
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"] });
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+      });
       if (picked.canceled) return;
       const sourceUri = picked.assets[0]?.uri;
       if (!sourceUri) return;
@@ -73,7 +85,12 @@ export default function MovementScreen() {
       {state.gyms.length === 0 ? (
         <Stack gap="sm">
           <Text role="body">還沒有健身房</Text>
-          <BorderButton label="新增健身房" onPress={() => { router.push({ pathname: "/gyms" }); }} />
+          <BorderButton
+            label="新增健身房"
+            onPress={() => {
+              router.push({ pathname: "/gyms" });
+            }}
+          />
         </Stack>
       ) : (
         <PeerRow>
@@ -84,7 +101,13 @@ export default function MovementScreen() {
                 <Choice
                   label={gym.name}
                   selected={member}
-                  onPress={() => setMembership({ movementId: current.id, gymId: gym.id, member: !member })}
+                  onPress={() =>
+                    setMembership({
+                      movementId: current.id,
+                      gymId: gym.id,
+                      member: !member,
+                    })
+                  }
                   accessibilityLabel={gym.name}
                 />
               </PeerCell>
@@ -102,8 +125,20 @@ export default function MovementScreen() {
                 photoId={photoId}
                 showUp={index > 0}
                 showDown={index < current.photoIds.length - 1}
-                onUp={() => movePhoto({ movementId: current.id, photoId, direction: "up" })}
-                onDown={() => movePhoto({ movementId: current.id, photoId, direction: "down" })}
+                onUp={() =>
+                  movePhoto({
+                    movementId: current.id,
+                    photoId,
+                    direction: "up",
+                  })
+                }
+                onDown={() =>
+                  movePhoto({
+                    movementId: current.id,
+                    photoId,
+                    direction: "down",
+                  })
+                }
                 onDelete={() => void onDelete(photoId)}
               />
             </PeerCell>

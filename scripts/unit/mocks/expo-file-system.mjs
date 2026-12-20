@@ -4,7 +4,8 @@ const folders = new Set();
 function joinUri(parts) {
   return parts
     .map((part) => {
-      if (part && typeof part === "object" && "uri" in part) return String(part.uri).replace(/\/$/, "");
+      if (part && typeof part === "object" && "uri" in part)
+        return String(part.uri).replace(/\/$/, "");
       return String(part).replace(/\/$/, "");
     })
     .join("/");
@@ -43,7 +44,10 @@ export class File {
     files.delete(this.uri);
   }
   async write(bytes) {
-    files.set(this.uri, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    files.set(
+      this.uri,
+      bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
+    );
   }
   async copy(dest, options) {
     const source = files.get(this.uri);
@@ -81,7 +85,12 @@ export function resetFileSystem() {
 }
 
 export function putFile(uri, bytes) {
-  files.set(uri, bytes instanceof Uint8Array ? bytes : new TextEncoder().encode(String(bytes)));
+  files.set(
+    uri,
+    bytes instanceof Uint8Array
+      ? bytes
+      : new TextEncoder().encode(String(bytes)),
+  );
 }
 
 export function readFile(uri) {

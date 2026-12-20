@@ -31,7 +31,16 @@ export function PeerCell({ children }: { children?: ReactNode }) {
         alignItems: "stretch",
       }}
     >
-      <View style={{ flex: 1, alignSelf: "stretch", alignItems: "stretch", width: "100%" }}>{children}</View>
+      <View
+        style={{
+          flex: 1,
+          alignSelf: "stretch",
+          alignItems: "stretch",
+          width: "100%",
+        }}
+      >
+        {children}
+      </View>
     </View>
   );
 }
@@ -45,7 +54,10 @@ export function FillBoard({ children }: { children?: ReactNode }) {
   return (
     <View style={{ flex: 1, gap: space.sm, alignSelf: "stretch" }}>
       {rows.map((row, rowIndex) => (
-        <View key={rowIndex} style={{ flex: 1, flexDirection: "row", gap: space.sm }}>
+        <View
+          key={rowIndex}
+          style={{ flex: 1, flexDirection: "row", gap: space.sm }}
+        >
           {row.map((child, childIndex) => (
             <View key={childIndex} style={{ flex: 1, alignSelf: "stretch" }}>
               {child}

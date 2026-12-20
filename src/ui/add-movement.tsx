@@ -6,7 +6,13 @@ import { PrimaryButton } from "./screen";
 import { Stack } from "./stack";
 import { Text } from "./text";
 
-export function AddMovement({ categoryId, gymId }: { categoryId: CategoryId; gymId: GymId | null }) {
+export function AddMovement({
+  categoryId,
+  gymId,
+}: {
+  categoryId: CategoryId;
+  gymId: GymId | null;
+}) {
   const { addMovement } = useTraining();
   const [name, setName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -23,7 +29,12 @@ export function AddMovement({ categoryId, gymId }: { categoryId: CategoryId; gym
 
   return (
     <Stack gap="sm">
-      <Field value={name} onChangeText={setName} onSubmitEditing={submit} placeholder="請輸入動作名稱" />
+      <Field
+        value={name}
+        onChangeText={setName}
+        onSubmitEditing={submit}
+        placeholder="請輸入動作名稱"
+      />
       {message ? <Text role="body">{message}</Text> : null}
       <PrimaryButton label="加入" onPress={submit} />
     </Stack>

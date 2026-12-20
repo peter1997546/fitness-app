@@ -35,7 +35,10 @@ export function readRpManifest(reader: ByteReader): Uint8Array | null {
   return readNamed(reader, "manifest.json");
 }
 
-export function readRpPhoto(reader: ByteReader, fileName: string): Uint8Array | null {
+export function readRpPhoto(
+  reader: ByteReader,
+  fileName: string,
+): Uint8Array | null {
   return readNamed(reader, `photos/${fileName}`);
 }
 
@@ -43,7 +46,12 @@ function readNamed(reader: ByteReader, name: string): Uint8Array | null {
   const directory = locateDirectory(reader);
   if (!directory) return null;
   const entry = findEntry(reader, directory, name);
-  if (!entry || (entry.flags & 1) !== 0 || (entry.method !== 0 && entry.method !== 8)) return null;
+  if (
+    !entry ||
+    (entry.flags & 1) !== 0 ||
+    (entry.method !== 0 && entry.method !== 8)
+  )
+    return null;
   return readPayload(reader, entry);
 }
 
@@ -63,7 +71,12 @@ function locateDirectory(reader: ByteReader): Directory | null {
   return null;
 }
 
-function directoryFromEocd(reader: ByteReader, tail: Uint8Array, index: number, tailOffset: number): Directory | null {
+function directoryFromEocd(
+  reader: ByteReader,
+  tail: Uint8Array,
+  index: number,
+  tailOffset: number,
+): Directory | null {
   const entries = u16(tail, index + 10);
   const size = u32(tail, index + 12);
   const offset = u32(tail, index + 16);
@@ -96,7 +109,11 @@ function readZip64(reader: ByteReader, eocdOffset: number): Directory | null {
   return { offset, size, count };
 }
 
-function findEntry(reader: ByteReader, directory: Directory, name: string): Entry | null {
+function findEntry(
+  reader: ByteReader,
+  directory: Directory,
+  name: string,
+): Entry | null {
   const central = readAt(reader, directory.offset, directory.size);
   if (!central) return null;
   let cursor = 0;
@@ -127,19 +144,28 @@ function findEntry(reader: ByteReader, directory: Directory, name: string): Entr
     const extraStart = nameStart + nameLength;
     const next = extraStart + extraLength + commentLength;
     if (next > central.length) return null;
-    const needsZip64 = compressedSize === SENTINEL32 || uncompressedSize === SENTINEL32 || localOffset === SENTINEL32;
+    const needsZip64 =
+      compressedSize === SENTINEL32 ||
+      uncompressedSize === SENTINEL32 ||
+      localOffset === SENTINEL32;
     if (needsZip64) {
-      const extra = zip64Sizes(central.subarray(extraStart, extraStart + extraLength), {
-        uncompressed: uncompressedSize === SENTINEL32,
-        compressed: compressedSize === SENTINEL32,
-        offset: localOffset === SENTINEL32,
-      });
+      const extra = zip64Sizes(
+        central.subarray(extraStart, extraStart + extraLength),
+        {
+          uncompressed: uncompressedSize === SENTINEL32,
+          compressed: compressedSize === SENTINEL32,
+          offset: localOffset === SENTINEL32,
+        },
+      );
       if (!extra) return null;
-      if (extra.uncompressed !== undefined) uncompressedSize = extra.uncompressed;
+      if (extra.uncompressed !== undefined)
+        uncompressedSize = extra.uncompressed;
       if (extra.compressed !== undefined) compressedSize = extra.compressed;
       if (extra.offset !== undefined) localOffset = extra.offset;
     }
-    const entryName = text.decode(central.subarray(nameStart, nameStart + nameLength));
+    const entryName = text.decode(
+      central.subarray(nameStart, nameStart + nameLength),
+    );
     if (entryName === name) {
       return { method, flags, compressedSize, uncompressedSize, localOffset };
     }
@@ -163,7 +189,11 @@ function zip64Sizes(
     if (end > extra.length) return null;
     if (id === ZIP64_EXTRA_ID) {
       let point = start;
-      const sizes: { uncompressed?: number; compressed?: number; offset?: number } = {};
+      const sizes: {
+        uncompressed?: number;
+        compressed?: number;
+        offset?: number;
+      } = {};
       if (need.uncompressed) {
         const value = u64(extra, point);
         if (value === null) return null;
@@ -196,7 +226,11 @@ function readPayload(reader: ByteReader, entry: Entry): Uint8Array | null {
   const nameLength = u16(header, 26);
   const extraLength = u16(header, 28);
   if (nameLength === null || extraLength === null) return null;
-  const payload = readAt(reader, entry.localOffset + 30 + nameLength + extraLength, entry.compressedSize);
+  const payload = readAt(
+    reader,
+    entry.localOffset + 30 + nameLength + extraLength,
+    entry.compressedSize,
+  );
   if (!payload) return null;
   if (entry.method === 0) {
     if (payload.length !== entry.uncompressedSize) return null;
@@ -211,9 +245,20 @@ function readPayload(reader: ByteReader, entry: Entry): Uint8Array | null {
   }
 }
 
-function readAt(reader: ByteReader, offset: number, length: number): Uint8Array | null {
-  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length)) return null;
-  if (offset < 0 || length < 0 || offset > reader.size || length > reader.size - offset) return null;
+function readAt(
+  reader: ByteReader,
+  offset: number,
+  length: number,
+): Uint8Array | null {
+  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length))
+    return null;
+  if (
+    offset < 0 ||
+    length < 0 ||
+    offset > reader.size ||
+    length > reader.size - offset
+  )
+    return null;
   const bytes = reader.read(offset, length);
   if (bytes.length !== length) return null;
   return bytes;
@@ -221,17 +266,29 @@ function readAt(reader: ByteReader, offset: number, length: number): Uint8Array 
 
 function u16(bytes: Uint8Array, offset: number): number | null {
   if (offset < 0 || offset + 2 > bytes.length) return null;
-  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(offset, true);
+  return new DataView(
+    bytes.buffer,
+    bytes.byteOffset,
+    bytes.byteLength,
+  ).getUint16(offset, true);
 }
 
 function u32(bytes: Uint8Array, offset: number): number | null {
   if (offset < 0 || offset + 4 > bytes.length) return null;
-  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(offset, true);
+  return new DataView(
+    bytes.buffer,
+    bytes.byteOffset,
+    bytes.byteLength,
+  ).getUint32(offset, true);
 }
 
 function u64(bytes: Uint8Array, offset: number): number | null {
   if (offset < 0 || offset + 8 > bytes.length) return null;
-  const value = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getBigUint64(offset, true);
+  const value = new DataView(
+    bytes.buffer,
+    bytes.byteOffset,
+    bytes.byteLength,
+  ).getBigUint64(offset, true);
   if (value > BigInt(Number.MAX_SAFE_INTEGER)) return null;
   return Number(value);
 }

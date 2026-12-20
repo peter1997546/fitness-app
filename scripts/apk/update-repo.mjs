@@ -22,15 +22,22 @@ function fail(message) {
 function git(args, allowFailure) {
   const result = spawnSync("git", args, { cwd: repoRoot, encoding: "utf8" });
   if (result.error) {
-    const message = result.error.code === "ENOENT"
-      ? "git was not found on PATH."
-      : result.error.message;
+    const message =
+      result.error.code === "ENOENT"
+        ? "git was not found on PATH."
+        : result.error.message;
     if (allowFailure) return { ok: false, stdout: "", stderr: message };
     fail(message);
   }
   const ok = result.status === 0;
   if (!ok && !allowFailure) {
-    fail((result.stderr || result.stdout || `git ${args.join(" ")} failed.`).trim());
+    fail(
+      (
+        result.stderr ||
+        result.stdout ||
+        `git ${args.join(" ")} failed.`
+      ).trim(),
+    );
   }
   return {
     ok,
@@ -42,22 +49,37 @@ function git(args, allowFailure) {
 function readFacts() {
   const inside = git(["rev-parse", "--is-inside-work-tree"], true);
   if (!inside.ok || inside.stdout.trim() !== "true") {
-    return { isRepo: false, detail: (inside.stderr || "not a git repository").trim() };
+    return {
+      isRepo: false,
+      detail: (inside.stderr || "not a git repository").trim(),
+    };
   }
-  const branch = git(["rev-parse", "--abbrev-ref", "HEAD"], false).stdout.trim();
+  const branch = git(
+    ["rev-parse", "--abbrev-ref", "HEAD"],
+    false,
+  ).stdout.trim();
   const detached = branch === "HEAD";
   const head = detached
     ? git(["rev-parse", "--short", "HEAD"], false).stdout.trim()
     : branch;
   const dirtyPorcelain = git(["status", "--porcelain"], false).stdout;
-  const upstreamResult = git(["rev-parse", "--abbrev-ref", "@{upstream}"], true);
+  const upstreamResult = git(
+    ["rev-parse", "--abbrev-ref", "@{upstream}"],
+    true,
+  );
   const upstream = upstreamResult.ok ? upstreamResult.stdout.trim() : null;
   let ahead = null;
   let behind = null;
   if (upstream) {
-    const counts = git(["rev-list", "--left-right", "--count", "HEAD...@{upstream}"], false);
+    const counts = git(
+      ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
+      false,
+    );
     const parsed = parseAheadBehind(counts.stdout);
-    if (!parsed) fail(`Could not read ahead and behind counts from ${counts.stdout.trim()}.`);
+    if (!parsed)
+      fail(
+        `Could not read ahead and behind counts from ${counts.stdout.trim()}.`,
+      );
     ahead = parsed.ahead;
     behind = parsed.behind;
   }
@@ -99,6 +121,7 @@ function main() {
   }
 }
 
-const calledDirectly = process.argv[1]
-  && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const calledDirectly =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (calledDirectly) main();

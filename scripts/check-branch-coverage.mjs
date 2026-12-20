@@ -65,7 +65,9 @@ function measureBranchCoverage() {
     );
     const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
     if (result.status !== 0) {
-      throw new Error(output.trim() || `branch coverage run exited ${result.status}`);
+      throw new Error(
+        output.trim() || `branch coverage run exited ${result.status}`,
+      );
     }
     const summaryPath = path.join(reportsDir, "coverage-summary.json");
     if (!fs.existsSync(summaryPath)) {
@@ -78,11 +80,15 @@ function measureBranchCoverage() {
 }
 
 function printReport(report, baseline) {
-  const before = baseline ? branchPercent(baseline.covered, baseline.total) : null;
+  const before = baseline
+    ? branchPercent(baseline.covered, baseline.total)
+    : null;
   const delta = before === null ? "baseline" : report.branches - before;
   console.log("covered\ttotal\tbranches\tbaseline\tdelta");
   console.log(
-    [report.covered, report.total, report.branches, before ?? "-", delta].join("\t"),
+    [report.covered, report.total, report.branches, before ?? "-", delta].join(
+      "\t",
+    ),
   );
 }
 
@@ -110,7 +116,9 @@ function main(argv) {
   console.log("check:branch-coverage gates pass");
 }
 
-const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invoked =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
   try {
     main(process.argv.slice(2));

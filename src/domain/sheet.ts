@@ -15,18 +15,25 @@ export type PlanSheet = {
   readonly weekId: WeekId;
   readonly days: readonly {
     readonly dayId: DayId;
-    readonly blocks: readonly { readonly categoryId: CategoryId; readonly sets: number }[];
+    readonly blocks: readonly {
+      readonly categoryId: CategoryId;
+      readonly sets: number;
+    }[];
   }[];
 };
 
-export function boardFromSheet(program: Program, sheet: PlanSheet): ManualBoard | null {
+export function boardFromSheet(
+  program: Program,
+  sheet: PlanSheet,
+): ManualBoard | null {
   const catalog = program.weeks.find((item) => item.id === sheet.weekId);
   if (!catalog) return null;
   const seen = new Set<string>();
   for (const listed of sheet.days) {
     if (seen.has(listed.dayId)) return null;
     seen.add(listed.dayId);
-    if (!catalog.days.some((dayPlan) => dayPlan.id === listed.dayId)) return null;
+    if (!catalog.days.some((dayPlan) => dayPlan.id === listed.dayId))
+      return null;
   }
   const ids: string[] = [];
   const days = [];
@@ -36,7 +43,12 @@ export function boardFromSheet(program: Program, sheet: PlanSheet): ManualBoard 
     for (const row of listed?.blocks ?? []) {
       const found = category(program, { categoryId: row.categoryId });
       if (!found) return null;
-      if (!Number.isInteger(row.sets) || row.sets < MANUAL_SETS.min || row.sets > MANUAL_SETS.max) return null;
+      if (
+        !Number.isInteger(row.sets) ||
+        row.sets < MANUAL_SETS.min ||
+        row.sets > MANUAL_SETS.max
+      )
+        return null;
       const id = nextBlockId(ids);
       ids.push(id);
       const reps: Range = [found.reps[0], found.reps[1]];
@@ -63,7 +75,10 @@ function dayBlocks(
 ): PlanSheet["days"][number] {
   return {
     dayId: dayId(id),
-    blocks: rows.map(([name, sets]) => ({ categoryId: categoryId(name), sets })),
+    blocks: rows.map(([name, sets]) => ({
+      categoryId: categoryId(name),
+      sets,
+    })),
   };
 }
 

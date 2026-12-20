@@ -36,9 +36,7 @@
       "controlCount": 13,
       "undersized44Count": 0,
       "occludedControlCount": 0,
-      "dockBottomGaps": [
-        64
-      ]
+      "dockBottomGaps": [64]
     },
     {
       "name": "manual-review",
@@ -49,10 +47,7 @@
       "controlCount": 4,
       "undersized44Count": 0,
       "occludedControlCount": 0,
-      "dockBottomGaps": [
-        64,
-        64
-      ]
+      "dockBottomGaps": [64, 64]
     },
     {
       "name": "home-plan",
@@ -96,9 +91,7 @@
       "controlCount": 10,
       "undersized44Count": 0,
       "occludedControlCount": 0,
-      "dockBottomGaps": [
-        64
-      ]
+      "dockBottomGaps": [64]
     },
     {
       "name": "library-regions",
@@ -131,9 +124,7 @@
       "controlCount": 8,
       "undersized44Count": 0,
       "occludedControlCount": 0,
-      "dockBottomGaps": [
-        64
-      ]
+      "dockBottomGaps": [64]
     },
     {
       "name": "gyms-empty",
@@ -188,9 +179,7 @@
       "controlCount": 13,
       "undersized44Count": 0,
       "occludedControlCount": 0,
-      "dockBottomGaps": [
-        64
-      ]
+      "dockBottomGaps": [64]
     },
     {
       "name": "manual-review",
@@ -201,10 +190,7 @@
       "controlCount": 4,
       "undersized44Count": 0,
       "occludedControlCount": 0,
-      "dockBottomGaps": [
-        64,
-        64
-      ]
+      "dockBottomGaps": [64, 64]
     },
     {
       "name": "home-plan",
@@ -248,9 +234,7 @@
       "controlCount": 10,
       "undersized44Count": 0,
       "occludedControlCount": 0,
-      "dockBottomGaps": [
-        64
-      ]
+      "dockBottomGaps": [64]
     },
     {
       "name": "library-regions",
@@ -283,9 +267,7 @@
       "controlCount": 8,
       "undersized44Count": 0,
       "occludedControlCount": 0,
-      "dockBottomGaps": [
-        64
-      ]
+      "dockBottomGaps": [64]
     },
     {
       "name": "gyms-empty",

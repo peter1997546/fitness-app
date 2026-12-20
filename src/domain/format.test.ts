@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatPeak, formatReps, formatRest, formatRir, formatTrainingDate } from "./format";
+import {
+  formatPeak,
+  formatReps,
+  formatRest,
+  formatRir,
+  formatTrainingDate,
+} from "./format";
 
 void test("rest uses minutes only when both ends are whole minutes", () => {
   assert.equal(formatRest([120, 180]), "休息 2 到 3 分鐘");

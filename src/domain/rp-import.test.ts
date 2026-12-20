@@ -4,8 +4,20 @@ import { programSource } from "../data/program";
 import { formatTrainingDate } from "./format";
 import { addGym, moveInRank, setMembership } from "./gym";
 import { placedWeek } from "./placed-week";
-import { isCategoryId, isMovementId, loadProgram, type CategoryId, type MovementId } from "./program";
-import { parseRpManifest, planRpImport, rpImportCounts, type RpImportPlan, type RpManifest } from "./rp-import";
+import {
+  isCategoryId,
+  isMovementId,
+  loadProgram,
+  type CategoryId,
+  type MovementId,
+} from "./program";
+import {
+  parseRpManifest,
+  planRpImport,
+  rpImportCounts,
+  type RpImportPlan,
+  type RpManifest,
+} from "./rp-import";
 import {
   addPhoto,
   addMovement,
@@ -33,7 +45,16 @@ function backup(
   gyms: readonly unknown[] = [],
   logs: readonly unknown[] = [],
 ): unknown {
-  return { format: 1, exercises, gyms, program: [], slots: [], logs, ranks: [], savedPrograms: [] };
+  return {
+    format: 1,
+    exercises,
+    gyms,
+    program: [],
+    slots: [],
+    logs,
+    ranks: [],
+    savedPrograms: [],
+  };
 }
 
 function exercise(input: {
@@ -67,7 +88,10 @@ function manifestFrom(raw: unknown): RpManifest {
   return manifest;
 }
 
-function plan(raw: unknown, state: AppState = initialState(program)): RpImportPlan {
+function plan(
+  raw: unknown,
+  state: AppState = initialState(program),
+): RpImportPlan {
   return planRpImport(program, state, manifestFrom(raw));
 }
 
@@ -132,7 +156,10 @@ void test("a front_delts tag with front 1000 and triceps 500 lands on front_delt
       }),
     ]),
   );
-  assert.equal(movementFor(planned.state, "press")?.categoryId, "front_delt_press");
+  assert.equal(
+    movementFor(planned.state, "press")?.categoryId,
+    "front_delt_press",
+  );
   assert.equal(movementFor(planned.state, "wrong"), undefined);
   assert.deepEqual(
     planned.skipped.find((item) => item.name === "錯的肩"),
@@ -161,7 +188,10 @@ void test("quads credits pick squat or isolation from the full signature", () =>
     ]),
   );
   assert.equal(movementFor(planned.state, "squat")?.categoryId, "quad_squat");
-  assert.equal(movementFor(planned.state, "extension")?.categoryId, "quad_isolation");
+  assert.equal(
+    movementFor(planned.state, "extension")?.categoryId,
+    "quad_isolation",
+  );
 });
 
 void test("hip hinge and glute compound both land on glute_compound as two movements", () => {
@@ -180,9 +210,18 @@ void test("hip hinge and glute compound both land on glute_compound as two movem
       }),
     ]),
   );
-  assert.equal(movementFor(planned.state, "hinge")?.categoryId, "glute_compound");
-  assert.equal(movementFor(planned.state, "glute")?.categoryId, "glute_compound");
-  assert.notEqual(movementFor(planned.state, "hinge")?.id, movementFor(planned.state, "glute")?.id);
+  assert.equal(
+    movementFor(planned.state, "hinge")?.categoryId,
+    "glute_compound",
+  );
+  assert.equal(
+    movementFor(planned.state, "glute")?.categoryId,
+    "glute_compound",
+  );
+  assert.notEqual(
+    movementFor(planned.state, "hinge")?.id,
+    movementFor(planned.state, "glute")?.id,
+  );
   assert.equal(planned.state.movements.length, before.movements.length + 2);
 });
 
@@ -258,13 +297,23 @@ void test("a name longer than 40 characters is kept and a blank name is empty_na
   assert.deepEqual(planned.skipped, [{ name: "   ", reason: "empty_name" }]);
   assert.equal(movementFor(planned.state, "first")?.name, first);
   assert.equal(movementFor(planned.state, "second")?.name, second);
-  assert.notEqual(movementFor(planned.state, "first")?.id, movementFor(planned.state, "second")?.id);
+  assert.notEqual(
+    movementFor(planned.state, "first")?.id,
+    movementFor(planned.state, "second")?.id,
+  );
   assert.equal(movementFor(planned.state, "padded")?.name, "拉".repeat(41));
   assert.equal(planned.state.movements.length, before.movements.length + 3);
 });
 
 void test("running the plan twice does not add a second movement or a second link", () => {
-  const raw = backup([exercise({ id: "press", name: "自訂平推", tags: [chestPress], credits: chestCredits })]);
+  const raw = backup([
+    exercise({
+      id: "press",
+      name: "自訂平推",
+      tags: [chestPress],
+      credits: chestCredits,
+    }),
+  ]);
   const manifest = manifestFrom(raw);
   const before = initialState(program);
   const first = planRpImport(program, before, manifest);
@@ -306,7 +355,10 @@ void test("a seed with the same trimmed name and category gets the link", () => 
   assert.equal(planned.state.movements.length, before.movements.length);
   assert.equal(movementFor(planned.state, "rp_bench")?.id, "barbell_bench");
   assert.equal(movementFor(planned.state, "rp_bench")?.name, "槓鈴臥推");
-  assert.equal(movementFor(planned.state, "rp_bench")?.categoryId, "chest_horizontal");
+  assert.equal(
+    movementFor(planned.state, "rp_bench")?.categoryId,
+    "chest_horizontal",
+  );
   assert.equal(rpImportCounts(before, planned.state).movementCount, 1);
   assert.equal(rpImportCounts(before, planned.state).gymCount, 0);
 });
@@ -338,7 +390,9 @@ void test("a deprecated gym does not add membership and a long gym name is kept"
   const longGym = planned.state.gyms.find((item) => item.name === longName);
   assert.ok(longGym);
   assert.deepEqual(movementFor(planned.state, "press")?.gymIds, [longGym.id]);
-  assert.deepEqual(planned.gymsSkipped, [{ name: "   ", reason: "empty_name" }]);
+  assert.deepEqual(planned.gymsSkipped, [
+    { name: "   ", reason: "empty_name" },
+  ]);
   assert.equal(planned.state.gyms.length, before.gyms.length + 2);
   assert.equal(planned.state.gyms[0]?.name, "北館");
   assert.equal(rpImportCounts(before, planned.state).gymCount, 2);
@@ -382,7 +436,11 @@ void test("a new membership is appended to an existing rank", () => {
     member: true,
   });
   if (!joined.ok) throw new Error(joined.reason);
-  const added = addMovement(program, joined.state, { categoryId, name: "乙", gymId: addedGym.gymId });
+  const added = addMovement(program, joined.state, {
+    categoryId,
+    name: "乙",
+    gymId: addedGym.gymId,
+  });
   if (!added.ok) throw new Error(added.reason);
   const up = moveInRank(added.state, {
     gymId: addedGym.gymId,
@@ -445,16 +503,35 @@ void test("photo names stay in sort order and an existing photo list is left emp
   if (!drafted.ok) throw new Error(drafted.reason);
   const second = planRpImport(program, drafted.state, manifest);
   assert.deepEqual(second.photos[0]?.fileNames, []);
-  assert.equal(second.state.movements.find((item) => item.id === movement.id)?.photoIds.length, 1);
+  assert.equal(
+    second.state.movements.find((item) => item.id === movement.id)?.photoIds
+      .length,
+    1,
+  );
 });
 
 void test("the other preset rows and the remaining categorized rows stay on the table", () => {
-  const presets: readonly { muscleId: string; credits: readonly { muscleId: string; milli: number }[]; categoryId: string }[] =
-    [
-      { muscleId: "biceps", credits: [{ muscleId: "biceps", milli: 1000 }], categoryId: "biceps_isolation" },
-      { muscleId: "side_delts", credits: [{ muscleId: "side_delts", milli: 1000 }], categoryId: "side_delt_isolation" },
-      { muscleId: "rear_delts", credits: [{ muscleId: "rear_delts", milli: 1000 }], categoryId: "rear_delt_isolation" },
-    ];
+  const presets: readonly {
+    muscleId: string;
+    credits: readonly { muscleId: string; milli: number }[];
+    categoryId: string;
+  }[] = [
+    {
+      muscleId: "biceps",
+      credits: [{ muscleId: "biceps", milli: 1000 }],
+      categoryId: "biceps_isolation",
+    },
+    {
+      muscleId: "side_delts",
+      credits: [{ muscleId: "side_delts", milli: 1000 }],
+      categoryId: "side_delt_isolation",
+    },
+    {
+      muscleId: "rear_delts",
+      credits: [{ muscleId: "rear_delts", milli: 1000 }],
+      categoryId: "rear_delt_isolation",
+    },
+  ];
   for (const preset of presets) {
     const planned = plan(
       backup([
@@ -466,18 +543,57 @@ void test("the other preset rows and the remaining categorized rows stay on the 
         }),
       ]),
     );
-    assert.equal(movementFor(planned.state, preset.muscleId)?.categoryId, preset.categoryId);
+    assert.equal(
+      movementFor(planned.state, preset.muscleId)?.categoryId,
+      preset.categoryId,
+    );
   }
-  const rows: readonly { muscleId: string; categoryId: string; destination: string }[] = [
-    { muscleId: "chest", categoryId: "incline_press", destination: "chest_incline" },
-    { muscleId: "chest", categoryId: "isolation", destination: "chest_isolation" },
-    { muscleId: "back", categoryId: "vertical_pull", destination: "lat_vertical" },
-    { muscleId: "back", categoryId: "horizontal_pull", destination: "mid_back_row" },
-    { muscleId: "hamstrings", categoryId: "knee_flexion", destination: "hamstring_isolation" },
+  const rows: readonly {
+    muscleId: string;
+    categoryId: string;
+    destination: string;
+  }[] = [
+    {
+      muscleId: "chest",
+      categoryId: "incline_press",
+      destination: "chest_incline",
+    },
+    {
+      muscleId: "chest",
+      categoryId: "isolation",
+      destination: "chest_isolation",
+    },
+    {
+      muscleId: "back",
+      categoryId: "vertical_pull",
+      destination: "lat_vertical",
+    },
+    {
+      muscleId: "back",
+      categoryId: "horizontal_pull",
+      destination: "mid_back_row",
+    },
+    {
+      muscleId: "hamstrings",
+      categoryId: "knee_flexion",
+      destination: "hamstring_isolation",
+    },
     { muscleId: "glutes", categoryId: "lunge", destination: "glute_lunge" },
-    { muscleId: "glutes", categoryId: "hip_thrust", destination: "glute_isolation" },
-    { muscleId: "triceps", categoryId: "horizontal_extension", destination: "triceps_pushdown" },
-    { muscleId: "triceps", categoryId: "overhead_extension", destination: "triceps_overhead" },
+    {
+      muscleId: "glutes",
+      categoryId: "hip_thrust",
+      destination: "glute_isolation",
+    },
+    {
+      muscleId: "triceps",
+      categoryId: "horizontal_extension",
+      destination: "triceps_pushdown",
+    },
+    {
+      muscleId: "triceps",
+      categoryId: "overhead_extension",
+      destination: "triceps_overhead",
+    },
   ];
   for (const row of rows) {
     const planned = plan(
@@ -489,7 +605,10 @@ void test("the other preset rows and the remaining categorized rows stay on the 
         }),
       ]),
     );
-    assert.equal(movementFor(planned.state, row.destination)?.categoryId, row.destination);
+    assert.equal(
+      movementFor(planned.state, row.destination)?.categoryId,
+      row.destination,
+    );
   }
 });
 
@@ -637,7 +756,9 @@ void test("a later log wins over an earlier one and an undated log does not", ()
           rowId: 1,
           exerciseId: "press",
           recordedAt: null,
-          sets: [{ setIndex: 1, reps: 12, weightHundredths: 10000, unit: "kg" }],
+          sets: [
+            { setIndex: 1, reps: 12, weightHundredths: 10000, unit: "kg" },
+          ],
         },
         {
           rowId: 3,
@@ -707,7 +828,9 @@ void test("100.00 lb shows as weight 45.36", () => {
   const movement = movementFor(planned.state, "press");
   if (!movement) throw new Error("movement");
   assert.equal(planned.state.visits[0]?.slots[0]?.rows[0]?.weight, "45.36");
-  assert.deepEqual(movementProgress(planned.state, movement.id)?.sets, [{ index: 0, weight: 45.36, reps: 8 }]);
+  assert.deepEqual(movementProgress(planned.state, movement.id)?.sets, [
+    { index: 0, weight: 45.36, reps: 8 },
+  ]);
 });
 
 void test("a legacy log with top-level reps and weight is set 1", () => {
@@ -728,8 +851,12 @@ void test("a legacy log with top-level reps and weight is set 1", () => {
   );
   const movement = movementFor(planned.state, "press");
   if (!movement) throw new Error("movement");
-  assert.deepEqual(planned.state.visits[0]?.slots[0]?.rows, [{ weight: "80", reps: "8" }]);
-  assert.deepEqual(movementProgress(planned.state, movement.id)?.sets, [{ index: 0, weight: 80, reps: 8 }]);
+  assert.deepEqual(planned.state.visits[0]?.slots[0]?.rows, [
+    { weight: "80", reps: "8" },
+  ]);
+  assert.deepEqual(movementProgress(planned.state, movement.id)?.sets, [
+    { index: 0, weight: 80, reps: 8 },
+  ]);
 });
 
 void test("set indexes 1 and 3 leave index 1 empty", () => {
@@ -779,7 +906,10 @@ void test("a log for an unmapped exercise adds no visit", () => {
     ),
   );
   assert.equal(planned.state.visits.length, 0);
-  assert.equal(planned.skipped.find((item) => item.name === "對不上")?.reason, "unmapped");
+  assert.equal(
+    planned.skipped.find((item) => item.name === "對不上")?.reason,
+    "unmapped",
+  );
 });
 
 void test("a manifest with no logs key still imports the exercise", () => {
@@ -844,14 +974,22 @@ void test("a history visit with more sets than a block round-trips and does not 
   assert.equal(again.state.visits.length, roundTrip.visits.length);
   assert.equal(rpImportCounts(roundTrip, again.state).logCount, 0);
   const stored: unknown = JSON.parse(JSON.stringify(toSnapshot(planned.state)));
-  if (!isRecord(stored) || !isUnknownList(stored.visits) || !isRecord(stored.visits[0])) throw new Error("snapshot");
+  if (
+    !isRecord(stored) ||
+    !isUnknownList(stored.visits) ||
+    !isRecord(stored.visits[0])
+  )
+    throw new Error("snapshot");
   assert.equal(stored.visits[0].rpLogId, "6");
   stored.visits[0].rpLogId = "nope";
   const broken = parseSnapshot(stored, program);
   assert.equal(broken.visits[0]?.rpLogId, undefined);
   assert.deepEqual(movementProgress(broken, movement.id), peak);
   delete stored.visits[0].rpLogId;
-  assert.deepEqual(movementProgress(parseSnapshot(stored, program), movement.id), peak);
+  assert.deepEqual(
+    movementProgress(parseSnapshot(stored, program), movement.id),
+    peak,
+  );
 });
 
 void test("two stored visits that share one rp log id keep the first", () => {
@@ -870,7 +1008,12 @@ void test("two stored visits that share one rp log id keep the first", () => {
     ),
   );
   const stored: unknown = JSON.parse(JSON.stringify(toSnapshot(planned.state)));
-  if (!isRecord(stored) || !isUnknownList(stored.visits) || !isRecord(stored.visits[0])) throw new Error("snapshot");
+  if (
+    !isRecord(stored) ||
+    !isUnknownList(stored.visits) ||
+    !isRecord(stored.visits[0])
+  )
+    throw new Error("snapshot");
   stored.visits = [stored.visits[0], { ...stored.visits[0], id: "visit_2" }];
   const parsed = parseSnapshot(stored, program);
   assert.equal(parsed.visits.length, 1);
@@ -901,7 +1044,9 @@ void test("findVisit for an adopted day does not return the history visit", () =
             rowId: 5,
             exerciseId: "press",
             recordedAt,
-            sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
+            sets: [
+              { setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" },
+            ],
           },
         ],
       ),
@@ -911,19 +1056,39 @@ void test("findVisit for an adopted day does not return the history visit", () =
   const movement = movementFor(planned.state, "press");
   if (!movement) throw new Error("movement");
   assert.equal(history?.id, "visit_2");
-  assert.deepEqual(peakBefore(planned.state, { movementId: movement.id, excludingVisitId: opened.visitId }), [
-    { index: 0, weight: 80, reps: 8 },
-  ]);
-  assert.equal(findVisit(planned.state, { dayId: upper.id, today: localDay(recordedAt) }), null);
-  assert.equal(findVisit(planned.state, { dayId: upper.id, today: "2026-12-04" })?.id, opened.visitId);
-  const blockIds = week.days.flatMap((day) => day.blocks.map((block) => block.id));
+  assert.deepEqual(
+    peakBefore(planned.state, {
+      movementId: movement.id,
+      excludingVisitId: opened.visitId,
+    }),
+    [{ index: 0, weight: 80, reps: 8 }],
+  );
+  assert.equal(
+    findVisit(planned.state, { dayId: upper.id, today: localDay(recordedAt) }),
+    null,
+  );
+  assert.equal(
+    findVisit(planned.state, { dayId: upper.id, today: "2026-12-04" })?.id,
+    opened.visitId,
+  );
+  const blockIds = week.days.flatMap((day) =>
+    day.blocks.map((block) => block.id),
+  );
   const historyBlockId = history.slots[0]?.blockId;
   if (!historyBlockId) throw new Error("history block");
   assert.equal(blockIds.includes(historyBlockId), false);
 });
 
 void test("removing a linked movement drops that rp link", () => {
-  const planned = plan(backup([exercise({ id: "hinge", name: "髖鉸鏈", tags: [{ muscleId: "hamstrings", categoryId: "hip_hinge" }] })]));
+  const planned = plan(
+    backup([
+      exercise({
+        id: "hinge",
+        name: "髖鉸鏈",
+        tags: [{ muscleId: "hamstrings", categoryId: "hip_hinge" }],
+      }),
+    ]),
+  );
   const movement = movementFor(planned.state, "hinge");
   if (!movement) throw new Error("movement");
   const removed = removeMovement(planned.state, { movementId: movement.id });

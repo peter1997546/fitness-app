@@ -12,7 +12,8 @@ function walkTs(dir, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walkTs(full, acc);
-    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) acc.push(full);
+    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx"))
+      acc.push(full);
   }
   return acc;
 }
@@ -51,7 +52,10 @@ function coverageEnv(extra = {}) {
 }
 
 function runCoverage(args, env = {}) {
-  const lcovPath = path.join(os.tmpdir(), `coverage-${process.pid}-${Date.now()}.lcov`);
+  const lcovPath = path.join(
+    os.tmpdir(),
+    `coverage-${process.pid}-${Date.now()}.lcov`,
+  );
   const result = spawnSync(
     process.execPath,
     [
@@ -88,12 +92,21 @@ function testFiles() {
 
 function loadFileFunctions(rel) {
   const files = runCoverage(
-    ["--import", "./scripts/unit/register.mjs", "--import", "tsx", "--test", "scripts/coverage-load-file.mjs"],
+    [
+      "--import",
+      "./scripts/unit/register.mjs",
+      "--import",
+      "tsx",
+      "--test",
+      "scripts/coverage-load-file.mjs",
+    ],
     {
       COVERAGE_LOAD_FILE: pathToFileURL(path.join(repoRoot, rel)).href,
     },
   );
-  const match = files.find((file) => file.path === rel || file.path.endsWith(`/${rel}`));
+  const match = files.find(
+    (file) => file.path === rel || file.path.endsWith(`/${rel}`),
+  );
   if (!match || match.total <= 0) {
     throw new Error(`${rel} produced no function coverage`);
   }
@@ -118,7 +131,12 @@ export function measureCoverage(gates = loadGates()) {
   const byPath = new Map();
   for (const file of measured) {
     const rel = file.path.replace(/\\/g, "/");
-    if (!rel.startsWith("src/") || rel.endsWith(".test.ts") || rel.endsWith(".test.tsx")) continue;
+    if (
+      !rel.startsWith("src/") ||
+      rel.endsWith(".test.ts") ||
+      rel.endsWith(".test.tsx")
+    )
+      continue;
     byPath.set(rel, { path: rel, covered: file.covered, total: file.total });
   }
 

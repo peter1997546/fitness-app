@@ -1,22 +1,22 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 
-const TOKEN_FILE = 'src/ui/tokens.ts';
+const TOKEN_FILE = "src/ui/tokens.ts";
 
-const SIDES = ['Top', 'Bottom', 'Left', 'Right', 'Horizontal', 'Vertical'];
+const SIDES = ["Top", "Bottom", "Left", "Right", "Horizontal", "Vertical"];
 
-const BOX = ['padding', 'margin', 'gap', 'rowGap', 'columnGap'];
+const BOX = ["padding", "margin", "gap", "rowGap", "columnGap"];
 
 const PLAIN = [
-  'fontSize',
-  'letterSpacing',
-  'borderRadius',
-  'minHeight',
-  'minWidth',
-  'shadowOpacity',
-  'shadowRadius',
-  'elevation',
-  'borderWidth',
+  "fontSize",
+  "letterSpacing",
+  "borderRadius",
+  "minHeight",
+  "minWidth",
+  "shadowOpacity",
+  "shadowRadius",
+  "elevation",
+  "borderWidth",
 ];
 
 const NUMBER = String.raw`(?:\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d[\d_]*)?|\.\d[\d_]*(?:[eE][+-]?\d[\d_]*)?)`;
@@ -34,14 +34,14 @@ function propertyNames() {
 }
 
 function numericStylePattern() {
-  const props = propertyNames().join('|');
-  return new RegExp(String.raw`\b(?:${props})\s*[:=]\s*\{?\s*-?${NUMBER}`, 'g');
+  const props = propertyNames().join("|");
+  return new RegExp(String.raw`\b(?:${props})\s*[:=]\s*\{?\s*-?${NUMBER}`, "g");
 }
 
 const HEX = /#[0-9A-Fa-f]{3,8}/g;
 
 function toPosix(root, file) {
-  return relative(root, file).split(sep).join('/');
+  return relative(root, file).split(sep).join("/");
 }
 
 function walk(dir, files) {
@@ -53,7 +53,7 @@ function walk(dir, files) {
     }
     if (
       entry.isFile() &&
-      (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx'))
+      (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx"))
     ) {
       files.push(full);
     }
@@ -72,10 +72,10 @@ function lineAt(text, index) {
 
 function problemsIn(rel, text) {
   const problems = [];
-  if (text.includes('rgb(')) {
+  if (text.includes("rgb(")) {
     problems.push(`${rel}: rgb(`);
   }
-  if (text.includes('rgba(')) {
+  if (text.includes("rgba(")) {
     problems.push(`${rel}: rgba(`);
   }
   for (const match of text.matchAll(HEX)) {
@@ -90,7 +90,7 @@ function problemsIn(rel, text) {
 }
 
 export function lintUiTokens(root) {
-  const src = join(root, 'src');
+  const src = join(root, "src");
   if (!existsSync(src)) {
     return [];
   }
@@ -102,7 +102,7 @@ export function lintUiTokens(root) {
     if (rel === TOKEN_FILE) {
       continue;
     }
-    problems.push(...problemsIn(rel, readFileSync(file, 'utf8')));
+    problems.push(...problemsIn(rel, readFileSync(file, "utf8")));
   }
   return problems;
 }

@@ -40,10 +40,26 @@ export type Day = {
 };
 
 export type Week =
-  | { readonly id: "three_day"; readonly dayCount: 3; readonly days: readonly Day[] }
-  | { readonly id: "four_day"; readonly dayCount: 4; readonly days: readonly Day[] }
-  | { readonly id: "five_day"; readonly dayCount: 5; readonly days: readonly Day[] }
-  | { readonly id: "six_day"; readonly dayCount: 6; readonly days: readonly Day[] };
+  | {
+      readonly id: "three_day";
+      readonly dayCount: 3;
+      readonly days: readonly Day[];
+    }
+  | {
+      readonly id: "four_day";
+      readonly dayCount: 4;
+      readonly days: readonly Day[];
+    }
+  | {
+      readonly id: "five_day";
+      readonly dayCount: 5;
+      readonly days: readonly Day[];
+    }
+  | {
+      readonly id: "six_day";
+      readonly dayCount: 6;
+      readonly days: readonly Day[];
+    };
 
 export type SeedMovement = {
   readonly id: MovementId;
@@ -130,14 +146,21 @@ export function nextBlockId(ids: readonly string[]): BlockId {
 
 export function cleanName(
   input: string,
-): { readonly ok: true; readonly name: string } | { readonly ok: false; readonly reason: "empty_name" } {
+):
+  | { readonly ok: true; readonly name: string }
+  | { readonly ok: false; readonly reason: "empty_name" } {
   const name = input.trim();
   if (name.length === 0) return { ok: false, reason: "empty_name" };
   return { ok: true, name };
 }
 
 export function isWeekId(value: string): value is WeekId {
-  return value === "three_day" || value === "four_day" || value === "five_day" || value === "six_day";
+  return (
+    value === "three_day" ||
+    value === "four_day" ||
+    value === "five_day" ||
+    value === "six_day"
+  );
 }
 
 export function weekIdForDayCount(dayCount: DayCount): WeekId {
@@ -186,10 +209,17 @@ function isUnknownList(value: unknown): value is unknown[] {
   return Array.isArray(value);
 }
 
-function parseObject(value: unknown, keys: readonly string[], label: string): Record<string, unknown> {
+function parseObject(
+  value: unknown,
+  keys: readonly string[],
+  label: string,
+): Record<string, unknown> {
   if (!isRecord(value)) bad(label);
   const actual = Object.keys(value);
-  if (actual.length !== keys.length || keys.some((key) => !Object.prototype.hasOwnProperty.call(value, key))) {
+  if (
+    actual.length !== keys.length ||
+    keys.some((key) => !Object.prototype.hasOwnProperty.call(value, key))
+  ) {
     bad(label);
   }
   return value;
@@ -210,13 +240,15 @@ function parseRange(value: unknown, label: string): Range {
   const lo = value[0];
   const hi = value[1];
   if (typeof lo !== "number" || typeof hi !== "number") bad(label);
-  if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 0 || hi < lo) bad(label);
+  if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 0 || hi < lo)
+    bad(label);
   const range: Range = [lo, hi];
   return range;
 }
 
 function parsePositiveInt(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) bad(label);
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1)
+    bad(label);
   return value;
 }
 
@@ -270,10 +302,17 @@ function parseMuscles(value: unknown): Muscle[] {
   });
 }
 
-function parseCategories(value: unknown, muscleIds: ReadonlySet<string>): Category[] {
+function parseCategories(
+  value: unknown,
+  muscleIds: ReadonlySet<string>,
+): Category[] {
   const seen = new Set<string>();
   return parseList(value, "categories").map((item) => {
-    const raw = parseObject(item, ["id", "muscleId", "label", "reps", "rir", "restSec"], "category");
+    const raw = parseObject(
+      item,
+      ["id", "muscleId", "label", "reps", "rir", "restSec"],
+      "category",
+    );
     const id = parseCategoryId(raw.id);
     claim(seen, id, "category");
     const muscleId = parseMuscleId(raw.muscleId);
@@ -289,7 +328,11 @@ function parseCategories(value: unknown, muscleIds: ReadonlySet<string>): Catego
   });
 }
 
-function parseBlocks(value: unknown, categories: readonly Category[], ids: string[]): Block[] {
+function parseBlocks(
+  value: unknown,
+  categories: readonly Category[],
+  ids: string[],
+): Block[] {
   const seen = new Set<string>();
   return parseList(value, "blocks").map((item) => {
     const raw = parseObject(item, ["categoryId", "sets"], "block");
@@ -342,10 +385,17 @@ function parseWeeks(value: unknown, categories: readonly Category[]): Week[] {
   return weeks;
 }
 
-function parseSeedMovements(value: unknown, categoryIds: ReadonlySet<string>): SeedMovement[] {
+function parseSeedMovements(
+  value: unknown,
+  categoryIds: ReadonlySet<string>,
+): SeedMovement[] {
   const seen = new Set<string>();
   return parseList(value, "seedMovements").map((item) => {
-    const raw = parseObject(item, ["id", "categoryId", "name", "bias"], "movement");
+    const raw = parseObject(
+      item,
+      ["id", "categoryId", "name", "bias"],
+      "movement",
+    );
     const id = parseMovementId(raw.id);
     claim(seen, id, "movement");
     const categoryId = parseCategoryId(raw.categoryId);
@@ -360,7 +410,11 @@ function parseSeedMovements(value: unknown, categoryIds: ReadonlySet<string>): S
 }
 
 export function loadProgram(input: unknown): Program {
-  const root = parseObject(input, ["muscles", "categories", "weeks", "seedMovements"], "program");
+  const root = parseObject(
+    input,
+    ["muscles", "categories", "weeks", "seedMovements"],
+    "program",
+  );
   const muscles = parseMuscles(root.muscles);
   const muscleIds = new Set<string>(muscles.map((item) => item.id));
   const categories = parseCategories(root.categories, muscleIds);
@@ -379,16 +433,29 @@ export function week(program: Program, input: { weekId: WeekId }): Week {
   return found;
 }
 
-export function day(program: Program, input: { weekId: WeekId; dayId: DayId }): Day | null {
-  const found = week(program, { weekId: input.weekId }).days.find((item) => item.id === input.dayId);
+export function day(
+  program: Program,
+  input: { weekId: WeekId; dayId: DayId },
+): Day | null {
+  const found = week(program, { weekId: input.weekId }).days.find(
+    (item) => item.id === input.dayId,
+  );
   return found ?? null;
 }
 
-export function category(program: Program, input: { categoryId: CategoryId }): Category | null {
-  return program.categories.find((item) => item.id === input.categoryId) ?? null;
+export function category(
+  program: Program,
+  input: { categoryId: CategoryId },
+): Category | null {
+  return (
+    program.categories.find((item) => item.id === input.categoryId) ?? null
+  );
 }
 
-export function categoryLabel(program: Program, input: { categoryId: CategoryId }): string {
+export function categoryLabel(
+  program: Program,
+  input: { categoryId: CategoryId },
+): string {
   const found = category(program, input);
   if (!found) throw new Error("unknown category");
   const muscle = program.muscles.find((item) => item.id === found.muscleId);

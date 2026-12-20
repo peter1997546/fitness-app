@@ -9,28 +9,32 @@ import { sdkmanagerInvocation } from "./plan.mjs";
 function downloadToFile(url, dest, redirects = 0) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith("http:") ? http : https;
-    const request = lib.get(url, { headers: { "user-agent": "fitness-app-build" } }, (response) => {
-      const status = response.statusCode || 0;
-      if (status >= 300 && status < 400 && response.headers.location) {
-        response.resume();
-        if (redirects >= 5) {
-          reject(new Error(`Too many redirects for ${url}`));
+    const request = lib.get(
+      url,
+      { headers: { "user-agent": "fitness-app-build" } },
+      (response) => {
+        const status = response.statusCode || 0;
+        if (status >= 300 && status < 400 && response.headers.location) {
+          response.resume();
+          if (redirects >= 5) {
+            reject(new Error(`Too many redirects for ${url}`));
+            return;
+          }
+          const next = new URL(response.headers.location, url).href;
+          resolve(downloadToFile(next, dest, redirects + 1));
           return;
         }
-        const next = new URL(response.headers.location, url).href;
-        resolve(downloadToFile(next, dest, redirects + 1));
-        return;
-      }
-      if (status !== 200) {
-        response.resume();
-        reject(new Error(`Download failed with status ${status} for ${url}`));
-        return;
-      }
-      const file = fs.createWriteStream(dest);
-      response.pipe(file);
-      file.on("finish", () => file.close(resolve));
-      file.on("error", reject);
-    });
+        if (status !== 200) {
+          response.resume();
+          reject(new Error(`Download failed with status ${status} for ${url}`));
+          return;
+        }
+        const file = fs.createWriteStream(dest);
+        response.pipe(file);
+        file.on("finish", () => file.close(resolve));
+        file.on("error", reject);
+      },
+    );
     request.on("error", reject);
   });
 }
@@ -45,7 +49,9 @@ export async function downloadFile(url, dest) {
 export function extractZip(zipPath, dest) {
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
-  const tar = spawnSync("tar", ["-xf", zipPath, "-C", dest], { stdio: "inherit" });
+  const tar = spawnSync("tar", ["-xf", zipPath, "-C", dest], {
+    stdio: "inherit",
+  });
   if (tar.status === 0) return;
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
@@ -55,15 +61,19 @@ export function extractZip(zipPath, dest) {
     "param([string]$Zip, [string]$Dest)\nExpand-Archive -LiteralPath $Zip -DestinationPath $Dest -Force\n",
     "utf8",
   );
-  const ps = spawnSync("powershell.exe", [
-    "-NoProfile",
-    "-ExecutionPolicy",
-    "Bypass",
-    "-File",
-    helper,
-    zipPath,
-    dest,
-  ], { stdio: "inherit" });
+  const ps = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      helper,
+      zipPath,
+      dest,
+    ],
+    { stdio: "inherit" },
+  );
   if (ps.status !== 0) {
     throw new Error(`Could not extract ${zipPath}.`);
   }
@@ -88,8 +98,12 @@ function javaExeName() {
 
 export async function ensureJdk(repoRoot, pins, jdkPlan, snapshot) {
   if (!jdkPlan.download) {
-    const chosen = jdkPlan.use === "system" ? snapshot.jdk.system : snapshot.jdk.bundled;
-    if (!chosen?.home) throw new Error("JDK 17 was selected, but its home directory is missing.");
+    const chosen =
+      jdkPlan.use === "system" ? snapshot.jdk.system : snapshot.jdk.bundled;
+    if (!chosen?.home)
+      throw new Error(
+        "JDK 17 was selected, but its home directory is missing.",
+      );
     console.log(`Using JDK ${pins.jdkMajor} at ${chosen.home}.`);
     return chosen.home;
   }
@@ -113,7 +127,9 @@ export async function ensureJdk(repoRoot, pins, jdkPlan, snapshot) {
   const major = readJavaMajor(path.join(dest, "bin", javaExeName()));
   if (major !== pins.jdkMajor) {
     fs.rmSync(dest, { recursive: true, force: true });
-    throw new Error(`The downloaded JDK reports major ${major}, not ${pins.jdkMajor}.`);
+    throw new Error(
+      `The downloaded JDK reports major ${major}, not ${pins.jdkMajor}.`,
+    );
   }
   console.log(`Installed JDK ${pins.jdkMajor} at ${dest}.`);
   return dest;
@@ -140,14 +156,17 @@ function runSdkmanager(sdkmanager, extraArgs, jdkHome, sdkRoot) {
   });
   if (result.error) throw new Error(result.error.message);
   if (result.status !== 0) {
-    throw new Error(`sdkmanager ${extraArgs.join(" ")} exited with status ${result.status}.`);
+    throw new Error(
+      `sdkmanager ${extraArgs.join(" ")} exited with status ${result.status}.`,
+    );
   }
 }
 
 function placeCmdlineTools(extractRoot, sdkRoot) {
   const marker = process.platform === "win32" ? "sdkmanager.bat" : "sdkmanager";
   const sdkmanager = findFile(extractRoot, marker);
-  if (!sdkmanager) throw new Error("The command-line tools archive has no sdkmanager.");
+  if (!sdkmanager)
+    throw new Error("The command-line tools archive has no sdkmanager.");
   const contentRoot = path.dirname(path.dirname(sdkmanager));
   const dest = path.join(sdkRoot, "cmdline-tools", "latest");
   fs.rmSync(dest, { recursive: true, force: true });
@@ -160,23 +179,35 @@ export function linkPlatformAlias(sdkRoot, alias) {
   const link = path.join(platforms, alias.name);
   const target = path.join(platforms, alias.target);
   if (!fs.existsSync(target) || fs.existsSync(link)) return false;
-  fs.symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
+  fs.symlinkSync(
+    target,
+    link,
+    process.platform === "win32" ? "junction" : "dir",
+  );
   return true;
 }
 
 export async function ensureSdk(repoRoot, pins, sdkPlan, snapshot, jdkHome) {
-  const selected = (snapshot.sdkRoots || []).find((item) => item.id === sdkPlan.rootId);
+  const selected = (snapshot.sdkRoots || []).find(
+    (item) => item.id === sdkPlan.rootId,
+  );
   if (!selected) throw new Error("The Android SDK plan has no directory.");
   if (sdkPlan.error) throw new Error(sdkPlan.error);
   const sdkRoot = selected.path;
   fs.mkdirSync(sdkRoot, { recursive: true });
   if (sdkPlan.install.length === 0 && !sdkPlan.fetchCmdlineTools) {
-    console.log("Skipping Android SDK download. Required packages are present.");
+    console.log(
+      "Skipping Android SDK download. Required packages are present.",
+    );
   } else {
     if (sdkPlan.fetchCmdlineTools) {
       const toolchain = path.join(repoRoot, pins.toolchainDir);
       const zipPath = path.join(toolchain, "downloads", "commandlinetools.zip");
-      const extract = path.join(toolchain, "downloads", "commandlinetools-extract");
+      const extract = path.join(
+        toolchain,
+        "downloads",
+        "commandlinetools-extract",
+      );
       console.log("Downloading Android command-line tools.");
       await downloadFile(pins.android.cmdlineToolsWinZipUrl, zipPath);
       extractZip(zipPath, extract);
@@ -185,12 +216,20 @@ export async function ensureSdk(repoRoot, pins, sdkPlan, snapshot, jdkHome) {
       fs.rmSync(zipPath, { force: true });
     }
     const sdkmanager = findSdkmanager(sdkRoot);
-    if (!sdkmanager) throw new Error(`sdkmanager was not found under ${sdkRoot}.`);
+    if (!sdkmanager)
+      throw new Error(`sdkmanager was not found under ${sdkRoot}.`);
     console.log("Accepting Android SDK licenses.");
     runSdkmanager(sdkmanager, ["--licenses"], jdkHome, sdkRoot);
     if (sdkPlan.install.length > 0) {
-      console.log(`Installing Android packages: ${sdkPlan.install.join(", ")}.`);
-      runSdkmanager(sdkmanager, ["--install", ...sdkPlan.install], jdkHome, sdkRoot);
+      console.log(
+        `Installing Android packages: ${sdkPlan.install.join(", ")}.`,
+      );
+      runSdkmanager(
+        sdkmanager,
+        ["--install", ...sdkPlan.install],
+        jdkHome,
+        sdkRoot,
+      );
     }
   }
   if (sdkPlan.ensurePlatformAlias) {

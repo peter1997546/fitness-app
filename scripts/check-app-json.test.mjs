@@ -26,7 +26,10 @@ test("the repo app.json has the required Expo keys", () => {
 test("a broken app.json fails the check", () => {
   const dir = mkdtempSync(join(tmpdir(), "app-json-"));
   const file = join(dir, "app.json");
-  writeFileSync(file, `${JSON.stringify({ expo: { name: "fitness-app" } }, null, 2)}\n`);
+  writeFileSync(
+    file,
+    `${JSON.stringify({ expo: { name: "fitness-app" } }, null, 2)}\n`,
+  );
   const result = run([file]);
   const text = `${result.stdout}${result.stderr}`;
   assert.notEqual(result.status, 0, text);

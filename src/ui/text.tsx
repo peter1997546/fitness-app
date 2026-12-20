@@ -27,7 +27,9 @@ export function Text({ role, tone = "primary", children, testID }: TextProps) {
       style={{
         ...typeRole[role],
         color: theme.color[toneColor[tone]],
-        ...(Platform.OS === "web" ? { fontFamily: `${fontFamily.cjk}, System` } : {}),
+        ...(Platform.OS === "web"
+          ? { fontFamily: `${fontFamily.cjk}, System` }
+          : {}),
       }}
     >
       {children}

@@ -1,10 +1,26 @@
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { formatWeight, type PositionalSet } from "../../../domain/entry";
-import { formatPeak, formatReps, formatRest, formatRir, formatTrainingDate } from "../../../domain/format";
-import { category, categoryLabel, isBlockId, isDayId, type VisitId } from "../../../domain/program";
+import {
+  formatPeak,
+  formatReps,
+  formatRest,
+  formatRir,
+  formatTrainingDate,
+} from "../../../domain/format";
+import {
+  category,
+  categoryLabel,
+  isBlockId,
+  isDayId,
+  type VisitId,
+} from "../../../domain/program";
 import { movementsForLog } from "../../../domain/gym";
-import { lastMovementForCategory, peakBefore, recentSessions } from "../../../domain/session";
+import {
+  lastMovementForCategory,
+  peakBefore,
+  recentSessions,
+} from "../../../domain/session";
 import { useTraining } from "../../../state/training";
 import { AddMovement } from "../../../ui/add-movement";
 import { Choice } from "../../../ui/choice";
@@ -19,15 +35,36 @@ import { Surface } from "../../../ui/surface";
 import { Text } from "../../../ui/text";
 
 export default function LogScreen() {
-  const params = useLocalSearchParams<{ dayId?: string | string[]; blockId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    dayId?: string | string[];
+    blockId?: string | string[];
+  }>();
   const rawDay = one(params.dayId);
   const rawBlock = one(params.blockId);
   const dayId = isDayId(rawDay) ? rawDay : null;
   const blockId = isBlockId(rawBlock) ? rawBlock : null;
-  const { program, state, openVisit, chooseMovement, editSet, resetPeak, save, clean, setCurrentGym } = useTraining();
-  const dayPlan = dayId && state.plan ? (state.plan.week.days.find((item) => item.id === dayId) ?? null) : null;
-  const block = dayPlan && blockId ? (dayPlan.blocks.find((item) => item.id === blockId) ?? null) : null;
-  const found = block ? category(program, { categoryId: block.categoryId }) : null;
+  const {
+    program,
+    state,
+    openVisit,
+    chooseMovement,
+    editSet,
+    resetPeak,
+    save,
+    clean,
+    setCurrentGym,
+  } = useTraining();
+  const dayPlan =
+    dayId && state.plan
+      ? (state.plan.week.days.find((item) => item.id === dayId) ?? null)
+      : null;
+  const block =
+    dayPlan && blockId
+      ? (dayPlan.blocks.find((item) => item.id === blockId) ?? null)
+      : null;
+  const found = block
+    ? category(program, { categoryId: block.categoryId })
+    : null;
   const today = localToday(new Date());
   const routeKey = `${state.plan?.id ?? ""}:${rawDay}:${rawBlock}:${today}`;
   const [route, setRoute] = useState(routeKey);
@@ -63,15 +100,22 @@ export default function LogScreen() {
     );
   }
 
-  const visit = activeVisit ? (state.visits.find((item) => item.id === activeVisit) ?? null) : null;
+  const visit = activeVisit
+    ? (state.visits.find((item) => item.id === activeVisit) ?? null)
+    : null;
   const log = visit?.slots.find((item) => item.blockId === block.id) ?? null;
   if (!visit || !log) return <Screen back avoidKeyboard />;
 
-  const movement = log.movementId ? (state.movements.find((item) => item.id === log.movementId) ?? null) : null;
+  const movement = log.movementId
+    ? (state.movements.find((item) => item.id === log.movementId) ?? null)
+    : null;
   const showList = picking || !movement;
 
   if (showList) {
-    const lastUsed = lastMovementForCategory(state, { categoryId: found.id, excludingVisitId: visit.id });
+    const lastUsed = lastMovementForCategory(state, {
+      categoryId: found.id,
+      excludingVisitId: visit.id,
+    });
     const choices = movementsForLog(state, {
       categoryId: found.id,
       gymId: state.currentGymId,
@@ -98,10 +142,15 @@ export default function LogScreen() {
           </PeerRow>
         ) : null}
         {state.currentGymId ? (
-          <BorderButton label="不限健身房" onPress={() => setCurrentGym({ gymId: null })} />
+          <BorderButton
+            label="不限健身房"
+            onPress={() => setCurrentGym({ gymId: null })}
+          />
         ) : null}
         {choices.length === 0 ? (
-          <Text role="body">{state.currentGymId ? "這間沒有這個種類的動作" : "這種類還沒有動作"}</Text>
+          <Text role="body">
+            {state.currentGymId ? "這間沒有這個種類的動作" : "這種類還沒有動作"}
+          </Text>
         ) : null}
         {choices.length > 0 ? (
           <PeerRow>
@@ -110,7 +159,11 @@ export default function LogScreen() {
                 <Surface
                   testID={`movement-${item.id}`}
                   onPress={() => {
-                    chooseMovement({ visitId: visit.id, blockId: block.id, movementId: item.id });
+                    chooseMovement({
+                      visitId: visit.id,
+                      blockId: block.id,
+                      movementId: item.id,
+                    });
                     setPicking(false);
                   }}
                 >
@@ -136,7 +189,10 @@ export default function LogScreen() {
     );
   }
 
-  const peak = peakBefore(state, { movementId: movement.id, excludingVisitId: visit.id });
+  const peak = peakBefore(state, {
+    movementId: movement.id,
+    excludingVisitId: visit.id,
+  });
   const sessions = recentSessions(state, {
     planId: visit.planId,
     dayId: visit.dayId,
@@ -149,7 +205,13 @@ export default function LogScreen() {
     <Screen
       back
       avoidKeyboard
-      dock={<PrimaryButton testID="save-log" label={clean ? "已儲存" : "儲存"} onPress={() => void save()} />}
+      dock={
+        <PrimaryButton
+          testID="save-log"
+          label={clean ? "已儲存" : "儲存"}
+          onPress={() => void save()}
+        />
+      }
     >
       <Text role="largeTitle">{movement.name}</Text>
       <Text role="body" tone="secondary">
@@ -157,20 +219,36 @@ export default function LogScreen() {
       </Text>
       <MovementNote movementId={movement.id} />
       <Text role="body">
-        {formatReps(block.reps)} {formatRir(found.rir)} {formatRest(found.restSec)}
+        {formatReps(block.reps)} {formatRir(found.rir)}{" "}
+        {formatRest(found.restSec)}
       </Text>
-      <BorderButton label="換動作" onPress={() => { setPicking(true); }} />
+      <BorderButton
+        label="換動作"
+        onPress={() => {
+          setPicking(true);
+        }}
+      />
       {peak.length > 0 ? (
         <BorderButton
           testID="reset-peak"
           label="重設最佳"
-          onPress={() => { resetPeak({ movementId: movement.id, visitId: visit.id, blockId: block.id }); }}
+          onPress={() => {
+            resetPeak({
+              movementId: movement.id,
+              visitId: visit.id,
+              blockId: block.id,
+            });
+          }}
         />
       ) : null}
       {log.rows.map((row, index) => (
         <Surface key={index}>
           <Text role="title">第{index + 1}組</Text>
-          <Text testID={`set-history-${String(index)}`} role="caption" tone="secondary">
+          <Text
+            testID={`set-history-${String(index)}`}
+            role="caption"
+            tone="secondary"
+          >
             {historyLine(peak, index)}
           </Text>
           <Stack direction="row" gap="sm">
@@ -180,8 +258,15 @@ export default function LogScreen() {
                 accessibilityLabel={`第${String(index + 1)}組 重量`}
                 testID={`set-weight-${String(index)}`}
                 value={row.weight}
-                onChangeText={(weight) => { editSet({ visitId: visit.id, blockId: block.id, index, weight, reps: row.reps }); }
-                }
+                onChangeText={(weight) => {
+                  editSet({
+                    visitId: visit.id,
+                    blockId: block.id,
+                    index,
+                    weight,
+                    reps: row.reps,
+                  });
+                }}
                 keyboardType="decimal-pad"
                 inputMode="decimal"
               />
@@ -192,8 +277,15 @@ export default function LogScreen() {
                 accessibilityLabel={`第${String(index + 1)}組 次數`}
                 testID={`set-reps-${String(index)}`}
                 value={row.reps}
-                onChangeText={(reps) => { editSet({ visitId: visit.id, blockId: block.id, index, weight: row.weight, reps }); }
-                }
+                onChangeText={(reps) => {
+                  editSet({
+                    visitId: visit.id,
+                    blockId: block.id,
+                    index,
+                    weight: row.weight,
+                    reps,
+                  });
+                }}
                 keyboardType="number-pad"
                 inputMode="numeric"
               />
@@ -207,11 +299,17 @@ export default function LogScreen() {
           <Text role="body">還沒有紀錄</Text>
         ) : (
           sessions.map((session) => {
-            const name = state.movements.find((item) => item.id === session.movementId)?.name ?? "";
+            const name =
+              state.movements.find((item) => item.id === session.movementId)
+                ?.name ?? "";
             return (
-              <Surface key={session.visitId} testID={`session-history-${session.visitId}`}>
+              <Surface
+                key={session.visitId}
+                testID={`session-history-${session.visitId}`}
+              >
                 <Text role="body">
-                  {formatTrainingDate(session.trainingDate)} {localClock(session.updatedAt)}
+                  {formatTrainingDate(session.trainingDate)}{" "}
+                  {localClock(session.updatedAt)}
                 </Text>
                 <Text role="body">{name}</Text>
                 <Text role="caption" tone="secondary">

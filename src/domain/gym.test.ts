@@ -14,7 +14,12 @@ import {
   setCurrentGym,
   setMembership,
 } from "./gym";
-import { isCategoryId, loadProgram, type CategoryId, type DayCount } from "./program";
+import {
+  isCategoryId,
+  loadProgram,
+  type CategoryId,
+  type DayCount,
+} from "./program";
 import {
   addMovement,
   adoptPlan,
@@ -30,7 +35,10 @@ import {
 
 const program = loadProgram(programSource);
 
-function planFor(dayCount: DayCount, categoryId: CategoryId = categoryNamed("lat_vertical")): PlanBody {
+function planFor(
+  dayCount: DayCount,
+  categoryId: CategoryId = categoryNamed("lat_vertical"),
+): PlanBody {
   return { week: placedWeek(program, dayCount, { categoryId }) };
 }
 
@@ -39,7 +47,9 @@ function categoryNamed(id: string): CategoryId {
   return id;
 }
 
-function stateOf(result: { ok: true; state: AppState } | { ok: false; reason: string }): AppState {
+function stateOf(
+  result: { ok: true; state: AppState } | { ok: false; reason: string },
+): AppState {
   if (!result.ok) throw new Error(result.reason);
   return result.state;
 }
@@ -53,7 +63,11 @@ void test("two saved 4-day plans keep both names and do not share a visit", () =
     planB.week.days.some((item) => item.id === upper.id),
     true,
   );
-  const savedA = savePlan(initialState(program), { name: "甲", overwrite: false, plan: planA });
+  const savedA = savePlan(initialState(program), {
+    name: "甲",
+    overwrite: false,
+    plan: planA,
+  });
   if (!savedA.ok) throw new Error(savedA.reason);
   const openedA = openVisit(savedA.state, {
     dayId: upper.id,
@@ -61,7 +75,11 @@ void test("two saved 4-day plans keep both names and do not share a visit", () =
     now: "2026-12-04T08:00:00.000Z",
   });
   if (!openedA.ok) throw new Error(openedA.reason);
-  const savedB = savePlan(openedA.state, { name: "乙", overwrite: false, plan: planB });
+  const savedB = savePlan(openedA.state, {
+    name: "乙",
+    overwrite: false,
+    plan: planB,
+  });
   if (!savedB.ok) throw new Error(savedB.reason);
   assert.deepEqual(
     savedB.state.library.map((item) => item.name),
@@ -75,17 +93,35 @@ void test("two saved 4-day plans keep both names and do not share a visit", () =
   if (!openedB.ok) throw new Error(openedB.reason);
   assert.equal(openedB.state.visits.length, 2);
   assert.notEqual(openedA.visitId, openedB.visitId);
-  assert.equal(openedB.state.visits.find((item) => item.id === openedA.visitId)?.planId, savedA.planId);
-  assert.equal(openedB.state.visits.find((item) => item.id === openedB.visitId)?.planId, savedB.planId);
+  assert.equal(
+    openedB.state.visits.find((item) => item.id === openedA.visitId)?.planId,
+    savedA.planId,
+  );
+  assert.equal(
+    openedB.state.visits.find((item) => item.id === openedB.visitId)?.planId,
+    savedB.planId,
+  );
 
-  const loadedA = loadPlan(openedB.state, { planId: savedA.planId, replace: false });
+  const loadedA = loadPlan(openedB.state, {
+    planId: savedA.planId,
+    replace: false,
+  });
   if (!loadedA.ok) throw new Error(loadedA.reason);
-  assert.equal(findVisit(loadedA.state, { dayId: upper.id, today: "2026-12-04" })?.id, openedA.visitId);
+  assert.equal(
+    findVisit(loadedA.state, { dayId: upper.id, today: "2026-12-04" })?.id,
+    openedA.visitId,
+  );
   assert.equal(loadedA.state.visits.length, 2);
 
-  const loadedB = loadPlan(loadedA.state, { planId: savedB.planId, replace: false });
+  const loadedB = loadPlan(loadedA.state, {
+    planId: savedB.planId,
+    replace: false,
+  });
   if (!loadedB.ok) throw new Error(loadedB.reason);
-  assert.equal(findVisit(loadedB.state, { dayId: upper.id, today: "2026-12-04" })?.id, openedB.visitId);
+  assert.equal(
+    findVisit(loadedB.state, { dayId: upper.id, today: "2026-12-04" })?.id,
+    openedB.visitId,
+  );
   assert.equal(loadedB.state.visits.length, 2);
 
   const redesigned = adoptPlan(loadedB.state, planFor(3));
@@ -103,8 +139,18 @@ void test("removeGym keeps movements and visits", () => {
   assert.equal(added.state.gyms[0]?.name, "社區健身房");
   const movement = added.state.movements[0];
   if (!movement) throw new Error("movement");
-  const member = stateOf(setMembership(added.state, { movementId: movement.id, gymId: added.gymId, member: true }));
-  const again = setMembership(member, { movementId: movement.id, gymId: added.gymId, member: true });
+  const member = stateOf(
+    setMembership(added.state, {
+      movementId: movement.id,
+      gymId: added.gymId,
+      member: true,
+    }),
+  );
+  const again = setMembership(member, {
+    movementId: movement.id,
+    gymId: added.gymId,
+    member: true,
+  });
   assert.equal(again.ok && again.state, member);
   const selected = stateOf(setCurrentGym(member, { gymId: added.gymId }));
   const planned = adoptPlan(selected, planFor(4));
@@ -125,7 +171,10 @@ void test("removeGym keeps movements and visits", () => {
     removed.state.movements.map((item) => item.id),
     opened.state.movements.map((item) => item.id),
   );
-  assert.deepEqual(removed.state.movements.find((item) => item.id === movement.id)?.gymIds, []);
+  assert.deepEqual(
+    removed.state.movements.find((item) => item.id === movement.id)?.gymIds,
+    [],
+  );
   assert.deepEqual(removed.state.visits, opened.state.visits);
 });
 
@@ -134,9 +183,17 @@ void test("a rank is created by a move, not by at_edge, and a new member appends
   if (!added.ok) throw new Error(added.reason);
   const category = program.categories[0];
   if (!category) throw new Error("category");
-  const first = addMovement(program, added.state, { categoryId: category.id, name: "乙", gymId: added.gymId });
+  const first = addMovement(program, added.state, {
+    categoryId: category.id,
+    name: "乙",
+    gymId: added.gymId,
+  });
   if (!first.ok) throw new Error(first.reason);
-  const second = addMovement(program, first.state, { categoryId: category.id, name: "丙", gymId: added.gymId });
+  const second = addMovement(program, first.state, {
+    categoryId: category.id,
+    name: "丙",
+    gymId: added.gymId,
+  });
   if (!second.ok) throw new Error(second.reason);
   assert.deepEqual(second.state.ranks, []);
 
@@ -168,10 +225,18 @@ void test("a rank is created by a move, not by at_edge, and a new member appends
   const order = created.ranks[0]?.movementIds;
   if (!order) throw new Error("order");
 
-  const third = addMovement(program, created, { categoryId: category.id, name: "甲", gymId: null });
+  const third = addMovement(program, created, {
+    categoryId: category.id,
+    name: "甲",
+    gymId: null,
+  });
   if (!third.ok) throw new Error(third.reason);
   const joined = stateOf(
-    setMembership(third.state, { movementId: third.movementId, gymId: added.gymId, member: true }),
+    setMembership(third.state, {
+      movementId: third.movementId,
+      gymId: added.gymId,
+      member: true,
+    }),
   );
   const nextOrder = joined.ranks[0]?.movementIds;
   assert.deepEqual(nextOrder?.slice(0, order.length), [...order]);
@@ -190,7 +255,9 @@ void test("empty gym ids stay visible until a gym is selected", () => {
   const category = program.categories[0];
   if (!category) throw new Error("category");
   let state = initialState(program);
-  while (state.movements.filter((item) => item.categoryId === category.id).length < 3) {
+  while (
+    state.movements.filter((item) => item.categoryId === category.id).length < 3
+  ) {
     const added = addMovement(program, state, {
       categoryId: category.id,
       name: `動作${String(state.movements.length)}`,
@@ -199,16 +266,34 @@ void test("empty gym ids stay visible until a gym is selected", () => {
     if (!added.ok) throw new Error(added.reason);
     state = added.state;
   }
-  const [member, foreign, empty] = state.movements.filter((item) => item.categoryId === category.id);
+  const [member, foreign, empty] = state.movements.filter(
+    (item) => item.categoryId === category.id,
+  );
   if (!member || !foreign || !empty) throw new Error("movements");
   const firstGym = addGym(state, { name: "甲館" });
   if (!firstGym.ok) throw new Error(firstGym.reason);
   const secondGym = addGym(firstGym.state, { name: "乙館" });
   if (!secondGym.ok) throw new Error(secondGym.reason);
-  state = stateOf(setMembership(secondGym.state, { movementId: member.id, gymId: firstGym.gymId, member: true }));
-  state = stateOf(setMembership(state, { movementId: foreign.id, gymId: secondGym.gymId, member: true }));
+  state = stateOf(
+    setMembership(secondGym.state, {
+      movementId: member.id,
+      gymId: firstGym.gymId,
+      member: true,
+    }),
+  );
+  state = stateOf(
+    setMembership(state, {
+      movementId: foreign.id,
+      gymId: secondGym.gymId,
+      member: true,
+    }),
+  );
 
-  const everywhere = movementsForLog(state, { categoryId: category.id, gymId: null, lastUsedId: null });
+  const everywhere = movementsForLog(state, {
+    categoryId: category.id,
+    gymId: null,
+    lastUsedId: null,
+  });
   assert.equal(
     everywhere.some((item) => item.id === empty.id),
     true,
@@ -242,29 +327,44 @@ void test("rename, current gym, and membership reject misses and keep a no-op", 
   assert.deepEqual(blank, { ok: false, reason: "empty_name" });
   const added = addGym(initialState(program), { name: "北館" });
   if (!added.ok) throw new Error(added.reason);
-  assert.deepEqual(renameGym(added.state, { gymId: "gym_9" as typeof added.gymId, name: "南館" }), {
-    ok: false,
-    reason: "unknown_gym",
-  });
+  assert.deepEqual(
+    renameGym(added.state, {
+      gymId: "gym_9" as typeof added.gymId,
+      name: "南館",
+    }),
+    {
+      ok: false,
+      reason: "unknown_gym",
+    },
+  );
   assert.deepEqual(renameGym(added.state, { gymId: added.gymId, name: " " }), {
     ok: false,
     reason: "empty_name",
   });
   const same = renameGym(added.state, { gymId: added.gymId, name: "北館" });
   assert.equal(same.ok && same.state, added.state);
-  const renamed = renameGym(added.state, { gymId: added.gymId, name: " 南館 " });
+  const renamed = renameGym(added.state, {
+    gymId: added.gymId,
+    name: " 南館 ",
+  });
   if (!renamed.ok) throw new Error(renamed.reason);
   assert.equal(renamed.state.gyms[0]?.name, "南館");
-  assert.deepEqual(removeGym(renamed.state, { gymId: "gym_9" as typeof added.gymId }), {
-    ok: false,
-    reason: "unknown_gym",
-  });
+  assert.deepEqual(
+    removeGym(renamed.state, { gymId: "gym_9" as typeof added.gymId }),
+    {
+      ok: false,
+      reason: "unknown_gym",
+    },
+  );
   const cleared = setCurrentGym(renamed.state, { gymId: null });
   assert.equal(cleared.ok && cleared.state, renamed.state);
-  assert.deepEqual(setCurrentGym(renamed.state, { gymId: "gym_9" as typeof added.gymId }), {
-    ok: false,
-    reason: "unknown_gym",
-  });
+  assert.deepEqual(
+    setCurrentGym(renamed.state, { gymId: "gym_9" as typeof added.gymId }),
+    {
+      ok: false,
+      reason: "unknown_gym",
+    },
+  );
   const selected = setCurrentGym(renamed.state, { gymId: added.gymId });
   if (!selected.ok) throw new Error(selected.reason);
   const again = setCurrentGym(selected.state, { gymId: added.gymId });
@@ -272,11 +372,19 @@ void test("rename, current gym, and membership reject misses and keep a no-op", 
   const movement = selected.state.movements[0];
   if (!movement) throw new Error("movement");
   assert.deepEqual(
-    setMembership(selected.state, { movementId: "mv_missing" as typeof movement.id, gymId: added.gymId, member: true }),
+    setMembership(selected.state, {
+      movementId: "mv_missing" as typeof movement.id,
+      gymId: added.gymId,
+      member: true,
+    }),
     { ok: false, reason: "unknown_movement" },
   );
   assert.deepEqual(
-    setMembership(selected.state, { movementId: movement.id, gymId: "gym_9" as typeof added.gymId, member: true }),
+    setMembership(selected.state, {
+      movementId: movement.id,
+      gymId: "gym_9" as typeof added.gymId,
+      member: true,
+    }),
     { ok: false, reason: "unknown_gym" },
   );
 });
@@ -291,12 +399,18 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
   const names = ["丙", "甲", "乙"];
   const ids: string[] = [];
   for (const name of names) {
-    const added = addMovement(program, state, { categoryId: category.id, name, gymId: gym.gymId });
+    const added = addMovement(program, state, {
+      categoryId: category.id,
+      name,
+      gymId: gym.gymId,
+    });
     if (!added.ok) throw new Error(added.reason);
     state = added.state;
     ids.push(added.movementId);
   }
-  const [first, second, third] = state.movements.filter((item) => item.categoryId === category.id);
+  const [first, second, third] = state.movements.filter(
+    (item) => item.categoryId === category.id,
+  );
   if (!first || !second || !third) throw new Error("movements");
   const lastUsed = movementsForLog(state, {
     categoryId: category.id,
@@ -310,10 +424,16 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
     lastUsedId: "mv_missing" as typeof second.id,
   });
   assert.equal(missingLast.length, lastUsed.length);
-  const unranked = movementsForLog(state, { categoryId: category.id, gymId: gym.gymId, lastUsedId: null });
+  const unranked = movementsForLog(state, {
+    categoryId: category.id,
+    gymId: gym.gymId,
+    lastUsedId: null,
+  });
   assert.deepEqual(
     unranked.map((item) => item.name),
-    ["丙", "甲", "乙"].slice().sort((left, right) => left.localeCompare(right, "zh-Hant")),
+    ["丙", "甲", "乙"]
+      .slice()
+      .sort((left, right) => left.localeCompare(right, "zh-Hant")),
   );
   const unrankedMove = unranked[1];
   if (!unrankedMove) throw new Error("unranked");
@@ -324,19 +444,36 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
     direction: "up",
   });
   if (!moved.ok) throw new Error(moved.reason);
-  const ranked = movementsForLog(moved.state, { categoryId: category.id, gymId: gym.gymId, lastUsedId: null });
+  const ranked = movementsForLog(moved.state, {
+    categoryId: category.id,
+    gymId: gym.gymId,
+    lastUsedId: null,
+  });
   assert.equal(ranked[0]?.id, unrankedMove.id);
   const rankedFirst = ranked[0];
   assert.ok(rankedFirst);
-  const left = setMembership(moved.state, { movementId: rankedFirst.id, gymId: gym.gymId, member: false });
+  const left = setMembership(moved.state, {
+    movementId: rankedFirst.id,
+    gymId: gym.gymId,
+    member: false,
+  });
   if (!left.ok) throw new Error(left.reason);
   assert.equal(
     left.state.ranks[0]?.movementIds.includes(rankedFirst.id),
     false,
   );
-  assert.equal(compareMovements({ name: "甲", id: "a" }, { name: "甲", id: "b" }), -1);
-  assert.equal(compareMovements({ name: "甲", id: "b" }, { name: "甲", id: "a" }), 1);
-  assert.equal(compareMovements({ name: "甲", id: "a" }, { name: "甲", id: "a" }), 0);
+  assert.equal(
+    compareMovements({ name: "甲", id: "a" }, { name: "甲", id: "b" }),
+    -1,
+  );
+  assert.equal(
+    compareMovements({ name: "甲", id: "b" }, { name: "甲", id: "a" }),
+    1,
+  );
+  assert.equal(
+    compareMovements({ name: "甲", id: "a" }, { name: "甲", id: "a" }),
+    0,
+  );
   const rank = left.state.ranks[0];
   assert.ok(rank);
   const rankMovementId = rank.movementIds[0];
@@ -352,10 +489,18 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
   const dropped = ranksDroppingMovement(left.state.ranks, rankMovementId);
   assert.equal(dropped[0]?.movementIds.includes(rankMovementId), false);
   assert.equal(ranksDroppingMovement(dropped, rankMovementId), dropped);
-  assert.deepEqual(moveInRank(state, { gymId: "gym_9" as typeof gym.gymId, categoryId: category.id, movementId: first.id, direction: "up" }), {
-    ok: false,
-    reason: "unknown_gym",
-  });
+  assert.deepEqual(
+    moveInRank(state, {
+      gymId: "gym_9" as typeof gym.gymId,
+      categoryId: category.id,
+      movementId: first.id,
+      direction: "up",
+    }),
+    {
+      ok: false,
+      reason: "unknown_gym",
+    },
+  );
   assert.deepEqual(
     moveInRank(state, {
       gymId: gym.gymId,
@@ -368,10 +513,19 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
   const other = program.categories[1];
   if (!other) throw new Error("other");
   assert.deepEqual(
-    moveInRank(state, { gymId: gym.gymId, categoryId: other.id, movementId: first.id, direction: "up" }),
+    moveInRank(state, {
+      gymId: gym.gymId,
+      categoryId: other.id,
+      movementId: first.id,
+      direction: "up",
+    }),
     { ok: false, reason: "not_in_category" },
   );
-  const outsider = addMovement(program, state, { categoryId: category.id, name: "外", gymId: null });
+  const outsider = addMovement(program, state, {
+    categoryId: category.id,
+    name: "外",
+    gymId: null,
+  });
   if (!outsider.ok) throw new Error(outsider.reason);
   assert.deepEqual(
     moveInRank(outsider.state, {

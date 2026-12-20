@@ -2,7 +2,11 @@ import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { parseRpManifest, type RpImportPlan, type RpManifest } from "../domain/rp-import";
+import {
+  parseRpManifest,
+  type RpImportPlan,
+  type RpManifest,
+} from "../domain/rp-import";
 import type { PhotoId } from "../domain/program";
 import { useTraining } from "../state/training";
 import { openRpBackup } from "../storage/rp-file";
@@ -36,7 +40,11 @@ export default function ImportRp() {
     running.current = true;
     try {
       const picked = await DocumentPicker.getDocumentAsync({
-        type: ["application/zip", "application/x-zip-compressed", "application/octet-stream"],
+        type: [
+          "application/zip",
+          "application/x-zip-compressed",
+          "application/octet-stream",
+        ],
         copyToCacheDirectory: true,
         base64: false,
       });
@@ -101,21 +109,28 @@ export default function ImportRp() {
               continue;
             }
             await stagePhoto(drafted.photoId, bytes);
-            commitPhoto({ movementId: photo.movementId, photoId: drafted.photoId });
+            commitPhoto({
+              movementId: photo.movementId,
+              photoId: drafted.photoId,
+            });
           } catch {
             missedPhotos.push(fileName);
           }
         }
       }
       const nextLines = [
-        ...applied.skipped.map((item) => `${item.name} ${reasonText[item.reason]}`),
+        ...applied.skipped.map(
+          (item) => `${item.name} ${reasonText[item.reason]}`,
+        ),
         ...applied.gymsSkipped.map((item) => `健身房名稱不讀入：${item.name}`),
         ...missedPhotos.map((fileName) => `照片沒讀入：${fileName}`),
       ];
       const nextSummary = `讀入 ${String(applied.movementCount)} 個動作、${String(applied.gymCount)} 間健身房、${String(applied.logCount)} 筆紀錄。略過 ${String(nextLines.length)} 個。`;
       setSummary(nextSummary);
       setLines(nextLines);
-      setNotice(importNotice({ failed: null, summary: nextSummary, lines: nextLines }));
+      setNotice(
+        importNotice({ failed: null, summary: nextSummary, lines: nextLines }),
+      );
     } finally {
       opened.close();
     }
@@ -127,7 +142,8 @@ export default function ImportRp() {
         <Stack gap="md">
           <Text role="largeTitle">讀入 RP 備份</Text>
           <Text role="body">
-            選擇手機上的 rp-fitness-backup.zip。這個畫面讀備份裡的動作、健身房、照片和訓練紀錄。
+            選擇手機上的
+            rp-fitness-backup.zip。這個畫面讀備份裡的動作、健身房、照片和訓練紀錄。
           </Text>
           <PrimaryButton label="選擇備份" onPress={() => void pick()} />
           {summary ? <Text role="body">{summary}</Text> : null}
@@ -161,7 +177,13 @@ export default function ImportRp() {
                 {notice.body}
               </Text>
             </ScrollView>
-            <PrimaryButton label="知道了" testID="rp-import-notice-dismiss" onPress={() => { setNotice(null); }} />
+            <PrimaryButton
+              label="知道了"
+              testID="rp-import-notice-dismiss"
+              onPress={() => {
+                setNotice(null);
+              }}
+            />
           </Surface>
         </View>
       ) : null}

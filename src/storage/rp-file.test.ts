@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { putFile, resetFileSystem } from "../../scripts/unit/mocks/expo-file-system.mjs";
+import {
+  putFile,
+  resetFileSystem,
+} from "../../scripts/unit/mocks/expo-file-system.mjs";
 import { openRpBackup } from "./rp-file";
 
 void test("openRpBackup reads a local file handle", async () => {

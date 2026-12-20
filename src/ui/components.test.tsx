@@ -28,8 +28,18 @@ void test("text, stack, surface, field, and choice render and take input", async
   let pressed = 0;
   const tree = renderUi(
     createElement(Stack, { gap: "sm", testID: "stack" }, [
-      createElement(Text, { key: "t", role: "title", tone: "secondary", testID: "copy", children: "標題" }),
-      createElement(Surface, { key: "s", testID: "card" }, createElement(Text, { role: "body", children: "卡片" })),
+      createElement(Text, {
+        key: "t",
+        role: "title",
+        tone: "secondary",
+        testID: "copy",
+        children: "標題",
+      }),
+      createElement(
+        Surface,
+        { key: "s", testID: "card" },
+        createElement(Text, { role: "body", children: "卡片" }),
+      ),
       createElement(Surface, {
         key: "p",
         testID: "press-card",
@@ -95,19 +105,40 @@ void test("peer layout, photo frame, and screen chrome cover dock, back, and key
       },
       avoidKeyboard: true,
       testID: "screen",
-      dock: createElement(PrimaryButton, { label: "儲存", testID: "dock-save", onPress: () => undefined }),
+      dock: createElement(PrimaryButton, {
+        label: "儲存",
+        testID: "dock-save",
+        onPress: () => undefined,
+      }),
       children: [
         createElement(PeerRow, { key: "row" }, [
-          createElement(PeerCell, { key: "a" }, createElement(Text, { role: "body", children: "左" })),
-          createElement(PeerCell, { key: "b" }, createElement(Text, { role: "body", children: "右" })),
+          createElement(
+            PeerCell,
+            { key: "a" },
+            createElement(Text, { role: "body", children: "左" }),
+          ),
+          createElement(
+            PeerCell,
+            { key: "b" },
+            createElement(Text, { role: "body", children: "右" }),
+          ),
         ]),
         createElement(FillBoard, { key: "board" }, [
           createElement(Text, { key: "1", role: "body", children: "一" }),
           createElement(Text, { key: "2", role: "body", children: "二" }),
           createElement(Text, { key: "3", role: "body", children: "三" }),
         ]),
-        createElement(PhotoFrame, { key: "photo", uri: "file://photo.jpg", onError: () => undefined }),
-        createElement(Stack, { key: "row-stack", direction: "row", gap: "xs", grow: true }),
+        createElement(PhotoFrame, {
+          key: "photo",
+          uri: "file://photo.jpg",
+          onError: () => undefined,
+        }),
+        createElement(Stack, {
+          key: "row-stack",
+          direction: "row",
+          gap: "xs",
+          grow: true,
+        }),
       ],
     }),
   );
@@ -137,28 +168,45 @@ void test("theme follows the dark scheme and native platform skips the web font"
   }
   const tree = renderUi(createElement(Probe));
   assert.equal(textOf(tree).includes("dark"), true);
-  const light = renderUi(createElement(ThemeProvider, null, createElement(Text, { role: "caption", tone: "accent", children: "淺" })));
+  const light = renderUi(
+    createElement(
+      ThemeProvider,
+      null,
+      createElement(Text, { role: "caption", tone: "accent", children: "淺" }),
+    ),
+  );
   assert.equal(textOf(light).includes("淺"), true);
 });
 
 void test("photo frame keeps the default ratio when size lookup fails or is invalid", async () => {
   await resetUnitEnv();
-  const sized = renderUi(createElement(PhotoFrame, { uri: "file://photo.jpg" }));
+  const sized = renderUi(
+    createElement(PhotoFrame, { uri: "file://photo.jpg" }),
+  );
   assert.equal(photoRatio(sized), 120 / 360);
   await resetUnitEnv();
   globalThis.__imageSize = "fail";
-  const failed = renderUi(createElement(PhotoFrame, { uri: "file://missing.jpg" }));
+  const failed = renderUi(
+    createElement(PhotoFrame, { uri: "file://missing.jpg" }),
+  );
   assert.equal(photoRatio(failed), 1);
   await resetUnitEnv();
   globalThis.__imageSize = { width: 0, height: 10 };
-  const invalid = renderUi(createElement(PhotoFrame, { uri: "file://bad.jpg" }));
+  const invalid = renderUi(
+    createElement(PhotoFrame, { uri: "file://bad.jpg" }),
+  );
   assert.equal(photoRatio(invalid), 1);
 });
 
 function photoRatio(tree: ReturnType<typeof renderUi>): number {
   const image = tree.root.findByType("Image" as never);
   const style: unknown = image.props.style;
-  if (!style || typeof style !== "object" || !("aspectRatio" in style) || typeof style.aspectRatio !== "number") {
+  if (
+    !style ||
+    typeof style !== "object" ||
+    !("aspectRatio" in style) ||
+    typeof style.aspectRatio !== "number"
+  ) {
     throw new Error("aspect");
   }
   return style.aspectRatio;

@@ -23,11 +23,20 @@ export type ManualBoard = {
 const REP_END = /^\d+$/;
 
 function dayAt(board: ManualBoard, dayIndex: number): Day | null {
-  if (!Number.isInteger(dayIndex) || dayIndex < 0 || dayIndex >= board.days.length) return null;
+  if (
+    !Number.isInteger(dayIndex) ||
+    dayIndex < 0 ||
+    dayIndex >= board.days.length
+  )
+    return null;
   return board.days[dayIndex] ?? null;
 }
 
-function replaceDay(board: ManualBoard, dayIndex: number, day: Day): ManualBoard {
+function replaceDay(
+  board: ManualBoard,
+  dayIndex: number,
+  day: Day,
+): ManualBoard {
   return {
     dayCount: board.dayCount,
     days: board.days.map((item, index) => (index === dayIndex ? day : item)),
@@ -80,7 +89,13 @@ function blockIdsOn(board: ManualBoard): string[] {
 function manualReps(reps: Range): boolean {
   const low = reps[0];
   const high = reps[1];
-  return Number.isInteger(low) && Number.isInteger(high) && low >= 1 && high <= 99 && low <= high;
+  return (
+    Number.isInteger(low) &&
+    Number.isInteger(high) &&
+    low >= 1 &&
+    high <= 99 &&
+    low <= high
+  );
 }
 
 export function repRangeFromText(low: string, high: string): Range | null {
@@ -103,23 +118,40 @@ export function emptyBoard(program: Program, dayCount: DayCount): ManualBoard {
   const catalog = catalogWeek(program, { weekId: weekIdForDayCount(dayCount) });
   return {
     dayCount,
-    days: catalog.days.map((day) => ({ id: day.id, label: day.label, blocks: [] })),
+    days: catalog.days.map((day) => ({
+      id: day.id,
+      label: day.label,
+      blocks: [],
+    })),
   };
 }
 
-export function boardFromWeek(program: Program, source: Week): ManualBoard | null {
+export function boardFromWeek(
+  program: Program,
+  source: Week,
+): ManualBoard | null {
   const catalog = catalogWeek(program, { weekId: source.id });
-  if (catalog.dayCount !== source.dayCount || catalog.days.length !== source.days.length) return null;
+  if (
+    catalog.dayCount !== source.dayCount ||
+    catalog.days.length !== source.days.length
+  )
+    return null;
   const seenIds = new Set<string>();
   for (let index = 0; index < source.days.length; index += 1) {
     const day = source.days[index];
     const model = catalog.days[index];
-    if (!day || !model || day.id !== model.id || day.label !== model.label) return null;
+    if (!day || !model || day.id !== model.id || day.label !== model.label)
+      return null;
     for (const block of day.blocks) {
       if (!category(program, { categoryId: block.categoryId })) return null;
       if (!isBlockId(block.id) || seenIds.has(block.id)) return null;
       seenIds.add(block.id);
-      if (!Number.isInteger(block.sets) || block.sets < MANUAL_SETS.min || block.sets > MANUAL_SETS.max) return null;
+      if (
+        !Number.isInteger(block.sets) ||
+        block.sets < MANUAL_SETS.min ||
+        block.sets > MANUAL_SETS.max
+      )
+        return null;
       if (!manualReps(block.reps)) return null;
     }
   }
@@ -137,7 +169,9 @@ export function addCategory(
   input: { dayIndex: number; categoryId: CategoryId },
 ): ManualBoard {
   const day = dayAt(board, input.dayIndex);
-  const found = day ? category(program, { categoryId: input.categoryId }) : null;
+  const found = day
+    ? category(program, { categoryId: input.categoryId })
+    : null;
   if (!day || !found) return board;
   const id = nextBlockId(blockIdsOn(board));
   return replaceDay(board, input.dayIndex, {
@@ -145,7 +179,12 @@ export function addCategory(
     label: day.label,
     blocks: [
       ...day.blocks,
-      { id, categoryId: input.categoryId, sets: MANUAL_SETS.start, reps: copyRange(found.reps) },
+      {
+        id,
+        categoryId: input.categoryId,
+        sets: MANUAL_SETS.start,
+        reps: copyRange(found.reps),
+      },
     ],
   });
 }
@@ -158,7 +197,11 @@ export function removeCategory(
   if (!day) return board;
   const blocks = day.blocks.filter((block) => block.id !== input.blockId);
   if (blocks.length === day.blocks.length) return board;
-  return replaceDay(board, input.dayIndex, { id: day.id, label: day.label, blocks });
+  return replaceDay(board, input.dayIndex, {
+    id: day.id,
+    label: day.label,
+    blocks,
+  });
 }
 
 export function shiftCategory(
@@ -176,7 +219,11 @@ export function shiftCategory(
   if (!current || !neighbor) return board;
   blocks[index] = neighbor;
   blocks[next] = current;
-  return replaceDay(board, input.dayIndex, { id: day.id, label: day.label, blocks });
+  return replaceDay(board, input.dayIndex, {
+    id: day.id,
+    label: day.label,
+    blocks,
+  });
 }
 
 export function stepSets(
@@ -190,8 +237,14 @@ export function stepSets(
   if (!block) return board;
   const sets = block.sets + input.direction;
   if (sets < MANUAL_SETS.min || sets > MANUAL_SETS.max) return board;
-  const blocks = day.blocks.map((item, itemIndex) => (itemIndex === index ? { ...item, sets } : item));
-  return replaceDay(board, input.dayIndex, { id: day.id, label: day.label, blocks });
+  const blocks = day.blocks.map((item, itemIndex) =>
+    itemIndex === index ? { ...item, sets } : item,
+  );
+  return replaceDay(board, input.dayIndex, {
+    id: day.id,
+    label: day.label,
+    blocks,
+  });
 }
 
 export function setBlockReps(
@@ -203,8 +256,15 @@ export function setBlockReps(
   const index = day.blocks.findIndex((block) => block.id === input.blockId);
   const block = day.blocks[index];
   if (!block) return board;
-  if (block.reps[0] === input.reps[0] && block.reps[1] === input.reps[1]) return board;
+  if (block.reps[0] === input.reps[0] && block.reps[1] === input.reps[1])
+    return board;
   const reps = copyRange(input.reps);
-  const blocks = day.blocks.map((item, itemIndex) => (itemIndex === index ? { ...item, reps } : item));
-  return replaceDay(board, input.dayIndex, { id: day.id, label: day.label, blocks });
+  const blocks = day.blocks.map((item, itemIndex) =>
+    itemIndex === index ? { ...item, reps } : item,
+  );
+  return replaceDay(board, input.dayIndex, {
+    id: day.id,
+    label: day.label,
+    blocks,
+  });
 }

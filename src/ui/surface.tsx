@@ -10,7 +10,12 @@ type SurfaceProps = {
   fill?: boolean;
 };
 
-export function Surface({ children, onPress, testID, fill = false }: SurfaceProps) {
+export function Surface({
+  children,
+  onPress,
+  testID,
+  fill = false,
+}: SurfaceProps) {
   const theme = useTheme();
   const box: ViewStyle = {
     backgroundColor: theme.color.surface,
@@ -26,7 +31,13 @@ export function Surface({ children, onPress, testID, fill = false }: SurfaceProp
     elevation: shadow.elevation,
     alignSelf: "stretch",
     flexGrow: 1,
-    ...(fill ? { flex: 1, justifyContent: "center" as const, alignItems: "center" as const } : null),
+    ...(fill
+      ? {
+          flex: 1,
+          justifyContent: "center" as const,
+          alignItems: "center" as const,
+        }
+      : null),
   };
   if (!onPress) {
     return (

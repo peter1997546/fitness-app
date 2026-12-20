@@ -35,12 +35,18 @@ function le64(value: number): Buffer {
   return bytes;
 }
 
-function prepare(source: Source): Source & { compressed: Uint8Array; crc: number } {
-  const compressed = source.method === 8 ? deflateRawSync(source.data) : source.data;
+function prepare(
+  source: Source,
+): Source & { compressed: Uint8Array; crc: number } {
+  const compressed =
+    source.method === 8 ? deflateRawSync(source.data) : source.data;
   return { ...source, compressed, crc: crc32(source.data) };
 }
 
-function archive(sources: readonly Source[]): { bytes: Uint8Array; payloads: Payload[] } {
+function archive(sources: readonly Source[]): {
+  bytes: Uint8Array;
+  payloads: Payload[];
+} {
   const entries = sources.map(prepare);
   const locals: Buffer[] = [];
   const central: Buffer[] = [];
@@ -66,7 +72,11 @@ function archive(sources: readonly Source[]): { bytes: Uint8Array; payloads: Pay
       entry.compressed,
     ]);
     locals.push(local);
-    payloads.push({ name: entry.name, start: offset + 30 + name.length, length: entry.compressed.length });
+    payloads.push({
+      name: entry.name,
+      start: offset + 30 + name.length,
+      length: entry.compressed.length,
+    });
     central.push(
       Buffer.concat([
         le32(0x02014b50),
@@ -123,7 +133,13 @@ function zip64Manifest(data: Uint8Array): Uint8Array {
     name,
     data,
   ]);
-  const extra = Buffer.concat([le16(1), le16(24), le64(data.length), le64(data.length), le64(0)]);
+  const extra = Buffer.concat([
+    le16(1),
+    le16(24),
+    le64(data.length),
+    le64(data.length),
+    le64(0),
+  ]);
   const central = Buffer.concat([
     le32(0x02014b50),
     le16(45),
@@ -158,7 +174,12 @@ function zip64Manifest(data: Uint8Array): Uint8Array {
     le64(central.length),
     le64(local.length),
   ]);
-  const locator = Buffer.concat([le32(0x07064b50), le32(0), le64(eocd64Offset), le32(1)]);
+  const locator = Buffer.concat([
+    le32(0x07064b50),
+    le32(0),
+    le64(eocd64Offset),
+    le32(1),
+  ]);
   const end = Buffer.concat([
     le32(0x06054b50),
     le16(0),
@@ -172,7 +193,11 @@ function zip64Manifest(data: Uint8Array): Uint8Array {
   return Buffer.concat([local, central, eocd64, locator, end]);
 }
 
-function tracked(bytes: Uint8Array): { reader: ByteReader; readBytes: number; covers: (start: number, length: number) => boolean } {
+function tracked(bytes: Uint8Array): {
+  reader: ByteReader;
+  readBytes: number;
+  covers: (start: number, length: number) => boolean;
+} {
   const reads: { offset: number; length: number }[] = [];
   return {
     reader: {
@@ -187,7 +212,9 @@ function tracked(bytes: Uint8Array): { reader: ByteReader; readBytes: number; co
     },
     covers(start, length) {
       const end = start + length;
-      return reads.some((read) => read.offset < end && start < read.offset + read.length);
+      return reads.some(
+        (read) => read.offset < end && start < read.offset + read.length,
+      );
     },
   };
 }
@@ -202,7 +229,9 @@ void test("a deflated manifest and a stored photo are read without the unused en
     { name: "manifest.json", data: manifest, method: 8 },
     { name: "photos/a.jpg", data: photo, method: 0 },
   ]);
-  const unusedPayload = built.payloads.find((item) => item.name === "unused.bin");
+  const unusedPayload = built.payloads.find(
+    (item) => item.name === "unused.bin",
+  );
   if (!unusedPayload) throw new Error("unused");
   const manifestRead = tracked(built.bytes);
   assert.deepEqual(readRpManifest(manifestRead.reader), manifest);
@@ -218,26 +247,39 @@ void test("a deflated manifest and a stored photo are read without the unused en
 void test("a data descriptor still uses the central directory sizes", () => {
   const manifest = text("descriptor");
   const built = archive([
-    { name: "manifest.json", data: manifest, method: 8, flags: 0x0008, zeroLocalSizes: true },
+    {
+      name: "manifest.json",
+      data: manifest,
+      method: 8,
+      flags: 0x0008,
+      zeroLocalSizes: true,
+    },
   ]);
   assert.deepEqual(readRpManifest(tracked(built.bytes).reader), manifest);
 });
 
 void test("zip64 sentinels still return the manifest", () => {
   const manifest = text("zip64");
-  assert.deepEqual(readRpManifest(tracked(zip64Manifest(manifest)).reader), manifest);
+  assert.deepEqual(
+    readRpManifest(tracked(zip64Manifest(manifest)).reader),
+    manifest,
+  );
 });
 
 void test("encrypted and unsupported methods return null", () => {
   const data = text("secret");
-  const encrypted = archive([{ name: "manifest.json", data, method: 0, flags: 0x0001 }]);
+  const encrypted = archive([
+    { name: "manifest.json", data, method: 0, flags: 0x0001 },
+  ]);
   const other = archive([{ name: "manifest.json", data, method: 12 }]);
   assert.equal(readRpManifest(tracked(encrypted.bytes).reader), null);
   assert.equal(readRpManifest(tracked(other.bytes).reader), null);
 });
 
 void test("a truncated tail returns null", () => {
-  const built = archive([{ name: "manifest.json", data: text("manifest"), method: 0 }]);
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
   const chopped = built.bytes.subarray(0, built.bytes.length - 10);
   assert.equal(readRpManifest(tracked(chopped).reader), null);
   assert.equal(readRpManifest(tracked(new Uint8Array(10)).reader), null);
