@@ -49,7 +49,7 @@ function designedWeek(dayCount: DayCount): Week {
   return placedWeek(program, dayCount);
 }
 
-test("a missing seed opens days, and a readable week opens the board", () => {
+void test("a missing seed opens days, and a readable week opens the board", () => {
   const fresh = openManual(program, null);
   assert.deepEqual(fresh, { kind: "days", dayCount: null, board: null });
   assert.equal(showForward(fresh), false);
@@ -85,7 +85,7 @@ test("a missing seed opens days, and a readable week opens the board", () => {
   assert.equal(back.fromDays, false);
 });
 
-test("confirming days keeps the stored board only when the count matches", () => {
+void test("confirming days keeps the stored board only when the count matches", () => {
   const chosen = chooseDayCount(openManual(program, null), 3);
   assert.equal(showForward(chosen), true);
   assert.equal(chooseDayCount(chosen, 3), chosen);
@@ -123,7 +123,7 @@ test("confirming days keeps the stored board only when the count matches", () =>
   assert.deepEqual(returned.board.days, board.board.days);
 });
 
-test("placing an offered category stays on that region and a foreign category does not", () => {
+void test("placing an offered category stays on that region and a foreign category does not", () => {
   const board = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   assert.deepEqual(selectDay(board, 3), board);
   assert.deepEqual(selectDay(board, -1), board);
@@ -173,7 +173,7 @@ function blockOn(step: Extract<ManualStep, { kind: "board" }>, categoryId: Categ
   return block.id;
 }
 
-test("sets, order, and remove on the board follow the placement rules", () => {
+void test("sets, order, and remove on the board follow the placement rules", () => {
   const start = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   const flat = categoryNamed("chest_horizontal");
   const incline = categoryNamed("chest_incline");
@@ -205,7 +205,7 @@ test("sets, order, and remove on the board follow the placement rules", () => {
   );
 });
 
-test("a rep draft that does not match the stored range is not ready", () => {
+void test("a rep draft that does not match the stored range is not ready", () => {
   const start = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   const step = placeOnBoard(start, categoryNamed("chest_horizontal"));
   const block = step.board.days[0]?.blocks[0];
@@ -220,7 +220,7 @@ test("a rep draft that does not match the stored range is not ready", () => {
   assert.equal(repDraftsReady(edited.board, { [block.id]: { low: "8", high: "12" } }), true);
 });
 
-test("a day that already holds every category still offers every region", () => {
+void test("a day that already holds every category still offers every region", () => {
   let step = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   for (const category of program.categories) {
     const placed = placeCategory(program, openCategories(program, openRegions(step), regionIdForCategory(program, category.id)), category.id);
@@ -241,7 +241,7 @@ test("a day that already holds every category still offers every region", () => 
   );
 });
 
-test("chest offers its three variants", () => {
+void test("chest offers its three variants", () => {
   const opened = boardStep(forward(program, chooseDayCount(openManual(program, null), 3)) ?? openManual(program, null));
   assert.deepEqual(
     offeredCategories(program, opened.board, 0, muscle("chest")).map((item) => item.id),
@@ -249,7 +249,7 @@ test("chest offers its three variants", () => {
   );
 });
 
-test("a stored board opens on day one and back leaves the screen", () => {
+void test("a stored board opens on day one and back leaves the screen", () => {
   const chest = program.categories.find((item) => item.id === "chest_horizontal");
   if (!chest) throw new Error("chest");
   const board = addCategory(program, emptyBoard(program, 6), { dayIndex: 0, categoryId: chest.id });

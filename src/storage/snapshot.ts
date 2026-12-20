@@ -11,7 +11,8 @@ export async function loadTraining(): Promise<AppState> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw === null) return initialState(program);
-    return parseSnapshot(JSON.parse(raw), program);
+    const parsed: unknown = JSON.parse(raw);
+    return parseSnapshot(parsed, program);
   } catch {
     return initialState(program);
   }

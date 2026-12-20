@@ -15,8 +15,9 @@ export async function writePhoto(photoId: PhotoId, sourceUri: string): Promise<v
   await new File(sourceUri).copy(photoFile(photoId), { overwrite: true });
 }
 
-export async function deletePhoto(photoId: PhotoId): Promise<void> {
+export function deletePhoto(photoId: PhotoId): Promise<void> {
   const file = photoFile(photoId);
-  if (!file.exists) return;
+  if (!file.exists) return Promise.resolve();
   file.delete();
+  return Promise.resolve();
 }

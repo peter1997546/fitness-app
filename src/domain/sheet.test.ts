@@ -22,7 +22,7 @@ function categoriesOf(dayId: string): CategoryId[] {
   return dayPlan.blocks.map((block) => block.categoryId);
 }
 
-test("the six day sheet builds one board and a second build matches it", () => {
+void test("the six day sheet builds one board and a second build matches it", () => {
   const first = boardFromSheet(program, sixDaySheet);
   const second = boardFromSheet(program, sixDaySheet);
   assert.deepEqual(second, first);
@@ -57,7 +57,7 @@ test("the six day sheet builds one board and a second build matches it", () => {
   assert.deepEqual(flat?.reps, found?.reps);
 });
 
-test("a bad sheet builds nothing", () => {
+void test("a bad sheet builds nothing", () => {
   const chest = program.categories.find((item) => item.id === "chest_horizontal");
   if (!chest) throw new Error("chest");
   const missing: PlanSheet = {

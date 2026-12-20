@@ -45,13 +45,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isUnknownList(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
 function dayLabeled(source: Program, weekId: WeekId, label: string): Day {
   const found = week(source, { weekId }).days.find((item) => item.label === label);
   if (!found) throw new Error(label);
   return found;
 }
 
-test("muscles and variants match the training list", () => {
+void test("muscles and variants match the training list", () => {
   assert.deepEqual(
     program.muscles.map((muscle) => [
       muscle.label,
@@ -83,7 +87,7 @@ test("muscles and variants match the training list", () => {
   );
 });
 
-test("catalog weeks keep day names and start empty", () => {
+void test("catalog weeks keep day names and start empty", () => {
   const seen = new Set<string>();
   for (const item of program.weeks) {
     assert.equal(item.days.length, item.dayCount);
@@ -97,7 +101,7 @@ test("catalog weeks keep day names and start empty", () => {
   assert.equal(containsExercise(programSource), false);
 });
 
-test("seed movements keep the worked name and land on the new variant", () => {
+void test("seed movements keep the worked name and land on the new variant", () => {
   const lat = program.seedMovements.find((item) => item.id === "lat_pulldown");
   const row = program.seedMovements.find((item) => item.id === "close_grip_row");
   const pulldown = program.seedMovements.find((item) => item.id === "straight_arm_pulldown");
@@ -120,26 +124,26 @@ test("seed movements keep the worked name and land on the new variant", () => {
   );
 });
 
-test("loadProgram rejects a bad generated source", () => {
+void test("loadProgram rejects a bad generated source", () => {
   assert.throws(() => loadProgram(null));
   assert.throws(() => loadProgram({}));
   const raw: unknown = JSON.parse(JSON.stringify(programSource));
-  if (!isRecord(raw) || !Array.isArray(raw.weeks)) throw new Error("weeks");
+  if (!isRecord(raw) || !isUnknownList(raw.weeks)) throw new Error("weeks");
   const firstWeek = raw.weeks[0];
-  if (!isRecord(firstWeek) || !Array.isArray(firstWeek.days)) throw new Error("days");
+  if (!isRecord(firstWeek) || !isUnknownList(firstWeek.days)) throw new Error("days");
   const firstDay = firstWeek.days[0];
-  if (!isRecord(firstDay) || !Array.isArray(firstDay.blocks)) throw new Error("blocks");
+  if (!isRecord(firstDay) || !isUnknownList(firstDay.blocks)) throw new Error("blocks");
   firstDay.blocks.push({ categoryId: "chest_horizontal", sets: 3, exercise: "lat_pulldown" });
   assert.throws(() => loadProgram(raw));
 });
 
-test("a bundled block gets the next id and the category reps, and a repeated category is rejected", () => {
+void test("a bundled block gets the next id and the category reps, and a repeated category is rejected", () => {
   const raw: unknown = JSON.parse(JSON.stringify(programSource));
-  if (!isRecord(raw) || !Array.isArray(raw.weeks)) throw new Error("weeks");
+  if (!isRecord(raw) || !isUnknownList(raw.weeks)) throw new Error("weeks");
   const firstWeek = raw.weeks[0];
-  if (!isRecord(firstWeek) || !Array.isArray(firstWeek.days)) throw new Error("days");
+  if (!isRecord(firstWeek) || !isUnknownList(firstWeek.days)) throw new Error("days");
   const firstDay = firstWeek.days[0];
-  if (!isRecord(firstDay) || !Array.isArray(firstDay.blocks)) throw new Error("blocks");
+  if (!isRecord(firstDay) || !isUnknownList(firstDay.blocks)) throw new Error("blocks");
   firstDay.blocks.push({ categoryId: "chest_horizontal", sets: 4 });
   firstDay.blocks.push({ categoryId: "chest_incline", sets: 2 });
   const loaded = loadProgram(raw);
@@ -151,13 +155,13 @@ test("a bundled block gets the next id and the category reps, and a repeated cat
   assert.throws(() => loadProgram(raw));
 });
 
-test("day lookup misses a day from another week", () => {
+void test("day lookup misses a day from another week", () => {
   const full = dayLabeled(program, "three_day", "全身 A");
   assert.equal(day(program, { weekId: "four_day", dayId: full.id }), null);
 });
 
 function containsExercise(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some((item) => containsExercise(item));
+  if (isUnknownList(value)) return value.some((item) => containsExercise(item));
   if (!isRecord(value)) return false;
   return Object.entries(value).some(([key, child]) => key === "exercise" || containsExercise(child));
 }
