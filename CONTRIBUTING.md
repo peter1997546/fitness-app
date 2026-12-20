@@ -17,10 +17,11 @@ python3 scripts/check-repo.py
 For the mobile app, also run:
 
 ```
+npm run lint
 npm run typecheck
 ```
 
-CI runs the repository check, actionlint, and TypeScript. The job names are `hygiene` and `mobile`.
+CI runs the repository check, actionlint, lint, and TypeScript. The job names are `hygiene` and `mobile`.
 
 ## Report a vulnerability
 

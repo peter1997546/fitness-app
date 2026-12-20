@@ -17,6 +17,7 @@ REQUIRED = [
     ".editorconfig",
     ".gitattributes",
     ".gitignore",
+    "biome.json",
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
