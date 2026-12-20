@@ -1,0 +1,149 @@
+import { createElement, type ReactNode } from "react";
+import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import { ThemeProvider } from "../../src/ui/theme";
+import { TrainingProvider } from "../../src/state/training";
+import { resetAsyncStorage } from "./mocks/async-storage.mjs";
+import { resetFileSystem } from "./mocks/expo-file-system.mjs";
+import { resetRouter } from "./mocks/expo-router.mjs";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mounted: ReactTestRenderer[] = [];
+
+export async function resetUnitEnv() {
+  while (mounted.length > 0) {
+    const tree = mounted.pop();
+    act(() => {
+      tree?.unmount();
+    });
+  }
+  await Promise.resolve();
+  await Promise.resolve();
+  resetAsyncStorage();
+  resetFileSystem();
+  resetRouter();
+  globalThis.__routeParams = {};
+  globalThis.__canGoBack = false;
+  globalThis.__colorScheme = "light";
+  globalThis.__platformOS = "web";
+  globalThis.__safeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  globalThis.__imageSize = { width: 120, height: 360 };
+  globalThis.__documentPicker = undefined;
+  globalThis.__imagePicker = undefined;
+  globalThis.__imagePermission = undefined;
+  globalThis.__asyncStorageFail = null;
+}
+
+export function renderUi(node: ReactNode): ReactTestRenderer {
+  let tree: ReactTestRenderer | undefined;
+  act(() => {
+    tree = TestRenderer.create(createElement(ThemeProvider, null, node));
+  });
+  if (!tree) throw new Error("render");
+  mounted.push(tree);
+  return tree;
+}
+
+export async function renderApp(node: ReactNode): Promise<ReactTestRenderer> {
+  let tree: ReactTestRenderer | undefined;
+  await act(async () => {
+    tree = TestRenderer.create(
+      createElement(ThemeProvider, null, createElement(TrainingProvider, null, node)),
+    );
+  });
+  if (!tree) throw new Error("render");
+  mounted.push(tree);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  return tree;
+}
+
+export function textOf(tree: ReactTestRenderer): string {
+  return collect(tree.toJSON());
+}
+
+export function byTestId(tree: ReactTestRenderer, testID: string): ReactTestInstance {
+  return tree.root.findByProps({ testID });
+}
+
+export function press(tree: ReactTestRenderer, testID: string) {
+  const node = byTestId(tree, testID);
+  const onPress = node.props.onPress;
+  if (typeof onPress !== "function") throw new Error(`no onPress ${testID}`);
+  act(() => {
+    onPress();
+  });
+}
+
+export function pressLabel(tree: ReactTestRenderer, label: string) {
+  const nodes = tree.root.findAll((node) => typeof node.props.onPress === "function");
+  const labeled = nodes.map((node) => ({ node, text: nodeText(node) || collect(node.props.children) }));
+  const match =
+    labeled.find((item) => item.text === label)?.node ??
+    labeled.find((item) => item.text.includes(label))?.node;
+  if (!match) throw new Error(`no pressable ${label}`);
+  act(() => {
+    match.props.onPress();
+  });
+}
+
+export function pressInside(tree: ReactTestRenderer, parentText: string, label: string) {
+  const parents = tree.root.findAll((node) => nodeText(node).includes(parentText) && nodeText(node).includes(label));
+  const parent = parents.sort((left, right) => nodeText(left).length - nodeText(right).length)[0];
+  if (!parent) throw new Error(`no parent ${parentText}`);
+  const match = parent.findAll((node) => typeof node.props.onPress === "function").find((node) => {
+    const text = `${collect(node.props.children)}${nodeText(node)}`;
+    return text === label || text.includes(label);
+  });
+  if (!match) throw new Error(`no pressable ${label} in ${parentText}`);
+  act(() => {
+    match.props.onPress();
+  });
+}
+
+export function changeText(tree: ReactTestRenderer, testID: string, value: string) {
+  const node = byTestId(tree, testID);
+  const onChangeText = node.props.onChangeText;
+  if (typeof onChangeText !== "function") throw new Error(`no onChangeText ${testID}`);
+  act(() => {
+    onChangeText(value);
+  });
+}
+
+export function changePlaceholder(tree: ReactTestRenderer, placeholder: string, value: string) {
+  const node = tree.root.findByProps({ placeholder });
+  act(() => {
+    node.props.onChangeText(value);
+  });
+}
+
+function nodeText(node: ReactTestInstance): string {
+  return collect(node.children);
+}
+
+function collect(node: unknown): string {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(collect).join("");
+  if (typeof node === "object" && node !== null && "children" in node) {
+    return collect((node as { children: unknown }).children);
+  }
+  if (typeof node === "object" && node !== null && "props" in node) {
+    return collect((node as { props: { children?: unknown } }).props.children);
+  }
+  return "";
+}
+
+declare global {
+  var __routeParams: Record<string, string | string[] | undefined> | undefined;
+  var __canGoBack: boolean | undefined;
+  var __colorScheme: "light" | "dark" | undefined;
+  var __platformOS: string | undefined;
+  var __safeAreaInsets: { top: number; right: number; bottom: number; left: number } | undefined;
+  var __imageSize: { width: number; height: number } | "fail" | undefined;
+  var __documentPicker: (() => unknown) | undefined;
+  var __imagePicker: (() => unknown) | undefined;
+  var __imagePermission: (() => unknown) | undefined;
+  var __asyncStorageFail: "get" | "set" | null | undefined;
+}

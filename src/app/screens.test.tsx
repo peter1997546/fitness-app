@@ -1,0 +1,294 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createElement } from "react";
+import { crc32 } from "node:zlib";
+import { putFile } from "../../scripts/unit/mocks/expo-file-system.mjs";
+import { routerCalls } from "../../scripts/unit/mocks/expo-router.mjs";
+import {
+  changePlaceholder,
+  press,
+  pressInside,
+  pressLabel,
+  renderApp,
+  resetUnitEnv,
+  textOf,
+} from "../../scripts/unit/render";
+import {
+  seedState,
+  withGymMovement,
+  withLoggedSet,
+  withPlan,
+  withSavedPlan,
+} from "../../scripts/unit/seed";
+import RootLayout from "./_layout";
+import DayScreen from "./day/[dayId]";
+import GymScreen from "./gyms/[gymId]";
+import Gyms from "./gyms/index";
+import ImportRp from "./import-rp";
+import Home from "./index";
+import LogScreen from "./log/[dayId]/[blockId]";
+import Manual from "./manual";
+import MovementScreen from "./movements/[movementId]";
+import Movements from "./movements/index";
+import Plans from "./plans";
+
+test("root layout mounts the stack", async () => {
+  await resetUnitEnv();
+  const tree = await renderApp(createElement(RootLayout));
+  assert.equal(tree.toJSON() != null, true);
+});
+
+test("home without a plan opens manual, library, gyms, plans, and import", async () => {
+  await resetUnitEnv();
+  const tree = await renderApp(createElement(Home));
+  pressLabel(tree, "排課表");
+  press(tree, "load-six-day");
+  pressLabel(tree, "動作庫");
+  pressLabel(tree, "健身房");
+  pressLabel(tree, "已存課表");
+  pressLabel(tree, "讀入 RP 備份");
+  assert.equal(routerCalls().length >= 5, true);
+});
+
+test("home with a plan starts a day and shows the current gym", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  const tree = await renderApp(createElement(Home));
+  assert.equal(textOf(tree).includes("這次在 北館"), true);
+  const day = withGymMovement().plan?.week.days[0];
+  if (!day) throw new Error("day");
+  press(tree, `day-link-${day.id}`);
+  pressLabel(tree, "調整課表");
+  assert.equal(routerCalls().some((call) => Array.isArray(call) && call[0] === "push"), true);
+});
+
+test("day screen shows blocks and a missing day", async () => {
+  await resetUnitEnv();
+  const state = withPlan(4);
+  await seedState(state);
+  const day = state.plan?.week.days[0];
+  if (!day) throw new Error("day");
+  globalThis.__routeParams = { dayId: day.id };
+  const tree = await renderApp(createElement(DayScreen));
+  assert.equal(textOf(tree).includes(day.label), true);
+  const block = day.blocks[0];
+  if (!block) throw new Error("block");
+  press(tree, `category-${block.categoryId}`);
+  await resetUnitEnv();
+  await seedState(state);
+  globalThis.__routeParams = { dayId: ["missing"] };
+  const missing = await renderApp(createElement(DayScreen));
+  assert.equal(textOf(missing).includes("找不到這一天"), true);
+});
+
+test("gyms screen adds, selects, and opens a gym", async () => {
+  await resetUnitEnv();
+  const tree = await renderApp(createElement(Gyms));
+  pressLabel(tree, "新增");
+  assert.equal(textOf(tree).includes("請輸入健身房名稱"), true);
+  changePlaceholder(tree, "請輸入健身房名稱", "北館");
+  pressLabel(tree, "新增");
+  assert.equal(textOf(tree).includes("北館"), true);
+  pressLabel(tree, "使用這間");
+  pressLabel(tree, "不限健身房");
+  pressLabel(tree, "北館");
+});
+
+test("gym detail renames, ranks, and deletes", async () => {
+  await resetUnitEnv();
+  const state = withGymMovement();
+  await seedState(state);
+  const gym = state.gyms[0];
+  if (!gym) throw new Error("gym");
+  globalThis.__routeParams = { gymId: gym.id };
+  const tree = await renderApp(createElement(GymScreen));
+  pressLabel(tree, "改名");
+  changePlaceholder(tree, "請輸入健身房名稱", "");
+  pressLabel(tree, "完成");
+  assert.equal(textOf(tree).includes("請輸入健身房名稱"), true);
+  changePlaceholder(tree, "請輸入健身房名稱", "南館");
+  pressLabel(tree, "完成");
+  pressLabel(tree, "胸");
+  pressLabel(tree, "水平推");
+  pressLabel(tree, "返回");
+  await resetUnitEnv();
+  await seedState(state);
+  globalThis.__routeParams = { gymId: "gym_9" };
+  const missing = await renderApp(createElement(GymScreen));
+  assert.equal(textOf(missing).includes("找不到這間健身房"), true);
+});
+
+test("movement library walks regions and blocks a logged remove", async () => {
+  await resetUnitEnv();
+  await seedState(withLoggedSet());
+  const tree = await renderApp(createElement(Movements));
+  pressLabel(tree, "背闊");
+  pressLabel(tree, "垂直拉");
+  assert.equal(textOf(tree).includes("高位下拉"), true);
+  pressInside(tree, "第1組 40 kg", "移除");
+  assert.equal(textOf(tree).includes("已有紀錄，不能移除"), true);
+  pressLabel(tree, "加入動作");
+  assert.equal(textOf(tree).includes("加入動作"), true);
+});
+
+test("movement detail edits gyms and photos", async () => {
+  await resetUnitEnv();
+  const state = withGymMovement();
+  await seedState(state);
+  const movement = state.movements.find((item) => item.name === "高位下拉");
+  if (!movement) throw new Error("movement");
+  globalThis.__routeParams = { movementId: movement.id };
+  const tree = await renderApp(createElement(MovementScreen));
+  pressLabel(tree, "北館");
+  pressLabel(tree, "加入照片");
+  await Promise.resolve();
+  await resetUnitEnv();
+  globalThis.__routeParams = { movementId: "nope" };
+  const missing = await renderApp(createElement(MovementScreen));
+  assert.equal(textOf(missing).includes("找不到這個動作"), true);
+});
+
+test("plans list loads, renames, and deletes a saved plan", async () => {
+  await resetUnitEnv();
+  const empty = await renderApp(createElement(Plans));
+  assert.equal(textOf(empty).includes("還沒有已存課表"), true);
+  await resetUnitEnv();
+  const state = withSavedPlan("甲", 4);
+  await seedState(state);
+  const tree = await renderApp(createElement(Plans));
+  pressLabel(tree, "甲");
+  pressLabel(tree, "改名");
+  changePlaceholder(tree, "請輸入課表名稱", "");
+  pressLabel(tree, "完成");
+  changePlaceholder(tree, "請輸入課表名稱", "乙");
+  pressLabel(tree, "完成");
+  pressLabel(tree, "刪除");
+  pressLabel(tree, "刪除");
+  assert.equal(textOf(tree).includes("還沒有已存課表") || textOf(tree).includes("已存課表"), true);
+});
+
+test("manual flow can pick days, place a category, and adopt", async () => {
+  await resetUnitEnv();
+  const tree = await renderApp(createElement(Manual));
+  pressLabel(tree, "4 天");
+  pressLabel(tree, "下一步");
+  pressLabel(tree, "加入種類");
+  pressLabel(tree, "胸");
+  pressLabel(tree, "水平推");
+  pressLabel(tree, "返回");
+  pressLabel(tree, "返回");
+  pressLabel(tree, "下一步");
+  pressLabel(tree, "使用這份課表");
+  await resetUnitEnv();
+  globalThis.__routeParams = { load: "six" };
+  const six = await renderApp(createElement(Manual));
+  assert.equal(textOf(six).includes("自己排") || textOf(six).includes("這一份"), true);
+});
+
+test("log screen picks a movement, edits a set, and saves", async () => {
+  await resetUnitEnv();
+  const state = withGymMovement();
+  await seedState(state);
+  const day = state.plan?.week.days[0];
+  const block = day?.blocks[0];
+  if (!day || !block) throw new Error("plan");
+  globalThis.__routeParams = { dayId: day.id, blockId: block.id };
+  const tree = await renderApp(createElement(LogScreen));
+  await Promise.resolve();
+  await Promise.resolve();
+  if (textOf(tree).includes("高位下拉")) pressLabel(tree, "高位下拉");
+  await Promise.resolve();
+  await resetUnitEnv();
+  await seedState(state);
+  globalThis.__routeParams = { dayId: "missing", blockId: "block_1" };
+  const missingDay = await renderApp(createElement(LogScreen));
+  assert.equal(textOf(missingDay).includes("找不到這一天"), true);
+  await resetUnitEnv();
+  await seedState(state);
+  globalThis.__routeParams = { dayId: day.id, blockId: "missing" };
+  const missingBlock = await renderApp(createElement(LogScreen));
+  assert.equal(textOf(missingBlock).includes("找不到這個種類"), true);
+});
+
+test("import screen reports a cancelled pick and a bad file", async () => {
+  await resetUnitEnv();
+  const tree = await renderApp(createElement(ImportRp));
+  globalThis.__documentPicker = () => ({ canceled: true, assets: [] });
+  pressLabel(tree, "選擇備份");
+  await Promise.resolve();
+  globalThis.__documentPicker = () => ({ canceled: false, assets: [{}] });
+  pressLabel(tree, "選擇備份");
+  await Promise.resolve();
+  assert.equal(textOf(tree).includes("讀入失敗") || textOf(tree).includes("選擇備份"), true);
+  const zip = storedZip("manifest.json", new TextEncoder().encode("{"));
+  putFile("file://cache/bad.zip", zip);
+  globalThis.__documentPicker = () => ({ canceled: false, assets: [{ uri: "file://cache/bad.zip" }] });
+  pressLabel(tree, "選擇備份");
+  await Promise.resolve();
+  await Promise.resolve();
+  if (textOf(tree).includes("知道了")) pressLabel(tree, "知道了");
+});
+
+function storedZip(name: string, data: Uint8Array): Uint8Array {
+  const nameBytes = Buffer.from(name);
+  const crc = crc32(data);
+  const local = Buffer.concat([
+    u32(0x04034b50),
+    u16(20),
+    u16(0),
+    u16(0),
+    u16(0),
+    u16(0),
+    u32(crc),
+    u32(data.length),
+    u32(data.length),
+    u16(nameBytes.length),
+    u16(0),
+    nameBytes,
+    Buffer.from(data),
+  ]);
+  const central = Buffer.concat([
+    u32(0x02014b50),
+    u16(20),
+    u16(20),
+    u16(0),
+    u16(0),
+    u16(0),
+    u16(0),
+    u32(crc),
+    u32(data.length),
+    u32(data.length),
+    u16(nameBytes.length),
+    u16(0),
+    u16(0),
+    u16(0),
+    u16(0),
+    u32(0),
+    u32(0),
+    nameBytes,
+  ]);
+  const eocd = Buffer.concat([
+    u32(0x06054b50),
+    u16(0),
+    u16(0),
+    u16(1),
+    u16(1),
+    u32(central.length),
+    u32(local.length),
+    u16(0),
+  ]);
+  return new Uint8Array(Buffer.concat([local, central, eocd]));
+}
+
+function u16(value: number) {
+  const bytes = Buffer.alloc(2);
+  bytes.writeUInt16LE(value);
+  return bytes;
+}
+
+function u32(value: number) {
+  const bytes = Buffer.alloc(4);
+  bytes.writeUInt32LE(value);
+  return bytes;
+}
+

@@ -7,6 +7,7 @@ import { isCategoryId, isMovementId, loadProgram, type BlockId, type CategoryId,
 import { parseSnapshot, toSnapshot } from "./snapshot";
 import {
   addMovement,
+  addPhoto,
   adoptPlan,
   chooseMovement,
   editSet,
@@ -15,11 +16,14 @@ import {
   latestPeak,
   loadPlan,
   markSavedVisits,
+  movePhoto,
   movementProgress,
   openVisit,
   peakBefore,
   recentSessions,
   removeMovement,
+  removePhoto,
+  removeSavedPlan,
   resetPeak,
   renameSavedPlan,
   savePlan,
@@ -1199,6 +1203,97 @@ test("save, load, and rename keep a plan", () => {
   if (!renamed.ok) throw new Error(renamed.reason);
   assert.equal(renamed.state.library[0]?.name, "新手排");
   assert.equal(renamed.state.plan?.week.id, "four_day");
+});
+
+test("saving over a name that belongs to another plan copies the active week", () => {
+  const first = savePlan(initialState(program), { name: "甲", overwrite: false, plan: planFor(3) });
+  if (!first.ok) throw new Error(first.reason);
+  const second = savePlan(first.state, { name: "乙", overwrite: false, plan: planFor(4) });
+  if (!second.ok) throw new Error(second.reason);
+  const overwritten = savePlan(second.state, { name: "甲", overwrite: true, plan: planFor(4) });
+  if (!overwritten.ok) throw new Error(overwritten.reason);
+  assert.equal(overwritten.state.library.length, 2);
+  assert.equal(overwritten.state.library.find((item) => item.name === "甲")?.week.dayCount, 4);
+  assert.notEqual(overwritten.planId, first.planId);
+});
+
+test("removeSavedPlan drops a name and rejects a miss", () => {
+  const saved = savePlan(initialState(program), { name: "甲", overwrite: false, plan: planFor(3) });
+  if (!saved.ok) throw new Error(saved.reason);
+  assert.deepEqual(removeSavedPlan(saved.state, { planId: "plan_9" as typeof saved.planId }), {
+    ok: false,
+    reason: "unknown_plan",
+  });
+  const removed = removeSavedPlan(saved.state, { planId: saved.planId });
+  if (!removed.ok) throw new Error(removed.reason);
+  assert.deepEqual(removed.state.library, []);
+  assert.equal(removed.state.plan?.id, saved.planId);
+});
+
+test("addMovement rejects an unknown category or gym", () => {
+  assert.deepEqual(
+    addMovement(program, initialState(program), {
+      categoryId: "missing" as CategoryId,
+      name: "臥推",
+      gymId: null,
+    }),
+    { ok: false, reason: "unknown_category" },
+  );
+  assert.deepEqual(
+    addMovement(program, initialState(program), {
+      categoryId: categoryNamed("chest_horizontal"),
+      name: "臥推",
+      gymId: "gym_9" as never,
+    }),
+    { ok: false, reason: "unknown_gym" },
+  );
+});
+
+test("saving the same named plan again keeps the library entry", () => {
+  const saved = savePlan(initialState(program), { name: "甲", overwrite: false, plan: planFor(3) });
+  if (!saved.ok) throw new Error(saved.reason);
+  const again = savePlan(saved.state, { name: "甲", overwrite: true, plan: planFor(3) });
+  if (!again.ok) throw new Error(again.reason);
+  assert.equal(again.planId, saved.planId);
+  assert.equal(again.state.library.length, 1);
+});
+
+test("photos add, reject misses, and move inside the list", () => {
+  const movement = initialState(program).movements[0];
+  if (!movement) throw new Error("movement");
+  assert.deepEqual(addPhoto(initialState(program), { movementId: "mv_missing" as typeof movement.id }), {
+    ok: false,
+    reason: "unknown_movement",
+  });
+  const first = addPhoto(initialState(program), { movementId: movement.id });
+  if (!first.ok) throw new Error(first.reason);
+  const second = addPhoto(first.state, { movementId: movement.id });
+  if (!second.ok) throw new Error(second.reason);
+  assert.deepEqual(removePhoto(second.state, { movementId: "mv_missing" as typeof movement.id, photoId: first.photoId }), {
+    ok: false,
+    reason: "unknown_movement",
+  });
+  assert.deepEqual(removePhoto(second.state, { movementId: movement.id, photoId: "photo_9" as typeof first.photoId }), {
+    ok: false,
+    reason: "unknown_photo",
+  });
+  assert.deepEqual(movePhoto(second.state, { movementId: movement.id, photoId: first.photoId, direction: "up" }), {
+    ok: false,
+    reason: "at_edge",
+  });
+  const moved = movePhoto(second.state, { movementId: movement.id, photoId: first.photoId, direction: "down" });
+  if (!moved.ok) throw new Error(moved.reason);
+  assert.deepEqual(moved.state.movements.find((item) => item.id === movement.id)?.photoIds, [
+    second.photoId,
+    first.photoId,
+  ]);
+  const gone = removePhoto(moved.state, { movementId: movement.id, photoId: first.photoId });
+  if (!gone.ok) throw new Error(gone.reason);
+  assert.deepEqual(gone.state.movements.find((item) => item.id === movement.id)?.photoIds, [second.photoId]);
+  assert.deepEqual(movePhoto(gone.state, { movementId: movement.id, photoId: "photo_9" as typeof first.photoId, direction: "down" }), {
+    ok: false,
+    reason: "unknown_photo",
+  });
 });
 
 function chestBoard() {

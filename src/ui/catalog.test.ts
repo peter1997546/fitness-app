@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
 import { isCategoryId, isMuscleId, loadProgram, type Category, type CategoryId, type MuscleId } from "../domain/program";
-import { catalogRegions, regionIdForCategory, retreatCatalog, type CatalogStep } from "./catalog";
+import { catalogRegions, categoriesIn, regionIdForCategory, regionLabel, retreatCatalog, type CatalogStep } from "./catalog";
 
 const program = loadProgram(programSource);
 
@@ -56,6 +56,15 @@ test("retreat from compose returns that variant, then its muscle", () => {
     regionId: "mid_back",
   });
   assert.equal(regionIdForCategory(program, mustCategory("glute_isolation")), "glutes");
+  assert.equal(regionLabel(program, mustMuscle("chest")), "胸");
+  assert.equal(regionLabel(program, "other"), "其他");
+  assert.equal(regionIdForCategory(program, mustCategory("missing_category")), "other");
+  assert.deepEqual(categoriesIn(program, "missing_region" as typeof program.muscles[0]["id"]), []);
+  const emptyMuscle = { muscles: program.muscles, categories: program.categories.filter((item) => item.muscleId !== "chest") };
+  assert.equal(
+    catalogRegions(emptyMuscle).some((region) => region.id === "chest"),
+    false,
+  );
 });
 
 function variant(id: string, muscleId: string, label: string): Category {

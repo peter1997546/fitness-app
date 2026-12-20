@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
-import { categoryLabel, day, loadProgram, week, type Day, type Program, type WeekId } from "./program";
+import {
+  categoryLabel,
+  day,
+  dayCountForWeek,
+  isWeekId,
+  loadProgram,
+  week,
+  weekIdForDayCount,
+  type Day,
+  type Program,
+  type WeekId,
+} from "./program";
 
 const DAY_LABELS: Readonly<Record<string, string>> = {
   full_a: "全身 A",
@@ -154,6 +165,19 @@ test("a bundled block gets the next id and the category reps, and a repeated cat
 test("day lookup misses a day from another week", () => {
   const full = dayLabeled(program, "three_day", "全身 A");
   assert.equal(day(program, { weekId: "four_day", dayId: full.id }), null);
+});
+
+test("week ids and day counts convert both ways", () => {
+  assert.equal(isWeekId("four_day"), true);
+  assert.equal(isWeekId("two_day"), false);
+  assert.equal(weekIdForDayCount(3), "three_day");
+  assert.equal(weekIdForDayCount(5), "five_day");
+  assert.equal(weekIdForDayCount(6), "six_day");
+  assert.equal(dayCountForWeek("three_day"), 3);
+  assert.equal(dayCountForWeek("four_day"), 4);
+  assert.equal(dayCountForWeek("five_day"), 5);
+  assert.equal(dayCountForWeek("six_day"), 6);
+  assert.throws(() => categoryLabel(program, { categoryId: "missing" as typeof program.categories[0]["id"] }));
 });
 
 function containsExercise(value: unknown): boolean {

@@ -64,6 +64,9 @@ jobs:
       - name: Test the training log
         run: npm test
 
+      - name: Check unit coverage floor
+        run: npm run test:coverage
+
       - name: Typecheck
         run: npm run typecheck
 

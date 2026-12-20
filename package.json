@@ -15,7 +15,8 @@
     "check:ui": "node --test scripts/check-ui-*.test.mjs",
     "check:uiux": "node scripts/check-uiux.mjs",
     "test:uiux": "node --test scripts/measure-uiux.test.mjs scripts/uiux-gates.test.mjs",
-    "test": "node --import tsx --test src/domain/*.test.ts src/storage/*.test.ts src/ui/*.test.ts",
+    "test": "node --import ./scripts/unit/register.mjs --import tsx --test 'src/**/*.test.ts' 'src/**/*.test.tsx'",
+    "test:coverage": "c8 --all --include 'src/**/*.ts' --include 'src/**/*.tsx' --exclude '**/*.test.ts' --exclude '**/*.test.tsx' --reporter=text --reporter=text-summary --check-coverage --lines 95 --statements 95 --functions 0 --branches 0 npm test",
     "verify:training-save": "node --import tsx .cursor/skills/verify-training-save/scripts/check.ts",
     "test:apk-plan": "node --test scripts/apk/*.test.mjs"
   },
@@ -45,6 +46,9 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "@types/react-test-renderer": "^19.3.1",
+    "c8": "^12.0.0",
+    "react-test-renderer": "^19.3.1",
     "tsx": "^4.23.16",
     "typescript": "~7.0.2"
   }
