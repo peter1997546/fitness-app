@@ -12,4 +12,6 @@ declare module "*.mjs" {
   export function readFile(uri: string): Uint8Array | null;
   export function routerCalls(): unknown[];
   export function asyncStorageDump(): Record<string, string>;
+  export function holdAsyncStorage(): void;
+  export function releaseAsyncStorage(): void;
 }

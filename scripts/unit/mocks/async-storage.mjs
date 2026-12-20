@@ -1,8 +1,11 @@
 const store = new Map();
 let epoch = 0;
+let hold = null;
+let releaseHold = null;
 
 const AsyncStorage = {
   async getItem(key) {
+    if (hold) await hold;
     if (globalThis.__asyncStorageFail === "get") throw new Error("get");
     return store.has(key) ? store.get(key) : null;
   },
@@ -23,10 +26,24 @@ const AsyncStorage = {
 
 export default AsyncStorage;
 
+export function holdAsyncStorage() {
+  hold = new Promise((resolve) => {
+    releaseHold = resolve;
+  });
+}
+
+export function releaseAsyncStorage() {
+  const release = releaseHold;
+  hold = null;
+  releaseHold = null;
+  release?.();
+}
+
 export function resetAsyncStorage() {
   epoch += 1;
   store.clear();
   globalThis.__asyncStorageFail = null;
+  releaseAsyncStorage();
 }
 
 export function asyncStorageDump() {

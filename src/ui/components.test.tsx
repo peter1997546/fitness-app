@@ -143,11 +143,23 @@ void test("theme follows the dark scheme and native platform skips the web font"
 
 void test("photo frame keeps the default ratio when size lookup fails or is invalid", async () => {
   await resetUnitEnv();
+  const sized = renderUi(createElement(PhotoFrame, { uri: "file://photo.jpg" }));
+  assert.equal(photoRatio(sized), 120 / 360);
+  await resetUnitEnv();
   globalThis.__imageSize = "fail";
   const failed = renderUi(createElement(PhotoFrame, { uri: "file://missing.jpg" }));
-  assert.equal(failed.toJSON() != null, true);
+  assert.equal(photoRatio(failed), 1);
   await resetUnitEnv();
   globalThis.__imageSize = { width: 0, height: 10 };
   const invalid = renderUi(createElement(PhotoFrame, { uri: "file://bad.jpg" }));
-  assert.equal(invalid.toJSON() != null, true);
+  assert.equal(photoRatio(invalid), 1);
 });
+
+function photoRatio(tree: ReturnType<typeof renderUi>): number {
+  const image = tree.root.findByType("Image" as never);
+  const style: unknown = image.props.style;
+  if (!style || typeof style !== "object" || !("aspectRatio" in style) || typeof style.aspectRatio !== "number") {
+    throw new Error("aspect");
+  }
+  return style.aspectRatio;
+}
