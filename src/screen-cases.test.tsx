@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { crc32 } from "node:zlib";
 import { createElement } from "react";
 import { putFile, readFile } from "../scripts/unit/mocks/expo-file-system.mjs";
+import { routerCalls } from "../scripts/unit/mocks/expo-router.mjs";
 import {
   byTestId,
   changePlaceholder,
@@ -105,6 +106,10 @@ void test("movement detail can add and the library can rank gym members", async 
   pressLabel(library, "北館");
   pressLabel(library, "編輯");
   await flushUpdates();
+  assert.deepEqual(routerCalls().at(-1), [
+    "push",
+    { pathname: "/movements/[movementId]", params: { movementId: movement.id } },
+  ]);
 });
 
 void test("ranked gym members can move and photos can be reordered or deleted", async () => {
@@ -151,15 +156,15 @@ void test("ranked gym members can move and photos can be reordered or deleted", 
   assert.equal(textOf(detail).includes("刪除"), true);
   pressLabel(detail, "下移");
   pressLabel(detail, "上移");
-  const deletesBefore = detail.root.findAll((node) => typeof node.props.onPress === "function" && textOf(detail).includes("刪除"));
-  if (deletesBefore.length < 1) throw new Error("delete");
+  const photosBefore = detail.root.findAllByType("Image" as never).length;
+  if (photosBefore < 2) throw new Error("photos");
   pressLabel(detail, "刪除");
   await flushUpdates();
-  assert.equal(textOf(detail).includes("刪除"), true);
+  assert.equal(detail.root.findAllByType("Image" as never).length, photosBefore - 1);
   pressLabel(detail, "刪除");
   await flushUpdates();
+  assert.equal(detail.root.findAllByType("Image" as never).length, 0);
   assert.equal(textOf(detail).includes("刪除"), false);
-  await flushUpdates();
 });
 
 void test("library compose cancels and finishes a new movement", async () => {
@@ -192,6 +197,7 @@ void test("movement detail without a gym offers to add one", async () => {
   assert.equal(textOf(tree).includes("還沒有健身房"), true);
   pressLabel(tree, "新增健身房");
   await flushUpdates();
+  assert.deepEqual(routerCalls().at(-1), ["push", { pathname: "/gyms" }]);
 });
 
 void test("gym detail deletes after confirm and can cancel rename", async () => {
@@ -225,6 +231,7 @@ void test("plans can load a saved plan and ask before replacing an unsaved one",
   pressLabel(tree, "載入");
   pressLabel(tree, "仍要載入");
   await flushUpdates();
+  assert.deepEqual(routerCalls().at(-1), ["replace", "/"]);
 });
 
 void test("plans detail rename submit, rename cancel, and delete cancel", async () => {
@@ -268,6 +275,8 @@ void test("manual review can save a named plan", async () => {
   changePlaceholder(tree, "請輸入課表名稱", "手排");
   pressLabel(tree, "儲存課表");
   await flushUpdates();
+  assert.equal(textOf(tree).includes("請輸入課表名稱"), false);
+  assert.deepEqual(routerCalls().at(-1), ["replace", "/"]);
 });
 
 void test("manual board edits days, reps, sets, order, and loads the six-day sheet", async () => {
@@ -286,28 +295,44 @@ void test("manual board edits days, reps, sets, order, and loads the six-day she
   changeText(tree, `rep-high-${blockId}`, "8");
   assert.equal(byTestId(tree, `rep-low-${blockId}`).props.value, "5");
   assert.equal(byTestId(tree, `rep-high-${blockId}`).props.value, "8");
-  const sets = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-sets-"))[0];
+  const sets = tree.root.findAll((node) => isManualSetsId(node.props.testID))[0];
   if (!sets) throw new Error("sets");
-  const startSets = textOf(tree);
+  const setsId = String(sets.props.testID);
+  assert.equal(byTestId(tree, setsId).props.children, "3 組");
   pressLabel(tree, "多一組");
-  assert.notEqual(textOf(tree), startSets);
+  assert.equal(byTestId(tree, setsId).props.children, "4 組");
   pressLabel(tree, "少一組");
+  assert.equal(byTestId(tree, setsId).props.children, "3 組");
+  const orderBefore = manualSetOrder(tree);
   const down = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-down-"))[0];
   if (!down) throw new Error("down");
-  const beforeMove = textOf(tree);
   press(tree, String(down.props.testID));
-  assert.notEqual(textOf(tree), beforeMove);
+  const orderAfterDown = manualSetOrder(tree);
+  assert.notDeepEqual(orderAfterDown, orderBefore);
   const up = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-up-"))[0];
   if (!up) throw new Error("up");
   press(tree, String(up.props.testID));
+  assert.deepEqual(manualSetOrder(tree), orderBefore);
   const remove = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-remove-"))[0];
   if (!remove) throw new Error("remove");
-  const beforeRemove = textOf(tree);
   press(tree, String(remove.props.testID));
-  assert.notEqual(textOf(tree), beforeRemove);
+  assert.equal(manualSetOrder(tree).length, orderBefore.length - 1);
   pressLabel(tree, "改天數");
   assert.equal(textOf(tree).includes("每週幾天"), true);
 });
+
+function isManualSetsId(testID: unknown): boolean {
+  return typeof testID === "string" && testID.startsWith("manual-sets-") && !testID.startsWith("manual-sets-down-") && !testID.startsWith("manual-sets-up-");
+}
+
+function manualSetOrder(tree: Awaited<ReturnType<typeof renderApp>>): string[] {
+  const ids: string[] = [];
+  for (const node of tree.root.findAll((item) => isManualSetsId(item.props.testID))) {
+    const id = String(node.props.testID);
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
 
 void test("import reads a valid backup and reports a skipped photo", async () => {
   await resetUnitEnv();

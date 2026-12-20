@@ -113,7 +113,9 @@ void test("gyms screen adds, selects, and opens a gym", async () => {
   pressLabel(tree, "新增");
   assert.equal(textOf(tree).includes("北館"), true);
   pressLabel(tree, "使用這間");
+  assert.equal(textOf(tree).includes("不限健身房"), true);
   pressLabel(tree, "不限健身房");
+  assert.equal(textOf(tree).includes("不限健身房"), false);
   pressLabel(tree, "北館");
   await flushUpdates();
   assert.deepEqual(routerCalls().at(-1), ["push", { pathname: "/gyms/[gymId]", params: { gymId: "gym_1" } }]);
