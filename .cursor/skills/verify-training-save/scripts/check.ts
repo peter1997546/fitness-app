@@ -2,9 +2,14 @@
 // command live in ../SKILL.md. Exit 0 passes, exit 1 is a broken seal, exit 2
 // means this file no longer matches the hook order or the write chain.
 import { registerHooks } from "node:module";
-import { designProgram, makeBrief } from "../../../../src/domain/design.ts";
-import { loadProgram, type DayCount, type PlanBody, type SlotId } from "../../../../src/domain/program.ts";
-import { findVisit, type AppState } from "../../../../src/domain/session.ts";
+import { placedWeek } from "../../../../src/domain/placed-week.ts";
+import { loadProgram, type CategoryId } from "../../../../src/domain/program.ts";
+import {
+  findVisit,
+  resetPeak as resetPeakInState,
+  type AppState,
+  type PlanBody,
+} from "../../../../src/domain/session.ts";
 import { toSnapshot } from "../../../../src/domain/snapshot.ts";
 import { programSource } from "../../../../src/data/program.ts";
 import {
@@ -38,6 +43,7 @@ type Action =
   | "choose"
   | "edit40"
   | "edit60"
+  | "reset"
   | "gym"
   | "save"
   | "save-idle"
@@ -49,6 +55,7 @@ type Counts = {
   choose: number;
   edit40: number;
   edit60: number;
+  reset: number;
   gym: number;
   save: number;
   idleSave: number;
@@ -80,11 +87,14 @@ class Finding extends Error {}
 class HarnessError extends Error {}
 
 const program = loadProgram(programSource);
-const plan = examplePlan(4);
+const plan = examplePlan();
 const upper = plan.week.days.find((day) => day.label === "上肢 A");
-const pull = program.slots.find((slot) => slot.id === "vertical_pull");
+const pull = program.categories.find((category) => category.id === ("lat_vertical" as CategoryId));
 if (!upper) throw new HarnessError("example plan has no 上肢 A");
-if (!pull) throw new HarnessError("program has no vertical_pull");
+if (!pull) throw new HarnessError("program has no lat_vertical");
+if (!upper.blocks.some((block) => block.categoryId === pull.id)) {
+  throw new HarnessError("example 上肢 A has no lat_vertical block");
+}
 
 let TrainingProvider: (props: { children: unknown }) => unknown;
 let useTraining: () => TrainingApi;
@@ -104,14 +114,15 @@ type TrainingApi = {
   clean: boolean;
   adoptPlan: (body: PlanBody) => void;
   openVisit: (input: { dayId: string; today: string; now: string }) => { ok: boolean; reason?: string };
-  chooseMovement: (input: { visitId: string; slotId: string; movementId: string }) => void;
+  chooseMovement: (input: { visitId: string; blockId: string; movementId: string }) => void;
   editSet: (input: {
     visitId: string;
-    slotId: string;
+    blockId: string;
     index: number;
     weight: string;
     reps: string;
   }) => void;
+  resetPeak: (input: { movementId: string; visitId: string; blockId: string }) => void;
   addGym: (input: { name: string }) => { ok: boolean; reason?: string };
   save: () => Promise<void>;
 };
@@ -142,17 +153,8 @@ function installClock() {
   globalThis.Date = FrozenDate as DateConstructor;
 }
 
-function examplePlan(dayCount: DayCount): PlanBody {
-  const made = makeBrief({
-    dayCount,
-    recovery: dayCount === 5 || dayCount === 6 ? "good" : "ordinary",
-    priority: ["lats", "side_delts"],
-    maintain: ["calves"],
-  });
-  if (!made.ok) throw new HarnessError("example brief");
-  const designed = designProgram(made.brief);
-  if (!designed.ok) throw new HarnessError("example week");
-  return { brief: made.brief, week: designed.week };
+function examplePlan(): PlanBody {
+  return { week: placedWeek(program, 4) };
 }
 
 function snapshotText(state: AppState): string {
@@ -206,7 +208,7 @@ function refs() {
 }
 
 function zeroCounts(): Counts {
-  return { open: 0, choose: 0, edit40: 0, edit60: 0, gym: 0, save: 0, idleSave: 0, ioOk: 0, ioFail: 0 };
+  return { open: 0, choose: 0, edit40: 0, edit60: 0, reset: 0, gym: 0, save: 0, idleSave: 0, ioOk: 0, ioFail: 0 };
 }
 
 function words(action: Action): string {
@@ -214,13 +216,15 @@ function words(action: Action): string {
     case "open":
       return "openVisit 上肢 A on 2026-12-04 (commit only)";
     case "choose":
-      return "chooseMovement 高位下拉 on vertical_pull (commit only)";
+      return "chooseMovement 高位下拉 on the lat_vertical block (commit only)";
     case "edit40":
-      return "editSet vertical_pull index 0 to 40 reps 8 (commit only)";
+      return "editSet lat_vertical index 0 to 40 reps 8 (commit only)";
     case "edit60":
-      return "editSet vertical_pull index 0 to 60 reps 5 (commit only)";
+      return "editSet lat_vertical index 0 to 60 reps 5 (commit only)";
+    case "reset":
+      return "resetPeak 高位下拉 (commit, writeDisk of resetPeak on the baseline)";
     case "gym":
-      return "addGym 北館 (commitSaved → withoutUnsavedVisits → writeDisk)";
+      return "addGym 北館 (commitSaved → withoutUnsavedVisits → storedVisits → writeDisk)";
     case "save":
       return "save (markSavedVisits, commit, writeDisk)";
     case "save-idle":
@@ -253,7 +257,7 @@ function diverge(field: string, expected: unknown, actual: unknown): never {
 }
 
 function memory(): AppState {
-  const state = latest?.state ?? refs().stateRef.current;
+  const state = refs().stateRef.current ?? latest?.state;
   if (!state) throw new HarnessError("no memory state");
   return state;
 }
@@ -403,7 +407,7 @@ function visitOf(state: AppState) {
 
 function pullLog(state: AppState) {
   const visit = visitOf(state);
-  return visit?.slots.find((slot) => slot.slotId === (pull!.id as SlotId)) ?? null;
+  return visit?.slots.find((slot) => slot.categoryId === pull!.id) ?? null;
 }
 
 function rowIs(state: AppState, weight: string, reps: string) {
@@ -431,6 +435,7 @@ function enabled(counts: Counts): Action[] {
     actions.push("edit60");
   }
   if (state.gyms.length === 0 && counts.gym < 1) actions.push("gym");
+  if (visit && log && log.movementId !== null && counts.reset < 1) actions.push("reset");
   if (counts.save < 2 && (!latest?.clean || flight)) actions.push("save");
   if (counts.idleSave < 1 && latest?.clean && !flight) actions.push("save-idle");
   if (flight && counts.ioOk < 3) actions.push("io-ok");
@@ -459,6 +464,44 @@ async function applyCommitSaved(label: string, run: () => void) {
   run();
   observeWrite(beforePending);
   assertPendingSeal(label);
+  await flush();
+  assertInflightApproved();
+  assertSimMatches();
+  assertIdle();
+}
+
+async function applyResetPeak() {
+  const state = memory();
+  const visit = visitOf(state);
+  const log = pullLog(state);
+  const movement = state.movements.find((item) => item.name === "高位下拉");
+  if (!visit || !log || !movement) throw new HarnessError("resetPeak preconditions");
+  const beforePending = refs().pendingRef.current;
+  const baseline = beforePending ?? refs().savedStateRef.current;
+  if (!baseline) throw new HarnessError("resetPeak without a baseline");
+  const expected = resetPeakInState(baseline, {
+    movementId: movement.id,
+    now: NOW,
+    visitId: visit.id,
+    blockId: log.blockId,
+  });
+  latest!.resetPeak({ movementId: movement.id, visitId: visit.id, blockId: log.blockId });
+  const writes = observeWrite(beforePending);
+  const pending = refs().pendingRef.current;
+  if (!pending) fail("resetPeak cleared pendingRef");
+  const wrote = slotSeal(pending);
+  const sealedBaseline = slotSeal(expected);
+  if (wrote !== sealedBaseline) {
+    fail(
+      `resetPeak handed writeDisk visit slots that are not resetPeak on the last sealed baseline.\nbaseline ${sealedBaseline}\nwrote ${wrote}\nmemory ${slotSeal(memory())}`,
+    );
+  }
+  if (wrote !== seal) {
+    seal = wrote;
+    sealOnDisk = false;
+    failsSinceSeal = 0;
+  }
+  if (writes === 1) assertPendingSeal("resetPeak");
   await flush();
   assertInflightApproved();
   assertSimMatches();
@@ -531,26 +574,32 @@ async function apply(action: Action) {
   }
   if (action === "choose") {
     const visit = visitOf(state);
+    const log = pullLog(state);
     const movement = state.movements.find((item) => item.name === "高位下拉");
-    if (!visit || !movement) throw new HarnessError("choose preconditions");
+    if (!visit || !log || !movement) throw new HarnessError("choose preconditions");
     await applyCommitOnly(action, () => {
-      latest!.chooseMovement({ visitId: visit.id, slotId: pull!.id, movementId: movement.id });
+      latest!.chooseMovement({ visitId: visit.id, blockId: log.blockId, movementId: movement.id });
     });
     return;
   }
   if (action === "edit40" || action === "edit60") {
     const visit = visitOf(state);
-    if (!visit) throw new HarnessError("edit without a visit");
+    const log = pullLog(state);
+    if (!visit || !log) throw new HarnessError("edit without a visit");
     const edit = action === "edit40" ? EDIT_A : EDIT_B;
     await applyCommitOnly(action, () => {
       latest!.editSet({
         visitId: visit.id,
-        slotId: pull!.id,
+        blockId: log.blockId,
         index: 0,
         weight: edit.weight,
         reps: edit.reps,
       });
     });
+    return;
+  }
+  if (action === "reset") {
+    await applyResetPeak();
     return;
   }
   if (action === "gym") {
@@ -577,6 +626,7 @@ function bump(counts: Counts, action: Action): Counts {
   if (action === "choose") next.choose += 1;
   if (action === "edit40") next.edit40 += 1;
   if (action === "edit60") next.edit60 += 1;
+  if (action === "reset") next.reset += 1;
   if (action === "gym") next.gym += 1;
   if (action === "save") next.save += 1;
   if (action === "save-idle") next.idleSave += 1;
@@ -712,11 +762,11 @@ async function main() {
   process.stdout.write(
     [
       "pass",
-      "property: saveTraining never stores visit slots that save() has not sealed, and a sealed save is the disk copy once the write chain is idle",
+      "property: saveTraining never stores visit slots that save() has not sealed, resetPeak writes the sealed baseline, and a sealed save is the disk copy once the write chain is idle",
       `states: ${nodes}`,
       `pruned: ${pruned}`,
       `depth: ${MAX_DEPTH}`,
-      "alphabet: openVisit, chooseMovement, editSet, addGym, save, saveTraining resolve, saveTraining reject",
+      "alphabet: openVisit, chooseMovement, editSet, resetPeak, addGym, save, saveTraining resolve, saveTraining reject",
       "",
     ].join("\n"),
   );
