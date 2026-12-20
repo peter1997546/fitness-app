@@ -192,7 +192,7 @@ function tracked(bytes: Uint8Array): { reader: ByteReader; readBytes: number; co
   };
 }
 
-test("a deflated manifest and a stored photo are read without the unused entry", () => {
+void test("a deflated manifest and a stored photo are read without the unused entry", () => {
   const manifest = text('{"format":1,"exercises":[],"gyms":[]}');
   const photo = Uint8Array.from([1, 2, 3, 4, 9]);
   const unused = new Uint8Array(96 * 1024);
@@ -215,7 +215,7 @@ test("a deflated manifest and a stored photo are read without the unused entry",
   assert.equal(photoRead.covers(unusedPayload.start, 4096), false);
 });
 
-test("a data descriptor still uses the central directory sizes", () => {
+void test("a data descriptor still uses the central directory sizes", () => {
   const manifest = text("descriptor");
   const built = archive([
     { name: "manifest.json", data: manifest, method: 8, flags: 0x0008, zeroLocalSizes: true },
@@ -223,12 +223,12 @@ test("a data descriptor still uses the central directory sizes", () => {
   assert.deepEqual(readRpManifest(tracked(built.bytes).reader), manifest);
 });
 
-test("zip64 sentinels still return the manifest", () => {
+void test("zip64 sentinels still return the manifest", () => {
   const manifest = text("zip64");
   assert.deepEqual(readRpManifest(tracked(zip64Manifest(manifest)).reader), manifest);
 });
 
-test("encrypted and unsupported methods return null", () => {
+void test("encrypted and unsupported methods return null", () => {
   const data = text("secret");
   const encrypted = archive([{ name: "manifest.json", data, method: 0, flags: 0x0001 }]);
   const other = archive([{ name: "manifest.json", data, method: 12 }]);
@@ -236,7 +236,7 @@ test("encrypted and unsupported methods return null", () => {
   assert.equal(readRpManifest(tracked(other.bytes).reader), null);
 });
 
-test("a truncated tail returns null", () => {
+void test("a truncated tail returns null", () => {
   const built = archive([{ name: "manifest.json", data: text("manifest"), method: 0 }]);
   const chopped = built.bytes.subarray(0, built.bytes.length - 10);
   assert.equal(readRpManifest(tracked(chopped).reader), null);

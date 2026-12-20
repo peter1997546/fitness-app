@@ -145,7 +145,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    loadTraining().then((loaded) => {
+    void loadTraining().then((loaded) => {
       if (!alive) return;
       const text = snapshotText(loaded);
       stateRef.current = loaded;
@@ -177,14 +177,15 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const save = useCallback(async () => {
+  const save = useCallback(() => {
     const current = stateRef.current;
     const saved = pendingRef.current ?? savedStateRef.current;
-    if (!current || !saved) return;
+    if (!current || !saved) return Promise.resolve();
     const stamped = markSavedVisits(saved, current, new Date().toISOString());
-    if (snapshotText(stamped) === savedRef.current) return;
+    if (snapshotText(stamped) === savedRef.current) return Promise.resolve();
     commit(stamped);
     writeDisk(stamped);
+    return Promise.resolve();
   }, [commit, writeDisk]);
 
   const commitSaved = useCallback(

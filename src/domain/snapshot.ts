@@ -237,7 +237,7 @@ function legacyPlanId(weekId: WeekId): PlanId {
 }
 
 function parseLegacyMovements(value: unknown, program: Program): Movement[] {
-  if (!Array.isArray(value)) return seedMovements(program);
+  if (!isUnknownList(value)) return seedMovements(program);
   const seen = new Set<string>();
   const movements: Movement[] = [];
   for (const item of value) {
@@ -250,7 +250,7 @@ function parseLegacyMovements(value: unknown, program: Program): Movement[] {
 }
 
 function parseMovementsV3(value: unknown, program: Program, gymIds: ReadonlySet<string>): Movement[] {
-  if (!Array.isArray(value)) return seedMovements(program);
+  if (!isUnknownList(value)) return seedMovements(program);
   const seen = new Set<string>();
   const movements: Movement[] = [];
   for (const item of value) {
@@ -334,7 +334,7 @@ function readIds<T extends string>(
   accept: (item: string) => item is T,
   allow: (item: T) => boolean,
 ): readonly T[] {
-  if (!Array.isArray(value)) return [];
+  if (!isUnknownList(value)) return [];
   const ids: T[] = [];
   const seen = new Set<string>();
   for (const item of value) {
@@ -346,7 +346,7 @@ function readIds<T extends string>(
 }
 
 function parseRpLinks(value: unknown, movements: readonly Movement[]): RpLink[] {
-  if (!Array.isArray(value)) return [];
+  if (!isUnknownList(value)) return [];
   const live = new Set<string>();
   for (const movement of movements) live.add(movement.id);
   const seen = new Set<string>();
@@ -365,7 +365,7 @@ function parseRpLinks(value: unknown, movements: readonly Movement[]): RpLink[] 
 }
 
 function parseGyms(value: unknown): Gym[] {
-  if (!Array.isArray(value)) return [];
+  if (!isUnknownList(value)) return [];
   const seen = new Set<string>();
   const gyms: Gym[] = [];
   for (const item of value) {
@@ -399,7 +399,7 @@ function parseCurrentGym(value: unknown, gyms: readonly Gym[]): GymId | null {
 }
 
 function parseLibrary(value: unknown, program: Program): SavedPlan[] {
-  if (!Array.isArray(value)) return [];
+  if (!isUnknownList(value)) return [];
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
   const library: SavedPlan[] = [];
@@ -433,7 +433,7 @@ function parseRanks(
   gyms: readonly Gym[],
   movements: readonly Movement[],
 ): CategoryRank[] {
-  if (!Array.isArray(value)) return [];
+  if (!isUnknownList(value)) return [];
   const gymIds = new Set<string>(gyms.map((item) => item.id));
   const seen = new Set<string>();
   const ranks: CategoryRank[] = [];
@@ -452,7 +452,7 @@ function parseRanks(
     const memberIds = new Set<string>(members.map((movement) => movement.id));
     const listed: MovementId[] = [];
     const used = new Set<string>();
-    if (Array.isArray(item.movementIds)) {
+    if (isUnknownList(item.movementIds)) {
       for (const id of item.movementIds) {
         if (typeof id !== "string" || !isMovementId(id) || !memberIds.has(id) || used.has(id)) continue;
         used.add(id);
@@ -473,7 +473,7 @@ function parseStoredVisits(
   movements: readonly Movement[],
   plan: PlanBody | null,
 ): StoredVisit[] {
-  if (!Array.isArray(value)) return [];
+  if (!isUnknownList(value)) return [];
   const seen = new Set<string>();
   const visits: StoredVisit[] = [];
   for (const item of value) {
@@ -520,7 +520,7 @@ function parseVisitsV3(
   plan: Plan | null,
   library: readonly SavedPlan[],
 ): Visit[] {
-  if (!Array.isArray(value)) return [];
+  if (!isUnknownList(value)) return [];
   const seen = new Set<string>();
   const seenLogs = new Set<string>();
   const visits: Visit[] = [];
@@ -605,7 +605,7 @@ function catalogDay(program: Program, weekId: WeekId, dayId: DayId): Day | null 
 }
 
 function keepKnownSlots(value: unknown, program: Program, movements: readonly Movement[]): VisitSlot[] {
-  if (!Array.isArray(value)) return [];
+  if (!isUnknownList(value)) return [];
   const kept: { categoryId: CategoryId; blockId: BlockId | null; item: Record<string, unknown> }[] = [];
   const seenBlock = new Set<string>();
   const seenCategory = new Set<string>();
@@ -631,7 +631,7 @@ function keepKnownSlots(value: unknown, program: Program, movements: readonly Mo
   return kept.map((slot) => {
     const blockId = slot.blockId ?? takeBlockId(ids);
     const movement = movementOnSlot(slot.item.movementId, slot.categoryId, movements);
-    const rows = Array.isArray(slot.item.rows) ? slot.item.rows : [];
+    const rows = isUnknownList(slot.item.rows) ? slot.item.rows : [];
     return {
       blockId,
       categoryId: slot.categoryId,
@@ -647,7 +647,7 @@ function repairSlots(
   program: Program,
   movements: readonly Movement[],
 ): VisitSlot[] {
-  const rawSlots = Array.isArray(value) ? value.filter(isRecord) : [];
+  const rawSlots = isUnknownList(value) ? value.filter(isRecord) : [];
   const used = new Set<Record<string, unknown>>();
   return dayPlan.blocks.map((block) => {
     const matched =
@@ -690,7 +690,7 @@ function movementOnSlot(
 }
 
 function repairRows(value: unknown, sets: number): SetRow[] {
-  const list = Array.isArray(value) ? value : [];
+  const list = isUnknownList(value) ? value : [];
   const rows: SetRow[] = [];
   for (let index = 0; index < sets; index += 1) {
     const item = list[index];
@@ -832,7 +832,7 @@ type StoredDayDraft = {
 };
 
 function parseStoredDays(value: unknown, program: Program, manual: boolean): Day[] | null {
-  if (!Array.isArray(value)) return null;
+  if (!isUnknownList(value)) return null;
   const seen = new Set<string>();
   const days: StoredDayDraft[] = [];
   for (const item of value) {
@@ -856,7 +856,7 @@ function parseStoredDay(value: unknown, program: Program, manual: boolean): Stor
 }
 
 function parseStoredBlocks(value: unknown, program: Program, manual: boolean): StoredBlockDraft[] | null {
-  if (!Array.isArray(value)) return null;
+  if (!isUnknownList(value)) return null;
   const blocks: StoredBlockDraft[] = [];
   for (const item of value) {
     if (!isRecord(item)) return null;
@@ -922,7 +922,7 @@ function readStoredBlockId(item: Record<string, unknown>): BlockId | null {
 
 function readStoredReps(value: unknown, fallback: Range): Range {
   const copy: Range = [fallback[0], fallback[1]];
-  if (!Array.isArray(value) || value.length !== 2) return copy;
+  if (!isUnknownList(value) || value.length !== 2) return copy;
   const low = value[0];
   const high = value[1];
   if (typeof low !== "number" || typeof high !== "number") return copy;
@@ -957,4 +957,8 @@ function isTrainingDate(value: string): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isUnknownList(value: unknown): value is unknown[] {
+  return Array.isArray(value);
 }

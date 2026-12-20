@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { blockControlKey } from "./block-control";
 
-test("a category that appears once keeps its id, and a repeated one uses the block id", () => {
+void test("a category that appears once keeps its id, and a repeated one uses the block id", () => {
   const incline = { id: "block_2", categoryId: "chest_incline" };
   const blocks = [
     { id: "block_1", categoryId: "chest_horizontal" },

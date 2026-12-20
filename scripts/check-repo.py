@@ -17,7 +17,7 @@ REQUIRED = [
     ".editorconfig",
     ".gitattributes",
     ".gitignore",
-    "biome.json",
+    "eslint.config.mjs",
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",

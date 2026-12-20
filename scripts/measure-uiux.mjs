@@ -19,12 +19,13 @@ export const NON_TEXT_CONTRAST_MIN = 3;
 export const CJK_FONT = 'Droid Sans Fallback';
 
 export function requireCjkFont() {
-  let listed = '';
+  let listed;
   try {
     listed = execFileSync('fc-list', [CJK_FONT, 'family'], { encoding: 'utf8' });
   } catch (error) {
     throw new Error(
       `Missing ${CJK_FONT}. Install fonts-droid-fallback before measuring UI/UX. ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
   if (!listed.includes(CJK_FONT)) {
@@ -919,7 +920,7 @@ function sleep(ms) {
 }
 
 function stripAnsi(value) {
-  return value.replace(/\u001b\[[0-9;]*m/g, '');
+  return value.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '');
 }
 
 function alive(pid) {

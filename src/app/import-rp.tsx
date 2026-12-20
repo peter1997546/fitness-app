@@ -71,7 +71,8 @@ export default function ImportRp() {
       }
       let manifest: RpManifest | null;
       try {
-        manifest = parseRpManifest(JSON.parse(new TextDecoder().decode(raw)));
+        const parsed: unknown = JSON.parse(new TextDecoder().decode(raw));
+        manifest = parseRpManifest(parsed);
       } catch {
         showFailure("bad");
         return;

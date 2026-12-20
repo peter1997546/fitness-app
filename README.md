@@ -11,7 +11,7 @@ npm install
 npm run web
 ```
 
-`npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm run lint` runs Biome. `npm run typecheck` runs TypeScript.
+`npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm run lint` runs ESLint. `npm run typecheck` runs TypeScript.
 
 ## Build an APK from Windows cmd
 
@@ -69,7 +69,7 @@ CI has four jobs.
 | `src/data/program.ts` | Movement list generated from `docs/program-design/taxonomy.yaml`. |
 | `scripts/emit-program.py` | Writes `src/data/program.ts` from the taxonomy. |
 | `package.json` | App dependencies and scripts. |
-| `biome.json` | Biome lint rules for `src`, `scripts`, and `plugins`. |
+| `eslint.config.mjs` | ESLint rules for `src`, `scripts`, and `plugins`. |
 | `update.cmd` | Fast-forward this clone from Windows cmd. |
 | `build-apk.cmd` | Build a release APK from Windows cmd. |
 | `scripts/apk/` | APK plan, tests, and the Windows toolchain bootstrap. |
