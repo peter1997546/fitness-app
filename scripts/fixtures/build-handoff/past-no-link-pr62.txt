@@ -1,0 +1,67 @@
+選動作後，歷史紀錄現在只列出該動作在同一個 slot 的紀錄。先前選了引體向上，仍會看到高位下拉。
+
+目標是讓歷史紀錄依用戶選的動作 filter。最小改動是讓 `recentSessions` 在套用最新 10 筆上限之前，只保留該 `movementId`。
+
+## 原因
+
+`recentSessions` 只比對 plan、day、block。log 畫面沒有把目前選的動作傳進去。PR #51 當時寫的是 History stays on one block。
+
+修在 `recentSessions`，因為 UI 事後 filter 會讓其他動作佔滿預設 10 筆上限。
+
+## 修正前
+
+選了引體向上之後，歷史區塊實際文字是：
+
+```
+歷史紀錄
+2026-12-20 04:34
+高位下拉
+第1組 40 kg × 8
+```
+
+回歸測試在修正前失敗：
+
+```
+not ok 38 - recentSessions keeps only the selected movement on that block
+    2 !== 1
+not ok 39 - recentSessions limit counts only the selected movement
+    10 !== 1
+```
+
+## 修正後
+
+`recentSessions` 現在要求 `movementId`。log 畫面傳入目前選的動作。
+
+網頁上，先存高位下拉 `40 kg × 8`，再選引體向上，歷史是 `還沒有紀錄`。再選回高位下拉，只看到自己的那一筆。存了引體向上 `10 kg × 5` 之後，兩個動作各自只看到自己的紀錄。
+
+<img src="/opt/cursor/artifacts/fix_pullup_history_empty.png" alt="引體向上歷史為還沒有紀錄" />
+
+<img src="/opt/cursor/artifacts/fix_pulldown_history_own.png" alt="高位下拉只顯示自己的 40 kg × 8" />
+
+<img src="/opt/cursor/artifacts/fix_pullup_history_own.png" alt="引體向上只顯示自己的 10 kg × 5" />
+
+<img src="/opt/cursor/artifacts/fix_pulldown_history_after_pullup.png" alt="存過引體向上後高位下拉仍只顯示自己的紀錄" />
+
+`npm test` 通過 154 項。`npm run typecheck` 與 `npm run check:ui` 通過。修正後那兩項回歸測試通過。
+
+PR 是 https://github.com/peter1997546/fitness-app/pull/62 。CI 還在跑，目前不能 merge。
+
+這次改了 `.cursor/skills/verify-fitness-app/features/log-set.md`。本機 `scripts/check-cloud-agent-boot.sh` 失敗。已從 default branch 開了一個 draft environment build `bld-20261220-e7989993-4199-40cd-bfd9-1b70cc4204c2`。請你啟用它。下一個 Cloud Agent 要等啟用後才看得到 boot inputs。這個 draft 來自 default branch，不含這個 PR 的 skill 修改。
+
+## 原則
+
+- **Laziness Protocol** 只在既有 `recentSessions` 加上 `movementId`，沒有另做一套歷史 API。
+- **Fix Root Causes** 在 domain 的 slot 迴圈裡 filter，沒有在畫面層做事後過濾。
+- **Prove It Works** 用網頁重現修正前與修正後的歷史區塊，沒有只靠測試通過。
+- **Sequence work into verifiable units** 先提交會失敗的測試，再提交修正。
+- **Test Behavior, Not Implementation** 測試斷言回傳的 session 列，不斷言內部迴圈。
+- **Experience First** 畫面上的歷史跟目前選的動作一致。
+- **Redesign from First Principles** 若一開始就把選中的動作當成歷史條件，`recentSessions` 會從第一天就收 `movementId`。
+- **Type System Discipline** 把 `movementId` 設成必填，呼叫端不能省略。
+- **Never Block on the Human** 沒有先問要不要改，直接做完可回退的修正。
+- **Foundational Thinking** 先定 `recentSessions` 的輸入形狀，再改畫面呼叫。
+- **Guard the Context Window** 機制核對交給 explore subagent，主線只留結論。
+
+## Suggested reviewers
+
+沒有其他 collaborator 可建議。`peter1997546` 是這次 PR 的提出者，所以不列入。
