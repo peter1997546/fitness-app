@@ -48,7 +48,7 @@ Run this from the repository root. The command needs PyYAML.
 python3 scripts/check-repo.py
 ```
 
-The command reads `.editorconfig` and checks the contributor files, the editor defaults, and the CI files. It parses the YAML under `.github`.
+The command reads `.editorconfig` and checks the contributor files, the editor defaults, the CI files, and `src/`. It parses the YAML under `.github`.
 
 CI has four jobs.
 
@@ -75,7 +75,7 @@ CI has four jobs.
 | `.cursor/skills/` | Vendored agent skills. |
 | `.github/` | Issue forms, the pull request template, Dependabot, and CI. |
 | `docs/program-design/` | The live movement list, plus the earlier automatic-schedule notes. |
-| `scripts/check-repo.py` | Checks the contributor files, editor defaults, and CI files. |
+| `scripts/check-repo.py` | Checks the contributor files, editor defaults, CI files, and `src/`. |
 | `scripts/check-program-docs.py` | Checks program-design citations and the live muscle list. |
 | `scripts/run-actionlint.sh` | Runs the pinned actionlint release. |
 | `CONTRIBUTING.md` | How to open a pull request. |
