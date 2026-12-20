@@ -33,7 +33,7 @@ export const lightTheme = {
     canvas: hex("#F2F2F7"),
     surface: hex("#FFFFFF"),
     text: hex("#000000"),
-    textMuted: hex("#8E8E93"),
+    textMuted: hex("#636366"),
     accent: hex("#1F6B4A"),
     onAccent: hex("#FFFFFF"),
     border: hex("#E5E5EA"),
