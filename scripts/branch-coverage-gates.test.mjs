@@ -32,7 +32,8 @@ function firstFailingAdd() {
   const before = branchPercent(baseline.covered, baseline.total);
   for (let added = 1; added < baseline.total; added += 1) {
     const current = branchPercent(baseline.covered, baseline.total + added);
-    if (before - current > gates.maxDrop) return added;
+    if (before !== null && current !== null && before - current > gates.maxDrop)
+      return added;
   }
   throw new Error("no failing add");
 }
@@ -41,7 +42,8 @@ function firstFailingLoss() {
   const before = branchPercent(baseline.covered, baseline.total);
   for (let lost = 1; lost <= baseline.covered; lost += 1) {
     const current = branchPercent(baseline.covered - lost, baseline.total);
-    if (before - current > gates.maxDrop) return lost;
+    if (before !== null && current !== null && before - current > gates.maxDrop)
+      return lost;
   }
   throw new Error("no failing loss");
 }

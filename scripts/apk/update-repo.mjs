@@ -19,13 +19,16 @@ function fail(message) {
   process.exit(1);
 }
 
+function gitErrorMessage(error) {
+  if ("code" in error && error.code === "ENOENT")
+    return "git was not found on PATH.";
+  return error.message;
+}
+
 function git(args, allowFailure) {
   const result = spawnSync("git", args, { cwd: repoRoot, encoding: "utf8" });
   if (result.error) {
-    const message =
-      result.error.code === "ENOENT"
-        ? "git was not found on PATH."
-        : result.error.message;
+    const message = gitErrorMessage(result.error);
     if (allowFailure) return { ok: false, stdout: "", stderr: message };
     fail(message);
   }
@@ -68,8 +71,8 @@ function readFacts() {
     true,
   );
   const upstream = upstreamResult.ok ? upstreamResult.stdout.trim() : null;
-  let ahead = null;
-  let behind = null;
+  let ahead = /** @type {number | null} */ (null);
+  let behind = /** @type {number | null} */ (null);
   if (upstream) {
     const counts = git(
       ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
@@ -80,8 +83,9 @@ function readFacts() {
       fail(
         `Could not read ahead and behind counts from ${counts.stdout.trim()}.`,
       );
-    ahead = parsed.ahead;
-    behind = parsed.behind;
+    const countsParsed = parsed ?? { ahead: 0, behind: 0 };
+    ahead = countsParsed.ahead;
+    behind = countsParsed.behind;
   }
   return {
     isRepo: true,

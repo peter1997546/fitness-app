@@ -10,17 +10,43 @@ const repoRoot = join(here, "..");
 const eslint = join(repoRoot, "node_modules", ".bin", "eslint");
 const fixture = join(here, "fixtures", "lint-debugger", "debugger.js");
 
+const lintRoots = [
+  "src/",
+  "scripts/",
+  "plugins/",
+  "eslint.config.mjs",
+  ".cursor/skills/verify-fitness-app/scripts/",
+  ".cursor/skills/verify-training-save/scripts/",
+];
+
 function run(command, args, cwd) {
   return spawnSync(command, args, { cwd, encoding: "utf8" });
 }
 
-test("lint covers the eslint config and the verify driver", () => {
+function lintArgs() {
   const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
-  assert.match(pkg.scripts.lint, /eslint\.config\.mjs/);
-  assert.match(
-    pkg.scripts.lint,
-    /\.cursor\/skills\/verify-fitness-app\/scripts/,
+  const parts = pkg.scripts.lint.split(/\s+/);
+  assert.equal(parts[0], "eslint");
+  return parts.slice(1);
+}
+
+test("lint scans src, scripts, plugins, the eslint config, and both verify drivers", () => {
+  const result = run(eslint, ["-f", "json", ...lintArgs()], repoRoot);
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+  const report = JSON.parse(result.stdout);
+  const files = report.map((entry) =>
+    entry.filePath
+      .slice(repoRoot.length + 1)
+      .split("\\")
+      .join("/"),
   );
+  for (const root of lintRoots) {
+    assert.equal(
+      files.some((file) => file === root || file.startsWith(root)),
+      true,
+      root,
+    );
+  }
 });
 
 test("the repo passes npm run lint", () => {

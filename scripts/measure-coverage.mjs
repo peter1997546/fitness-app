@@ -29,6 +29,7 @@ function excluded(rel, gates) {
 
 function parseLcov(text) {
   const files = [];
+  /** @type {{ path: string, covered: number, total: number } | null} */
   let current = null;
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
@@ -46,7 +47,7 @@ function parseLcov(text) {
 }
 
 function coverageEnv(extra = {}) {
-  const env = { ...process.env, ...extra };
+  const env = /** @type {NodeJS.ProcessEnv} */ ({ ...process.env, ...extra });
   delete env.NODE_TEST_CONTEXT;
   return env;
 }

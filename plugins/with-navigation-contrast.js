@@ -18,5 +18,6 @@ function withNavigationContrast(config) {
   });
 }
 
+withNavigationContrast.disableNavigationBarContrast =
+  disableNavigationBarContrast;
 module.exports = withNavigationContrast;
-module.exports.disableNavigationBarContrast = disableNavigationBarContrast;

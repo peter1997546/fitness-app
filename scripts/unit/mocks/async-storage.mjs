@@ -1,6 +1,8 @@
 const store = new Map();
 let epoch = 0;
+/** @type {Promise<void> | null} */
 let hold = null;
+/** @type {(() => void) | null} */
 let releaseHold = null;
 
 const AsyncStorage = {
@@ -36,7 +38,7 @@ export function releaseAsyncStorage() {
   const release = releaseHold;
   hold = null;
   releaseHold = null;
-  release?.();
+  if (release) release();
 }
 
 export function resetAsyncStorage() {

@@ -60,32 +60,32 @@ CI has five jobs.
 
 ## Layout
 
-| Path | Contents |
-| --- | --- |
-| `src/app/` | Home week, training day, set log, and movement library. |
-| `src/ui/` | Screen, type, and control standard. |
-| `src/domain/` | Program load, session log, and snapshot parse. |
-| `src/state/` | Training state for the screens. |
-| `src/storage/` | Saved training snapshot. |
-| `src/data/program.ts` | Movement list generated from `docs/program-design/taxonomy.yaml`. |
-| `scripts/emit-program.py` | Writes `src/data/program.ts` from the taxonomy. |
-| `package.json` | App dependencies and scripts. |
-| `eslint.config.mjs` | ESLint rules for `src`, `scripts`, `plugins`, and the verify driver. |
-| `prettier.config.mjs` | Prettier defaults that match `.editorconfig`. |
-| `scripts/check-app-json.mjs` | Checks that `app.json` has Expo `name` and `slug`. |
-| `update.cmd` | Fast-forward this clone from Windows cmd. |
-| `build-apk.cmd` | Build a release APK from Windows cmd. |
-| `scripts/apk/` | APK plan, tests, and the Windows toolchain bootstrap. |
-| `.cursor/skills/` | Vendored agent skills. |
-| `.github/` | Issue forms, the pull request template, Dependabot, and CI. |
-| `docs/program-design/` | The live movement list, plus the earlier automatic-schedule notes. |
-| `scripts/check-repo.py` | Checks the contributor files, editor defaults, CI files, and `src/`. |
-| `scripts/check-program-docs.py` | Checks program-design citations and the live muscle list. |
-| `scripts/run-actionlint.sh` | Runs the pinned actionlint release. |
-| `CONTRIBUTING.md` | How to open a pull request. |
-| `SECURITY.md` | How to report a vulnerability. |
-| `LICENSE` | MIT License terms. |
-| `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1. |
+| Path                            | Contents                                                             |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `src/app/`                      | Home week, training day, set log, and movement library.              |
+| `src/ui/`                       | Screen, type, and control standard.                                  |
+| `src/domain/`                   | Program load, session log, and snapshot parse.                       |
+| `src/state/`                    | Training state for the screens.                                      |
+| `src/storage/`                  | Saved training snapshot.                                             |
+| `src/data/program.ts`           | Movement list generated from `docs/program-design/taxonomy.yaml`.    |
+| `scripts/emit-program.py`       | Writes `src/data/program.ts` from the taxonomy.                      |
+| `package.json`                  | App dependencies and scripts.                                        |
+| `eslint.config.mjs`             | ESLint rules for `src`, `scripts`, `plugins`, and the verify driver. |
+| `prettier.config.mjs`           | Prettier defaults that match `.editorconfig`.                        |
+| `scripts/check-app-json.mjs`    | Checks that `app.json` has Expo `name` and `slug`.                   |
+| `update.cmd`                    | Fast-forward this clone from Windows cmd.                            |
+| `build-apk.cmd`                 | Build a release APK from Windows cmd.                                |
+| `scripts/apk/`                  | APK plan, tests, and the Windows toolchain bootstrap.                |
+| `.cursor/skills/`               | Vendored agent skills.                                               |
+| `.github/`                      | Issue forms, the pull request template, Dependabot, and CI.          |
+| `docs/program-design/`          | The live movement list, plus the earlier automatic-schedule notes.   |
+| `scripts/check-repo.py`         | Checks the contributor files, editor defaults, CI files, and `src/`. |
+| `scripts/check-program-docs.py` | Checks program-design citations and the live muscle list.            |
+| `scripts/run-actionlint.sh`     | Runs the pinned actionlint release.                                  |
+| `CONTRIBUTING.md`               | How to open a pull request.                                          |
+| `SECURITY.md`                   | How to report a vulnerability.                                       |
+| `LICENSE`                       | MIT License terms.                                                   |
+| `CODE_OF_CONDUCT.md`            | Contributor Covenant 2.1.                                            |
 
 ## GitHub settings
 
