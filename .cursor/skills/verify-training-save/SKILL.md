@@ -1,24 +1,25 @@
 ---
 name: verify-training-save
-description: "Check that TrainingProvider does not write an unsaved visit to AsyncStorage. Use when changing src/state/training.tsx, src/storage/snapshot.ts, markSavedVisits, withoutUnsavedVisits, writeDisk, save, commit, or commitSaved."
+description: "Check that TrainingProvider does not write an unsaved visit to AsyncStorage. Use when changing src/state/training.tsx, src/storage/snapshot.ts, markSavedVisits, storedVisits, withoutUnsavedVisits, writeDisk, save, commit, commitSaved, or resetPeak."
 ---
 
 # Verify training save
 
-`openVisit`, `chooseMovement`, and `editSet` stay in memory. `save` is what seals those visit slots and may store them. `commitSaved` (the path `adoptPlan`, `addGym`, and the other saved mutations use) may store everything else, but it stores the last sealed visit slots, not the draft. A break writes a workout the user never saved, or drops a workout they did save when the write chain goes idle.
+`openVisit`, `chooseMovement`, and `editSet` stay in memory. `save` is what seals those visit slots and may store them. `commitSaved` (the path `adoptPlan`, `addGym`, and the other saved mutations use) may store everything else, but it stores `storedVisits`: the last sealed visit slots, not the draft, except a new visit that already carries `rpLogId`. `resetPeak` may store `peakResetAt` and may clear rows on the last sealed visit copy; it writes `resetPeak` of the baseline, not the in-memory draft. A break writes a workout the user never saved, or drops a workout they did save when the write chain goes idle.
 
 ## Covered code
 
 | Code | What the check executes |
 | --- | --- |
 | `src/state/training.tsx` `TrainingProvider` | `commit`, `writeDisk`, `save`, `commitSaved`, `withoutUnsavedVisits`, `snapshotText` |
-| `src/state/training.tsx` callbacks | `adoptPlan`, `openVisit`, `chooseMovement`, `editSet`, `addGym` |
-| `src/domain/session.ts` | `adoptPlan`, `openVisit`, `chooseMovement`, `editSet`, `markSavedVisits` |
+| `src/state/training.tsx` callbacks | `adoptPlan`, `openVisit`, `chooseMovement`, `editSet`, `resetPeak`, `addGym` |
+| `src/domain/session.ts` | `adoptPlan`, `openVisit`, `chooseMovement`, `editSet`, `resetPeak`, `storedVisits`, `markSavedVisits` |
 | `src/domain/gym.ts` | `addGym` |
+| `src/domain/placed-week.ts` | `placedWeek`, the 4-day plan `adoptPlan` receives |
 | `src/storage/snapshot.ts` | `loadTraining`, `saveTraining` |
 | `src/domain/snapshot.ts` | `toSnapshot`, the bytes `writeDisk` compares and stores |
 
-Sync commit: `d44ab1d6e1716b237efb3c2101114884642eb2d8c4c9ae16f305911de8701f4f`
+Sync commit: `ee57d670422155e0200c39cfa1c01f7a77c5dc819f9295460abfbd81a1df89d9`
 
 That commit is the product code this checker was last confirmed to describe. Move it forward only after you have read the diff of the covered files, updated this checker so it still describes that code, and rerun the command. A pass by itself is not that confirmation. Verification-only files do not count as covered code.
 
@@ -36,24 +37,25 @@ This is not a TLA+ model. Do not look for a `.tla` file or draw it with `/statec
 
 ## Bounds
 
-The search starts from `loadTraining` of an empty store, then one settled `adoptPlan` of the example 4-day plan (`lats` and `side_delts` priority, `calves` maintained). After that it explores every order, up to 8 steps, of:
+The search starts from `loadTraining` of an empty store, then one settled `adoptPlan` of a 4-day plan from `placedWeek(program, 4)` (one `lat_vertical` block on each day, including `上肢 A`). After that it explores every order, up to 8 steps, of:
 
 - `openVisit` for 上肢 A on `2026-12-04`, once
-- `chooseMovement` of 高位下拉 on `vertical_pull`, once, while that slot is empty
+- `chooseMovement` of 高位下拉 on that day's `lat_vertical` block, once, while that slot is empty
 - `editSet` on that slot's index 0 to `40`×`8`, once
 - `editSet` on that slot's index 0 to `60`×`5`, once, and only after the `40` edit and a `save`
 - `addGym` named `北館`, once
+- `resetPeak` of 高位下拉 on that visit and block, once, after a movement is chosen
 - `save` while the screen is dirty or a write is in flight, at most twice
 - `save` once while memory already matches the sealed snapshot
 - the in-flight `saveTraining` resolving, at most three times, or rejecting, once
 
-`save` reads `new Date()`. The checker freezes that clock at `2026-12-04T08:00:00.000Z`, so two sealed snapshots that differ only by a wall-clock `updatedAt` are not distinguished. The seal compared here is visit id plus slot rows, not `updatedAt`.
+`save` and `resetPeak` read `new Date()`. The checker freezes that clock at `2026-12-04T08:00:00.000Z`, so two sealed snapshots that differ only by a wall-clock `updatedAt` or `peakResetAt` are not distinguished. The seal compared here is visit id plus slot rows, not `updatedAt`.
 
 Two traces that reach the same memory, disk, refs, and write queue are not expanded twice. A trace that reaches that state with more steps left is still expanded. `pruned` in the output is that skip count.
 
 ## Read a result
 
-Exit 0: within this bound, every `saveTraining` payload's visit slots are the sealed ones, a `commit`-only callback does not touch `pendingRef` or the disk, and once the write chain is idle the disk still has the sealed slots unless a `saveTraining` rejected after that seal changed.
+Exit 0: within this bound, every `saveTraining` payload's visit slots are the sealed ones, a `commit`-only callback does not touch `pendingRef` or the disk, `resetPeak` writes `resetPeak` of the baseline rather than the draft, and once the write chain is idle the disk still has the sealed slots unless a `saveTraining` rejected after that seal changed.
 
 Exit 1: replay the numbered steps against `TrainingProvider`. If each step can happen, it is a bug in the product code. Say it that way. Do not weaken the seal, delete a step, or shrink the bound to turn the run green.
 
@@ -65,8 +67,11 @@ Change `scripts/check.ts` when a covered edit does any of these:
 
 - a `commit` callback starts calling `writeDisk`, or a `commitSaved` callback stops using `withoutUnsavedVisits`
 - `writeDisk` gains or loses an `await`, or the `pendingRef !== disk` check moves
-- a new callback writes visit slots without going through `commit`, `commitSaved`, or `save`
+- a new callback writes visit slots without going through `commit`, `commitSaved`, `save`, or `resetPeak`
+- `resetPeak` stops writing `resetPeak` of `pendingRef ?? savedStateRef`
+- `storedVisits` starts keeping a new visit that has no `rpLogId`
 - the hook order before `writeChain` changes
+- `chooseMovement` or `editSet` stops taking `blockId`, or `placedWeek` stops putting a `lat_vertical` block on `上肢 A`
 
 Write that update from the functions, then rerun. Set the sync commit above to the commit you checked, and only then.
 
@@ -76,10 +81,16 @@ For drift that landed without this skill, use `/maintain-formal-verification-ski
 
 `withoutUnsavedVisits` is the guard. As the first line of that function, `return next`, then run the command. Exit 1. The trace is `openVisit`, `chooseMovement`, `editSet` to 40×8, then `addGym`, and the payload contains `visit_1` while the seal is `[]`. Put the function back. The command exits 0 again. Do not keep the `return next`.
 
+`resetPeak` must write the baseline. Change `writeDisk(resetPeakInState(baseline, …))` to `writeDisk(resetPeakInState(current, …))`, then run the command. Exit 1. The trace is `openVisit`, `chooseMovement`, `editSet` to 40×8, `addGym`, then `resetPeak`, and the payload contains `visit_1` while the baseline seal is `[]`. Put the callback back. The command exits 0 again.
+
 ## Not covered
 
 - actions before `loadTraining` resolves (children are not mounted until then)
-- `savePlan`, photos, ranks, renaming, or removing a gym, except that those saved mutations call the same `commitSaved` this alphabet already runs
+- `savePlan`, photos, ranks, notes, renaming, or removing a gym, except that those saved mutations call the same `commitSaved` this alphabet already runs
+- `importRp`, including `storedVisits` keeping a new visit that carries `rpLogId`
+- `setDraft`
 - a second day, a second gym, a third `save`, or a crash while `setItem` is in flight
+- `openVisit` continuing a visit inside `SESSION_WINDOW_MS`, or reusing a blank visit from the same day
+- `markSavedVisits` archiving a visit whose slots changed after that window
 - visit ordering by `updatedAt` (`peakBefore`, `winningPeak`)
 - `parseSnapshot` repairing a stored file
