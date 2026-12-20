@@ -8,7 +8,7 @@ import { measureCoverage } from "./measure-coverage.mjs";
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const c8Bin = path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
-const functionFloor = 95;
+const functionFloor = 100;
 const fileBranchFloor = 80;
 
 function runC8() {
@@ -33,11 +33,13 @@ function runC8() {
         `--reports-dir=${reportsDir}`,
         "--check-coverage",
         "--lines",
-        "95",
+        "98",
         "--statements",
-        "95",
+        "98",
+        "--functions",
+        "100",
         "--branches",
-        "80",
+        "85",
         "npm",
         "test",
       ],

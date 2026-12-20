@@ -1,5 +1,5 @@
 {
   "metric": "lines",
   "maxDrop": 0.25,
-  "source": "c8 --all line coverage from npm test over src TypeScript. Percent is 100 * covered / total from coverage-summary.json total.lines, not c8's rounded pct. 0.25 points is about 21 lines of slack near 8367 lines. The 95% floor stays in check:unit-coverage."
+  "source": "c8 --all line coverage from npm test over src TypeScript. Percent is 100 * covered / total from coverage-summary.json total.lines, not c8's rounded pct. 0.25 points is about 21 lines of slack near 8367 lines. The 98% floor stays in check:unit-coverage."
 }
