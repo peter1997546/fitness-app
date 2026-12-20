@@ -1,6 +1,6 @@
 ---
 name: measure-uiux
-description: "Run the fitness-app UI/UX check after a UI edit or a UI/UX change request. Use when changing screens, tokens, layout, navigation, or copy. The user does not run this check."
+description: "Measure fitness-app UI layout and UX flow with the 18 formula dimensions after a UI edit or a UI/UX change request. The user does not run this check."
 ---
 
 # Measure UI UX
@@ -12,20 +12,28 @@ npm run check:ui
 npm run check:uiux
 ```
 
-`check:uiux` measures the 18 dimensions and compares them to `scripts/uiux-baseline.json`. It exits 1 when a hard gate fails or a dimension gets worse. It does not print a total score. Do not mark `taskOutcome` as pass.
+`check:uiux` measures 18 dimensions. Each dimension has a formula, a value, and a unit. Compare the printed table to `scripts/uiux-baseline.json`. Put every dimension in the change summary: formula, value, baseline, and delta. Do not collapse the result to pass or fail. Do not invent a total score. Do not mark `taskOutcome` as pass.
 
-Hard gates:
+The formulas are:
 
-- every required screen is measured
-- every dock button stays at least 48px above the viewport bottom
-- every visible control is at least 24px on each side
+- `textContrast` and `nonTextContrast`: `(Lmax + 0.05) / (Lmin + 0.05)`
+- `touchSize`: `min(width, height)`
+- `dockClearance`: `viewportHeight - (y + height)`
+- `occlusion`: count of control boxes that intersect the dock
+- `typeScale`: `min(size[i] / size[i-1])`
+- `spaceScale`: count of space tokens
+- `density`: max visible controls on one screen
+- `choiceLoad`: `log2(n)`
+- `navDepth`: max route depth
+- `taskSteps`: `KLM = 1.1P + 1.35M + 0.2K` beside the known step counts
+- `backCost`: max 返回 presses to home
+- `errorRecovery`, `emptyState`, `stateVisibility`, `consistency`, `a11yName`: the counts named in the report
+- `taskOutcome`: completed / attempted, left unmeasured until a trial exists
 
-If the change is meant to improve a dimension and the check passes, rewrite the baseline in the same change:
+If a dimension improves and the new table is the one to keep, rewrite the baseline:
 
 ```
 node scripts/check-uiux.mjs --write-baseline
 ```
-
-Do not rewrite the baseline to hide a regression.
 
 Journey proof stays in [verify-fitness-app](../verify-fitness-app/SKILL.md).

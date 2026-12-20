@@ -276,8 +276,17 @@ export function readSourceMetrics(root = repoRoot) {
   };
 }
 
-function reading(id, unit, value, status, evidence) {
-  return { id, unit, value, status, evidence };
+function reading(id, unit, value, status, evidence, formula, inputs = {}) {
+  return { id, unit, value, status, evidence, formula, inputs };
+}
+
+function choiceEntropy(count) {
+  if (typeof count !== 'number' || count < 1) return null;
+  return Math.log2(count);
+}
+
+function klmSeconds(pointing, mental, keystrokes) {
+  return pointing * 1.1 + mental * 1.35 + keystrokes * 0.2;
 }
 
 function minNumber(values) {
@@ -308,6 +317,16 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
     emptyGyms.length > 0 &&
     emptyPlans.length > 0;
 
+  const typeSteps = [];
+  for (let index = 1; index < source.fontSizes.length; index += 1) {
+    typeSteps.push(source.fontSizes[index] / source.fontSizes[index - 1]);
+  }
+  const minTypeStep = typeSteps.length ? Math.min(...typeSteps) : null;
+  const entropy = choiceEntropy(live.maxChoiceCount);
+  const logKlm = klmSeconds(6, 6, 4);
+  const adoptKlm = klmSeconds(10, 10, 0);
+  const smallest = live.smallestControl;
+
   const dimensions = [
     reading(
       'textContrast',
@@ -317,6 +336,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       minText === null
         ? 'No text samples were collected.'
         : `Minimum text contrast ${minText}. ${failingText} text samples below the WCAG threshold. Normal text needs 4.5. Large text needs 3. Ratios are not rounded before the compare.`,
+      '(Lmax + 0.05) / (Lmin + 0.05)',
+      { failingText, thresholdNormal: 4.5, thresholdLarge: 3 },
     ),
     reading(
       'nonTextContrast',
@@ -330,6 +351,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       live.minNonTextContrast === null
         ? 'No control boundary samples were collected.'
         : `Minimum control boundary contrast ${live.minNonTextContrast}. ${live.failingNonTextCount} boundaries below 3.`,
+      '(Lmax + 0.05) / (Lmin + 0.05)',
+      { failingBoundaries: live.failingNonTextCount, threshold: 3 },
     ),
     reading(
       'touchSize',
@@ -338,7 +361,14 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       live.minTouchSide === null ? 'unmeasured' : undersized44 > 0 ? 'fail' : 'pass',
       live.minTouchSide === null
         ? 'No controls were measured.'
-        : `Smallest control side ${live.minTouchSide}px. ${undersized44} controls under 44px. ${live.undersized24Count} controls under 24px.`,
+        : `Smallest control side ${live.minTouchSide}px${smallest ? ` on ${smallest.scheme}-${smallest.screen} ${smallest.name || '(unnamed)'}` : ''}. ${undersized44} controls under 44px. ${live.undersized24Count} controls under 24px.`,
+      'min(width, height)',
+      {
+        undersized44,
+        undersized24: live.undersized24Count,
+        smallestName: smallest?.name ?? null,
+        smallestScreen: smallest ? `${smallest.scheme}-${smallest.screen}` : null,
+      },
     ),
     reading(
       'dockClearance',
@@ -348,6 +378,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       minDock === null
         ? 'No dock buttons were measured.'
         : `Smallest dock gap to the viewport bottom ${minDock}px. Threshold ${DOCK_MIN}px.`,
+      'viewportHeight - (y + height)',
+      { threshold: DOCK_MIN },
     ),
     reading(
       'occlusion',
@@ -355,15 +387,19 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       occluded,
       occluded > 0 ? 'fail' : 'pass',
       `${occluded} visible non-dock controls intersect [data-testid=screen-dock].`,
+      'count(control box intersects dock box)',
+      { occluded },
     ),
     reading(
       'typeScale',
-      'count',
-      source.fontSizes.length,
-      source.fontSizes.length === 0 ? 'unmeasured' : 'pass',
-      source.fontSizes.length === 0
+      'ratio',
+      minTypeStep,
+      minTypeStep === null ? 'unmeasured' : 'pass',
+      minTypeStep === null
         ? 'src/ui/tokens.ts has no typeRole font sizes.'
-        : `Token font sizes: ${source.fontSizes.join(', ')}.`,
+        : `Token font sizes: ${source.fontSizes.join(', ')}. Smallest adjacent step ${minTypeStep}.`,
+      'min(size[i] / size[i-1])',
+      { sizes: source.fontSizes.join(','), steps: typeSteps.length },
     ),
     reading(
       'spaceScale',
@@ -373,6 +409,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       source.spaces.length === 0
         ? 'src/ui/tokens.ts has no space scale.'
         : `Token space values: ${source.spaces.join(', ')}.`,
+      'count(unique space tokens)',
+      { values: source.spaces.join(',') },
     ),
     reading(
       'density',
@@ -382,15 +420,19 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       maxControls === null
         ? 'No screens were measured.'
         : `Highest control count on one measured screen: ${maxControls}.`,
+      'max(visible controls on one screen)',
+      { viewport: '390x844' },
     ),
     reading(
       'choiceLoad',
-      'choices',
-      live.maxChoiceCount,
-      live.maxChoiceCount === null ? 'unmeasured' : 'pass',
-      live.maxChoiceCount === null
+      'bits',
+      entropy,
+      entropy === null ? 'unmeasured' : 'pass',
+      entropy === null
         ? 'No choice counts were collected.'
-        : `Highest visible button or choice count on one measured screen: ${live.maxChoiceCount}.`,
+        : `Highest visible choice count ${live.maxChoiceCount}. Hick entropy log2(${live.maxChoiceCount}) = ${entropy}.`,
+      'log2(n)',
+      { choices: live.maxChoiceCount },
     ),
     reading(
       'navDepth',
@@ -398,13 +440,17 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       source.navDepth,
       'pass',
       `Deepest route under src/app is ${source.navDepth}. Routes: ${source.routes.join(', ')}.`,
+      'max(path segments under src/app)',
+      { routes: source.routes.length },
     ),
     reading(
       'taskSteps',
       'steps',
       6,
       'pass',
-      'Known core paths: log first set 6, adopt one category 10, reload re-pick 1 extra.',
+      `Known core paths: log first set 6, adopt one category 10, reload re-pick 1 extra. KLM model for log first set ${logKlm.toFixed(2)}s. KLM model for adopt ${adoptKlm.toFixed(2)}s.`,
+      'KLM = 1.1P + 1.35M + 0.2K',
+      { logFirstSetSteps: 6, adoptSteps: 10, logKlmSeconds: Number(logKlm.toFixed(2)), adoptKlmSeconds: Number(adoptKlm.toFixed(2)) },
     ),
     reading(
       'backCost',
@@ -414,6 +460,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       live.maxBackCost === null
         ? 'Back cost was not measured.'
         : `Most 返回 presses from a measured screen back to home: ${live.maxBackCost}.`,
+      'max(返回 presses to home)',
+      { maxBackCost: live.maxBackCost },
     ),
     reading(
       'errorRecovery',
@@ -423,6 +471,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       source.errorCopy.length === 0
         ? 'No error copy was found in src.'
         : `Error copy strings: ${source.errorCopy.join(' | ')}.`,
+      'count(error copy strings)',
+      { strings: source.errorCopy.length },
     ),
     reading(
       'emptyState',
@@ -436,6 +486,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       emptyGyms.length === 0 || emptyPlans.length === 0
         ? 'Empty gyms or empty plans were not measured.'
         : `Empty copy strings in src: ${source.emptyCopy.join(' | ')}. Empty gyms and empty plans ${emptyCopySeen ? 'show' : 'do not show'} empty copy.`,
+      'count(empty copy strings)',
+      { strings: source.emptyCopy.length, emptyCopySeen },
     ),
     reading(
       'stateVisibility',
@@ -445,6 +497,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       live.choicesMissingSelected === null
         ? 'Selected-state attributes were not measured.'
         : `${live.choicesMissingSelected} choice controls lack aria-selected.`,
+      'count(choice controls without aria-selected)',
+      { missing: live.choicesMissingSelected },
     ),
     reading(
       'consistency',
@@ -452,6 +506,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       source.rawPressableInApp,
       source.rawPressableInApp > 0 ? 'fail' : 'pass',
       `${source.rawPressableInApp} app route files use Pressable outside the shared UI primitives.`,
+      'count(src/app files that use Pressable)',
+      { files: source.rawPressableInApp },
     ),
     reading(
       'a11yName',
@@ -461,6 +517,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       live.unnamedControlCount === null
         ? 'Accessible names were not measured.'
         : `${live.unnamedControlCount} visible controls have an empty accessible name.`,
+      'count(visible controls with empty accessible name)',
+      { unnamed: live.unnamedControlCount },
     ),
     reading(
       'taskOutcome',
@@ -468,6 +526,8 @@ export function assembleReport({ measuredAt, screens, live, source, tasks = know
       null,
       'unmeasured',
       'Task completion was not driven in this measure run. verify-fitness-app records journey proof.',
+      'completed tasks / attempted tasks',
+      { measured: false },
     ),
   ];
 
@@ -509,6 +569,9 @@ export function validateReport(report) {
       }
     }
     if (ids.length !== DIMENSION_IDS.length) problems.push('dimensions length is not 18');
+    for (const dimension of report.dimensions) {
+      if (!dimension.formula) problems.push(`dimension ${dimension.id} has no formula`);
+    }
   }
   if (!Array.isArray(report.screens)) problems.push('screens is missing');
   else {
@@ -764,12 +827,21 @@ export function measureSample(sample) {
   const unnamed = [];
   const nonText = [];
   let minTouchSide = null;
+  let smallestControl = null;
   let choicesMissingSelected = 0;
   let choiceCount = 0;
 
   for (const control of sample.controls) {
     const side = Math.min(control.width, control.height);
-    minTouchSide = minTouchSide === null ? side : Math.min(minTouchSide, side);
+    if (minTouchSide === null || side < minTouchSide) {
+      minTouchSide = side;
+      smallestControl = {
+        name: control.name,
+        width: control.width,
+        height: control.height,
+        side,
+      };
+    }
     if (control.width < TOUCH_MIN || control.height < TOUCH_MIN) {
       undersized44.push(control);
     }
@@ -813,6 +885,7 @@ export function measureSample(sample) {
     undersized24Count: undersized24.length,
     undersized44,
     minTouchSide,
+    smallestControl,
     occludedControlCount: occluded.length,
     occluded,
     dockBottomGaps: sample.dockButtons.map((button) => button.bottomGap),
@@ -1071,7 +1144,7 @@ async function measureScheme(browser, url, scheme) {
     process.stderr.write(`measure ${scheme} ${name}\n`);
     const result = await measureCurrent(page, name, scheme);
     screens.push(result.screen);
-    lives.push({ name, ...result.measured, backCost: backCostFor(name) });
+    lives.push({ name, scheme, ...result.measured, backCost: backCostFor(name) });
   };
 
   try {
@@ -1153,6 +1226,13 @@ function aggregateLive(lives) {
     minNonTextContrast: minNumber(lives.map((item) => item.minNonTextContrast)),
     failingNonTextCount: lives.reduce((sum, item) => sum + item.failingNonTextCount, 0),
     minTouchSide: minNumber(lives.map((item) => item.minTouchSide)),
+    smallestControl: lives.reduce((best, item) => {
+      if (!item.smallestControl) return best;
+      if (!best || item.smallestControl.side < best.side) {
+        return { ...item.smallestControl, screen: item.name, scheme: item.scheme };
+      }
+      return best;
+    }, null),
     undersized44Count: lives.reduce((sum, item) => sum + item.undersized44Count, 0),
     undersized24Count: lives.reduce((sum, item) => sum + item.undersized24Count, 0),
     maxChoiceCount: maxNumber(lives.map((item) => item.choiceCount)),

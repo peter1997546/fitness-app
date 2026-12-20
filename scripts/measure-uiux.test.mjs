@@ -17,6 +17,7 @@ import {
   validateReport,
 } from './measure-uiux.mjs';
 
+
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 function rgb(value) {
@@ -152,4 +153,21 @@ test('assembled report contains every dimension and no score field', () => {
   assert.equal(validateReport(report).length, 0);
   const outcome = report.dimensions.find((item) => item.id === 'taskOutcome');
   assert.equal(outcome?.status, 'unmeasured');
+  for (const dimension of report.dimensions) {
+    assert.equal(typeof dimension.formula, 'string');
+    assert.ok(dimension.formula.length > 0);
+  }
+});
+
+test('choice load uses Hick entropy log2(n)', () => {
+  const report = mockReport({ live: { maxChoiceCount: 8 } });
+  const choice = report.dimensions.find((item) => item.id === 'choiceLoad');
+  assert.equal(choice?.formula, 'log2(n)');
+  assert.equal(choice?.value, 3);
+});
+
+test('a report missing a formula fails validation', () => {
+  const report = mockReport();
+  report.dimensions[0] = { ...report.dimensions[0], formula: '' };
+  assert.match(validateReport(report).join('\n'), /no formula/);
 });
