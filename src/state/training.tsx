@@ -45,6 +45,7 @@ import {
   renameSavedPlan as renameSavedPlanInState,
   savePlan as savePlanInState,
   setDraft as setDraftInState,
+  resetPeak as resetPeakInState,
   setMovementNote as setMovementNoteInState,
   type AddMovementResult,
   type AddPhotoResult,
@@ -75,6 +76,7 @@ type Training = {
   openVisit: (input: { dayId: DayId; today: string; now: string }) => OpenVisitResult;
   chooseMovement: (input: { visitId: VisitId; blockId: BlockId; movementId: MovementId }) => void;
   editSet: (input: { visitId: VisitId; blockId: BlockId; index: number; weight: string; reps: string }) => void;
+  resetPeak: (input: { movementId: MovementId; visitId: VisitId; blockId: BlockId }) => void;
   addMovement: (input: { categoryId: CategoryId; name: string; gymId: GymId | null }) => AddMovementResult;
   removeMovement: (input: { movementId: MovementId }) => RemoveMovementResult;
   addGym: (input: { name: string }) => AddGymResult;
@@ -231,6 +233,16 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       commit(editSetInState(current, input));
     },
     [commit],
+  );
+
+  const resetPeak = useCallback(
+    (input: { movementId: MovementId; visitId: VisitId; blockId: BlockId }) => {
+      const current = stateRef.current;
+      if (!current) return;
+      commit(resetPeakInState(current, { ...input, now: new Date().toISOString() }));
+      void save();
+    },
+    [commit, save],
   );
 
   const addMovement = useCallback(
@@ -463,6 +475,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     openVisit,
     chooseMovement,
     editSet,
+    resetPeak,
     addMovement,
     removeMovement,
     addGym,

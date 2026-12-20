@@ -56,6 +56,7 @@ export type Movement = {
   readonly gymIds: readonly GymId[];
   readonly photoIds: readonly PhotoId[];
   readonly note: string;
+  readonly peakResetAt: string | null;
 };
 
 export type RpLink = { readonly rpId: string; readonly movementId: MovementId };
@@ -163,6 +164,7 @@ export function initialState(program: Program): AppState {
       gymIds: [],
       photoIds: [],
       note: "",
+      peakResetAt: null,
     })),
     rpLinks: [],
     visits: [],
@@ -302,6 +304,7 @@ export function addMovement(
     gymIds: input.gymId === null ? [] : [input.gymId],
     photoIds: [],
     note: "",
+    peakResetAt: null,
   };
   const ranks =
     input.gymId === null
@@ -349,14 +352,35 @@ export function removeMovement(state: AppState, input: { movementId: MovementId 
   };
 }
 
+export function resetPeak(
+  state: AppState,
+  input: { movementId: MovementId; now: string; visitId: VisitId; blockId: BlockId },
+): AppState {
+  const movement = state.movements.find((item) => item.id === input.movementId);
+  if (!movement) return state;
+  const withCutoff: AppState = {
+    ...state,
+    movements: state.movements.map((item) =>
+      item.id === movement.id ? { ...item, peakResetAt: input.now } : item,
+    ),
+  };
+  return replaceSlot(withCutoff, input.visitId, input.blockId, (_visit, log) => {
+    if (log.movementId !== input.movementId) return log;
+    if (log.rows.every((row) => row.weight === "" && row.reps === "")) return log;
+    return { ...log, rows: log.rows.map(() => ({ weight: "", reps: "" })) };
+  });
+}
+
 export function peakBefore(
   state: AppState,
   input: { movementId: MovementId; excludingVisitId: VisitId },
 ): readonly PositionalSet[] {
+  const peakResetAt = peakResetAtOf(state, input.movementId);
   const bestByIndex = new Map<number, Recency & { readonly set: PositionalSet }>();
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
     const visit = state.visits[visitIndex];
     if (!visit || visit.id === input.excludingVisitId) continue;
+    if (!visitCountsTowardPeak(visit, peakResetAt)) continue;
     for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
       const log = visit.slots[slotIndex];
       if (!log || log.movementId !== input.movementId) continue;
@@ -500,10 +524,12 @@ function winningPeak(
   movementId: MovementId,
   excludingVisitId: VisitId | null,
 ): { readonly trainingDate: string; readonly sets: readonly PositionalSet[] } | null {
+  const peakResetAt = peakResetAtOf(state, movementId);
   let best: (Recency & { readonly trainingDate: string; readonly sets: PositionalSet[] }) | null = null;
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
     const visit = state.visits[visitIndex];
     if (!visit || (excludingVisitId !== null && visit.id === excludingVisitId)) continue;
+    if (!visitCountsTowardPeak(visit, peakResetAt)) continue;
     for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
       const log = visit.slots[slotIndex];
       if (!log || log.movementId !== movementId) continue;
@@ -566,6 +592,18 @@ function latestVisit(
     }
   }
   return best;
+}
+
+function peakResetAtOf(state: AppState, movementId: MovementId): string | null {
+  return state.movements.find((item) => item.id === movementId)?.peakResetAt ?? null;
+}
+
+function visitCountsTowardPeak(visit: Visit, peakResetAt: string | null): boolean {
+  if (peakResetAt === null) return true;
+  const visitMs = Date.parse(visit.updatedAt);
+  const resetMs = Date.parse(peakResetAt);
+  if (Number.isFinite(visitMs) && Number.isFinite(resetMs)) return visitMs > resetMs;
+  return visit.updatedAt > peakResetAt;
 }
 
 function laterThan(candidate: Recency, best: Recency): boolean {
