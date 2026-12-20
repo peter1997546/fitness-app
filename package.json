@@ -14,9 +14,11 @@
     "typecheck": "tsc --noEmit",
     "check:ui": "node --test scripts/check-ui-*.test.mjs",
     "check:uiux": "node scripts/check-uiux.mjs",
+    "check:coverage": "node scripts/check-coverage.mjs",
     "test:uiux": "node --test scripts/measure-uiux.test.mjs scripts/uiux-gates.test.mjs",
+    "test:coverage": "node --test scripts/coverage-gates.test.mjs",
+    "check:unit-coverage": "c8 --all --include 'src/**/*.ts' --include 'src/**/*.tsx' --exclude '**/*.test.ts' --exclude '**/*.test.tsx' --reporter=text --reporter=text-summary --check-coverage --lines 95 --statements 95 --functions 0 --branches 0 npm test",
     "test": "node --import ./scripts/unit/register.mjs --import tsx --test 'src/**/*.test.ts' 'src/**/*.test.tsx'",
-    "test:coverage": "c8 --all --include 'src/**/*.ts' --include 'src/**/*.tsx' --exclude '**/*.test.ts' --exclude '**/*.test.tsx' --reporter=text --reporter=text-summary --check-coverage --lines 95 --statements 95 --functions 0 --branches 0 npm test",
     "verify:training-save": "node --import tsx .cursor/skills/verify-training-save/scripts/check.ts",
     "test:apk-plan": "node --test scripts/apk/*.test.mjs"
   },
