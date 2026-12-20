@@ -1,6 +1,7 @@
 {
   "metric": "functions",
+  "floor": 99.5,
   "maxDrop": 0.25,
   "exclude": ["**/*.test.ts", "**/*.test.tsx"],
-  "source": "Node function coverage from npm test, plus unloaded src TypeScript files counted as uncovered. The walker includes product .ts and .tsx files. Line coverage from tsx changes with the checkout path, so the function drop gate uses functions. 0.25 points is about three functions of slack near 1234 functions. photos.ts and rp-file.ts now load in the unit test runner."
+  "source": "Node function coverage from npm test, plus unloaded src TypeScript files counted as uncovered. The walker includes product .ts and .tsx files. Line coverage from tsx changes with the checkout path, so the function drop gate uses functions. The 99.5% floor uses this same Node count. c8 counts 993 functions and reads 100%, so the function floor does not use c8. 0.25 points is about three functions of slack near 1342 functions. photos.ts and rp-file.ts now load in the unit test runner."
 }

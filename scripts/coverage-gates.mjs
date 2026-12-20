@@ -16,6 +16,9 @@ export function loadGates(filePath = gatesPath) {
   if (typeof parsed.maxDrop !== "number" || parsed.maxDrop < 0) {
     throw new Error(`${filePath} maxDrop must be a number`);
   }
+  if (typeof parsed.floor !== "number" || parsed.floor < 0) {
+    throw new Error(`${filePath} floor must be a number`);
+  }
   if (!Array.isArray(parsed.exclude)) {
     throw new Error(`${filePath} exclude must be an array`);
   }
@@ -47,6 +50,9 @@ export function evaluateGates({ report, previous = null, gates }) {
     failures.push(
       `function coverage dropped ${drop} from ${before} to ${current}, maxDrop ${gates.maxDrop}`,
     );
+  }
+  if (current < gates.floor) {
+    failures.push(`function coverage ${current} is below floor ${gates.floor}`);
   }
   return failures;
 }
