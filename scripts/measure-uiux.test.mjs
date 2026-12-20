@@ -127,6 +127,17 @@ test('compare marks higher contrast better and lower contrast worse', () => {
   assert.equal(worse?.change, 'worse');
 });
 
+test('compare marks a larger type step better', () => {
+  const before = mockReport();
+  const after = mockReport();
+  const beforeScale = before.dimensions.find((item) => item.id === 'typeScale');
+  const afterScale = after.dimensions.find((item) => item.id === 'typeScale');
+  assert.ok(beforeScale && afterScale);
+  afterScale.value = beforeScale.value + 0.1;
+  const delta = compareReports(before, after).find((item) => item.id === 'typeScale');
+  assert.equal(delta?.change, 'better');
+});
+
 test('compare marks fewer occlusions better', () => {
   const before = mockReport();
   const after = mockReport();

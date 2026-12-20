@@ -1,0 +1,110 @@
+{
+  "dimensions": {
+    "textContrast": {
+      "direction": "higher",
+      "bound": 2.641514756145783,
+      "maxDrop": 0,
+      "source": "Current measured minimum. WCAG 2.2 SC 1.4.3 asks 4.5 for normal text and 3 for large text. The repo does not meet that yet."
+    },
+    "nonTextContrast": {
+      "direction": "higher",
+      "bound": 1.115870893541986,
+      "maxDrop": 0,
+      "source": "Current measured minimum. WCAG 2.2 SC 1.4.11 asks 3. The repo does not meet that yet."
+    },
+    "touchSize": {
+      "direction": "higher",
+      "bound": 24,
+      "maxDrop": 0,
+      "source": "WCAG 2.2 SC 2.5.8 Target Size (Minimum) is 24 CSS px. CI currently measures 24.703125. Local currently measures 33.203125."
+    },
+    "dockClearance": {
+      "direction": "higher",
+      "bound": 48,
+      "maxDrop": 0,
+      "source": "The review dock must stay at least 48px above the viewport bottom."
+    },
+    "occlusion": {
+      "direction": "lower",
+      "bound": 6,
+      "maxDrop": 0,
+      "source": "Current local count is 6. Current CI count is 4. The ceiling is the worse of those two."
+    },
+    "typeScale": {
+      "direction": "higher",
+      "bound": 1.2,
+      "maxDrop": 0,
+      "source": "Smallest adjacent type step. 1.2 is the minor-third floor. Current tokens measure 1.2941176470588236."
+    },
+    "spaceScale": {
+      "direction": "lower",
+      "bound": 5,
+      "maxDrop": 0,
+      "source": "Current unique space token count."
+    },
+    "density": {
+      "direction": "lower",
+      "bound": 14,
+      "maxDrop": 1,
+      "source": "Current densest screen has 13 controls. One added control is the PR allowance. The repo ceiling is 14."
+    },
+    "choiceLoad": {
+      "direction": "lower",
+      "bound": 3.807354922057604,
+      "maxDrop": 0.11,
+      "source": "Hick entropy log2(n). Current n is 13. One extra choice is log2(14)-log2(13). The ceiling is log2(14)."
+    },
+    "navDepth": {
+      "direction": "lower",
+      "bound": 4,
+      "maxDrop": 1,
+      "source": "Current deepest route is 3. One added level is the PR allowance. The repo ceiling is 4."
+    },
+    "taskSteps": {
+      "direction": "lower",
+      "bound": 7,
+      "maxDrop": 1,
+      "source": "Current log-first-set path is 6 steps. One added step is the PR allowance. The repo ceiling is 7."
+    },
+    "backCost": {
+      "direction": "lower",
+      "bound": 4,
+      "maxDrop": 1,
+      "source": "Current max 返回 presses to home is 3. One added press is the PR allowance. The repo ceiling is 4."
+    },
+    "errorRecovery": {
+      "direction": "higher",
+      "bound": 1,
+      "maxDrop": 1,
+      "source": "At least one error copy string must remain. A PR may lose one string."
+    },
+    "emptyState": {
+      "direction": "higher",
+      "bound": 1,
+      "maxDrop": 1,
+      "source": "At least one empty copy string must remain. A PR may lose one string."
+    },
+    "stateVisibility": {
+      "direction": "lower",
+      "bound": 0,
+      "maxDrop": 0,
+      "source": "Choice controls must keep aria-selected."
+    },
+    "consistency": {
+      "direction": "lower",
+      "bound": 1,
+      "maxDrop": 0,
+      "source": "Current count of src/app files that use Pressable outside the shared primitives."
+    },
+    "a11yName": {
+      "direction": "lower",
+      "bound": 12,
+      "maxDrop": 0,
+      "source": "Current count of visible controls with an empty accessible name."
+    },
+    "taskOutcome": {
+      "direction": "skip",
+      "source": "Task completion stays unmeasured until a trial exists."
+    }
+  }
+}

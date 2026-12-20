@@ -59,13 +59,13 @@ const HIGHER_IS_BETTER = new Set([
   'nonTextContrast',
   'touchSize',
   'dockClearance',
+  'typeScale',
   'errorRecovery',
   'emptyState',
 ]);
 
 const LOWER_IS_BETTER = new Set([
   'occlusion',
-  'typeScale',
   'spaceScale',
   'density',
   'choiceLoad',
