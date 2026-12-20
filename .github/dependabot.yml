@@ -8,3 +8,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  - package-ecosystem: npm
+    directory: /.cursor/skills/verify-fitness-app/scripts
+    schedule:
+      interval: weekly
