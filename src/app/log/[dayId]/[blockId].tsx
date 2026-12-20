@@ -177,6 +177,7 @@ export default function LogScreen() {
             <Stack gap="xs" grow>
               <Text role="caption">重量</Text>
               <Field
+                accessibilityLabel={`第${index + 1}組 重量`}
                 testID={`set-weight-${index}`}
                 value={row.weight}
                 onChangeText={(weight) =>
@@ -189,6 +190,7 @@ export default function LogScreen() {
             <Stack gap="xs" grow>
               <Text role="caption">次數</Text>
               <Field
+                accessibilityLabel={`第${index + 1}組 次數`}
                 testID={`set-reps-${index}`}
                 value={row.reps}
                 onChangeText={(reps) =>
