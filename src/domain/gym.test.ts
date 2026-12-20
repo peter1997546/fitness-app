@@ -175,7 +175,7 @@ void test("a rank is created by a move, not by at_edge, and a new member appends
   );
   const nextOrder = joined.ranks[0]?.movementIds;
   assert.deepEqual(nextOrder?.slice(0, order.length), [...order]);
-  assert.equal(nextOrder?.[nextOrder.length - 1], third.movementId);
+  assert.equal(nextOrder[nextOrder.length - 1], third.movementId);
 
   const removed = removeMovement(joined, { movementId: third.movementId });
   if (!removed.ok) throw new Error(removed.reason);
@@ -193,7 +193,7 @@ void test("empty gym ids stay visible until a gym is selected", () => {
   while (state.movements.filter((item) => item.categoryId === category.id).length < 3) {
     const added = addMovement(program, state, {
       categoryId: category.id,
-      name: `動作${state.movements.length}`,
+      name: `動作${String(state.movements.length)}`,
       gymId: null,
     });
     if (!added.ok) throw new Error(added.reason);
@@ -327,7 +327,7 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
   const ranked = movementsForLog(moved.state, { categoryId: category.id, gymId: gym.gymId, lastUsedId: null });
   assert.equal(ranked[0]?.id, unrankedMove.id);
   const rankedFirst = ranked[0];
-  if (!rankedFirst) throw new Error("ranked");
+  assert.ok(rankedFirst);
   const left = setMembership(moved.state, { movementId: rankedFirst.id, gymId: gym.gymId, member: false });
   if (!left.ok) throw new Error(left.reason);
   assert.equal(
@@ -338,9 +338,9 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
   assert.equal(compareMovements({ name: "甲", id: "b" }, { name: "甲", id: "a" }), 1);
   assert.equal(compareMovements({ name: "甲", id: "a" }, { name: "甲", id: "a" }), 0);
   const rank = left.state.ranks[0];
-  if (!rank) throw new Error("rank");
+  assert.ok(rank);
   const rankMovementId = rank.movementIds[0];
-  if (!rankMovementId) throw new Error("rank movement");
+  assert.ok(rankMovementId);
   assert.equal(
     ranksAfterJoin(left.state.ranks, {
       gymId: gym.gymId,

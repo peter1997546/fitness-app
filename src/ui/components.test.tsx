@@ -113,7 +113,7 @@ void test("peer layout, photo frame, and screen chrome cover dock, back, and key
   );
   press(tree, "screen-back");
   assert.equal(backs, 1);
-  assert.equal(byTestId(tree, "screen-dock") != null, true);
+  assert.ok(byTestId(tree, "screen-dock"));
   pressLabel(tree, "返回");
 });
 

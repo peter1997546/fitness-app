@@ -64,7 +64,7 @@ export default function GymScreen() {
     : [];
 
   return (
-    <Screen back={prior ? () => setStep(prior) : true} avoidKeyboard>
+    <Screen back={prior ? () => { setStep(prior); } : true} avoidKeyboard>
       <Text role="largeTitle">{current.name}</Text>
       {step.kind === "region" ? (
         <>
@@ -81,7 +81,7 @@ export default function GymScreen() {
                 />
               </PeerCell>
               <PeerCell>
-                <BorderButton label="刪除" onPress={() => setDeleting(true)} />
+                <BorderButton label="刪除" onPress={() => { setDeleting(true); }} />
               </PeerCell>
             </PeerRow>
           ) : null}
@@ -102,7 +102,7 @@ export default function GymScreen() {
                   <PrimaryButton label="完成" onPress={submitRename} />
                 </PeerCell>
                 <PeerCell>
-                  <BorderButton label="取消" onPress={() => setRenaming(false)} />
+                  <BorderButton label="取消" onPress={() => { setRenaming(false); }} />
                 </PeerCell>
               </PeerRow>
             </>
@@ -117,13 +117,13 @@ export default function GymScreen() {
                   if (result.ok) router.back();
                 }}
               />
-              <BorderButton label="取消" onPress={() => setDeleting(false)} />
+              <BorderButton label="取消" onPress={() => { setDeleting(false); }} />
             </>
           ) : null}
           {!renaming && !deleting ? (
             <FillBoard>
               {catalogRegions(program).map((region) => (
-                <Surface key={region.id} fill onPress={() => setStep({ kind: "category", regionId: region.id })}>
+                <Surface key={region.id} fill onPress={() => { setStep({ kind: "category", regionId: region.id }); }}>
                   <Text role="title">{region.label}</Text>
                 </Surface>
               ))}
@@ -137,7 +137,7 @@ export default function GymScreen() {
           <PeerRow>
             {categoriesIn(program, step.regionId).map((category) => (
               <PeerCell key={category.id}>
-                <Surface onPress={() => setStep({ kind: "detail", categoryId: category.id })}>
+                <Surface onPress={() => { setStep({ kind: "detail", categoryId: category.id }); }}>
                   <Text role="title">{category.label}</Text>
                 </Surface>
               </PeerCell>

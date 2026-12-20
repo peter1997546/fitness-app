@@ -73,7 +73,7 @@ export default function MovementScreen() {
       {state.gyms.length === 0 ? (
         <Stack gap="sm">
           <Text role="body">還沒有健身房</Text>
-          <BorderButton label="新增健身房" onPress={() => router.push({ pathname: "/gyms" })} />
+          <BorderButton label="新增健身房" onPress={() => { router.push({ pathname: "/gyms" }); }} />
         </Stack>
       ) : (
         <PeerRow>

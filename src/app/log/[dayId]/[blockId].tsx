@@ -70,7 +70,7 @@ export default function LogScreen() {
   const movement = log.movementId ? (state.movements.find((item) => item.id === log.movementId) ?? null) : null;
   const showList = picking || !movement;
 
-  if (showList || !movement) {
+  if (showList) {
     const lastUsed = lastMovementForCategory(state, { categoryId: found.id, excludingVisitId: visit.id });
     const choices = movementsForLog(state, {
       categoryId: found.id,
@@ -159,29 +159,28 @@ export default function LogScreen() {
       <Text role="body">
         {formatReps(block.reps)} {formatRir(found.rir)} {formatRest(found.restSec)}
       </Text>
-      <BorderButton label="換動作" onPress={() => setPicking(true)} />
+      <BorderButton label="換動作" onPress={() => { setPicking(true); }} />
       {peak.length > 0 ? (
         <BorderButton
           testID="reset-peak"
           label="重設最佳"
-          onPress={() => resetPeak({ movementId: movement.id, visitId: visit.id, blockId: block.id })}
+          onPress={() => { resetPeak({ movementId: movement.id, visitId: visit.id, blockId: block.id }); }}
         />
       ) : null}
       {log.rows.map((row, index) => (
         <Surface key={index}>
           <Text role="title">第{index + 1}組</Text>
-          <Text testID={`set-history-${index}`} role="caption" tone="secondary">
+          <Text testID={`set-history-${String(index)}`} role="caption" tone="secondary">
             {historyLine(peak, index)}
           </Text>
           <Stack direction="row" gap="sm">
             <Stack gap="xs" grow>
               <Text role="caption">重量</Text>
               <Field
-                accessibilityLabel={`第${index + 1}組 重量`}
-                testID={`set-weight-${index}`}
+                accessibilityLabel={`第${String(index + 1)}組 重量`}
+                testID={`set-weight-${String(index)}`}
                 value={row.weight}
-                onChangeText={(weight) =>
-                  editSet({ visitId: visit.id, blockId: block.id, index, weight, reps: row.reps })
+                onChangeText={(weight) => { editSet({ visitId: visit.id, blockId: block.id, index, weight, reps: row.reps }); }
                 }
                 keyboardType="decimal-pad"
                 inputMode="decimal"
@@ -190,11 +189,10 @@ export default function LogScreen() {
             <Stack gap="xs" grow>
               <Text role="caption">次數</Text>
               <Field
-                accessibilityLabel={`第${index + 1}組 次數`}
-                testID={`set-reps-${index}`}
+                accessibilityLabel={`第${String(index + 1)}組 次數`}
+                testID={`set-reps-${String(index)}`}
                 value={row.reps}
-                onChangeText={(reps) =>
-                  editSet({ visitId: visit.id, blockId: block.id, index, weight: row.weight, reps })
+                onChangeText={(reps) => { editSet({ visitId: visit.id, blockId: block.id, index, weight: row.weight, reps }); }
                 }
                 keyboardType="number-pad"
                 inputMode="numeric"
@@ -231,7 +229,7 @@ export default function LogScreen() {
 function historyLine(peak: readonly PositionalSet[], index: number): string {
   const found = peak.find((item) => item.index === index);
   if (!found) return "沒有最佳";
-  return `最佳 ${formatWeight(found.weight)} kg × ${found.reps}`;
+  return `最佳 ${formatWeight(found.weight)} kg × ${String(found.reps)}`;
 }
 
 function localClock(iso: string): string {

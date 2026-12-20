@@ -369,7 +369,7 @@ function liveCategory(program: Program, id: string): CategoryId | null {
 }
 
 function creditSignature(credits: readonly RpCredit[]): string {
-  return credits.map((credit) => `${credit.muscleId}:${credit.milli}`).join(",");
+  return credits.map((credit) => `${credit.muscleId}:${String(credit.milli)}`).join(",");
 }
 
 function normalizeCredits(credits: readonly RpCredit[]): readonly RpCredit[] {
@@ -615,8 +615,8 @@ function textFromHundredths(hundredths: number): string {
   const whole = Math.trunc(hundredths / 100);
   const frac = hundredths % 100;
   if (frac === 0) return String(whole);
-  if (frac % 10 === 0) return `${whole}.${frac / 10}`;
-  return `${whole}.${String(frac).padStart(2, "0")}`;
+  if (frac % 10 === 0) return `${String(whole)}.${String(frac / 10)}`;
+  return `${String(whole)}.${String(frac).padStart(2, "0")}`;
 }
 
 function stampFor(recordedAt: number | null): { trainingDate: string; updatedAt: string } {
@@ -631,7 +631,7 @@ function calendarDay(now: Date): string {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return `${String(year)}-${month}-${day}`;
 }
 
 function parseLogs(value: readonly unknown[]): RpLog[] {

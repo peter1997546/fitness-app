@@ -28,7 +28,7 @@ void test("the six day sheet builds one board and a second build matches it", ()
   assert.deepEqual(second, first);
   assert.equal(first?.dayCount, 6);
   assert.deepEqual(
-    first?.days.map((dayPlan) => dayPlan.label),
+    first.days.map((dayPlan) => dayPlan.label),
     ["推 A", "拉 A", "腿 A", "推 B", "拉 B", "腿 B"],
   );
   assert.deepEqual(categoriesOf("push_a"), [
@@ -52,7 +52,7 @@ void test("the six day sheet builds one board and a second build matches it", ()
   ]);
   assert.deepEqual(setsOf("legs_a"), [2, 2, 3, 2, 2, 4]);
   assert.deepEqual(setsOf("legs_b"), [2, 2, 3, 2, 2, 4]);
-  const flat = first?.days[0]?.blocks[0];
+  const flat = first.days[0]?.blocks[0];
   const found = flat ? category(program, { categoryId: flat.categoryId }) : null;
   assert.deepEqual(flat?.reps, found?.reps);
 });

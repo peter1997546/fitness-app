@@ -165,10 +165,10 @@ function collect(node: unknown): string {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(collect).join("");
-  if (typeof node === "object" && node !== null && "children" in node) {
-    return collect((node).children);
+  if (typeof node === "object" && "children" in node) {
+    return collect(node.children);
   }
-  if (typeof node === "object" && node !== null && "props" in node) {
+  if (typeof node === "object" && "props" in node) {
     return collect((node as { props: { children?: unknown } }).props.children);
   }
   return "";

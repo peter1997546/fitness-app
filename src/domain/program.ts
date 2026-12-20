@@ -119,7 +119,7 @@ export function nextCountedId<T extends string>(
     const value = Number(digits);
     if (value > max) max = value;
   }
-  const next = `${prefix}_${max + 1}`;
+  const next = `${prefix}_${String(max + 1)}`;
   if (!guard(next)) throw new Error(prefix);
   return next;
 }
@@ -141,21 +141,37 @@ export function isWeekId(value: string): value is WeekId {
 }
 
 export function weekIdForDayCount(dayCount: DayCount): WeekId {
-  if (dayCount === 3) return "three_day";
-  if (dayCount === 4) return "four_day";
-  if (dayCount === 5) return "five_day";
-  if (dayCount === 6) return "six_day";
-  const unreachable: never = dayCount;
-  throw new Error(unreachable);
+  switch (dayCount) {
+    case 3:
+      return "three_day";
+    case 4:
+      return "four_day";
+    case 5:
+      return "five_day";
+    case 6:
+      return "six_day";
+    default: {
+      const unreachable: never = dayCount;
+      throw new Error(unreachable);
+    }
+  }
 }
 
 export function dayCountForWeek(weekId: WeekId): DayCount {
-  if (weekId === "three_day") return 3;
-  if (weekId === "four_day") return 4;
-  if (weekId === "five_day") return 5;
-  if (weekId === "six_day") return 6;
-  const unreachable: never = weekId;
-  throw new Error(unreachable);
+  switch (weekId) {
+    case "three_day":
+      return 3;
+    case "four_day":
+      return 4;
+    case "five_day":
+      return 5;
+    case "six_day":
+      return 6;
+    default: {
+      const unreachable: never = weekId;
+      throw new Error(unreachable);
+    }
+  }
 }
 
 function bad(message: string): never {

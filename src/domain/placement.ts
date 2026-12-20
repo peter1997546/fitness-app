@@ -36,12 +36,20 @@ function replaceDay(board: ManualBoard, dayIndex: number, day: Day): ManualBoard
 
 function weekFromDays(dayCount: DayCount, days: readonly Day[]): Week | null {
   if (days.length !== dayCount) return null;
-  if (dayCount === 3) return { id: "three_day", dayCount, days };
-  if (dayCount === 4) return { id: "four_day", dayCount, days };
-  if (dayCount === 5) return { id: "five_day", dayCount, days };
-  if (dayCount === 6) return { id: "six_day", dayCount, days };
-  const unreachable: never = dayCount;
-  throw new Error(unreachable);
+  switch (dayCount) {
+    case 3:
+      return { id: "three_day", dayCount, days };
+    case 4:
+      return { id: "four_day", dayCount, days };
+    case 5:
+      return { id: "five_day", dayCount, days };
+    case 6:
+      return { id: "six_day", dayCount, days };
+    default: {
+      const unreachable: never = dayCount;
+      throw new Error(unreachable);
+    }
+  }
 }
 
 function copyRange(range: Range): Range {

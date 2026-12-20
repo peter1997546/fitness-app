@@ -66,7 +66,7 @@ function bareWeek(dayCount: DayCount, blocksForDay: (index: number) => readonly 
 function blockIds(board: ManualBoard, dayIndex: number): readonly string[] {
   const day = board.days[dayIndex];
   if (!day) return [];
-  return day.blocks.map((block) => `${block.categoryId}:${block.sets}`);
+  return day.blocks.map((block) => `${block.categoryId}:${String(block.sets)}`);
 }
 
 function onlyId(board: ManualBoard, dayIndex: number, categoryId: CategoryId): BlockId {
@@ -119,9 +119,9 @@ void test("adding a category appends it at 3 sets, including the same category o
   assert.deepEqual(blockIds(otherDay, 2), []);
   const weekPlan = boardWeek(otherDay);
   assert.equal(weekPlan?.id, "three_day");
-  assert.equal(weekPlan?.dayCount, 3);
+  assert.equal(weekPlan.dayCount, 3);
   assert.deepEqual(
-    weekPlan?.days.map((day) => day.blocks.map((block) => `${block.categoryId}:${block.sets}`)),
+    weekPlan.days.map((day) => day.blocks.map((block) => `${block.categoryId}:${String(block.sets)}`)),
     [[`${flat}:3`, `${incline}:3`], [`${flat}:3`], []],
   );
 });
@@ -209,19 +209,19 @@ void test("editing one repeated block leaves the other block's reps and sets", (
   assert.equal(setBlockReps(board, { dayIndex: 0, blockId: second.id, reps: [6, 10] }), board);
   const widened = setBlockReps(board, { dayIndex: 0, blockId: second.id, reps: [8, 12] });
   assert.deepEqual(widened.days[0]?.blocks[0]?.reps, [6, 10]);
-  assert.deepEqual(widened.days[0]?.blocks[1]?.reps, [8, 12]);
+  assert.deepEqual(widened.days[0].blocks[1]?.reps, [8, 12]);
   assert.equal(setBlockReps(widened, { dayIndex: 0, blockId: blockNamed("block_9"), reps: [4, 6] }), widened);
   const stepped = stepSets(widened, { dayIndex: 0, blockId: second.id, direction: 1 });
   assert.equal(stepped.days[0]?.blocks[0]?.sets, 3);
-  assert.deepEqual(stepped.days[0]?.blocks[0]?.reps, [6, 10]);
-  assert.equal(stepped.days[0]?.blocks[1]?.sets, 4);
+  assert.deepEqual(stepped.days[0].blocks[0].reps, [6, 10]);
+  assert.equal(stepped.days[0].blocks[1]?.sets, 4);
   const shifted = shiftCategory(stepped, { dayIndex: 0, blockId: second.id, direction: -1 });
   assert.equal(shifted.days[0]?.blocks[0]?.id, second.id);
-  assert.deepEqual(shifted.days[0]?.blocks[0]?.reps, [8, 12]);
-  assert.equal(shifted.days[0]?.blocks[0]?.sets, 4);
-  assert.equal(shifted.days[0]?.blocks[1]?.id, first.id);
-  assert.deepEqual(shifted.days[0]?.blocks[1]?.reps, [6, 10]);
-  assert.equal(shifted.days[0]?.blocks[1]?.sets, 3);
+  assert.deepEqual(shifted.days[0].blocks[0].reps, [8, 12]);
+  assert.equal(shifted.days[0].blocks[0].sets, 4);
+  assert.equal(shifted.days[0].blocks[1]?.id, first.id);
+  assert.deepEqual(shifted.days[0].blocks[1].reps, [6, 10]);
+  assert.equal(shifted.days[0].blocks[1].sets, 3);
   const removed = removeCategory(shifted, { dayIndex: 0, blockId: second.id });
   assert.deepEqual(
     removed.days[0]?.blocks.map((block) => ({ id: block.id, sets: block.sets, reps: [...block.reps] })),

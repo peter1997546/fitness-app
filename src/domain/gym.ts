@@ -52,12 +52,13 @@ export function renameGym(state: AppState, input: { gymId: GymId; name: string }
 
 export function removeGym(state: AppState, input: { gymId: GymId }): RemoveGymResult {
   if (!state.gyms.some((item) => item.id === input.gymId)) return { ok: false, reason: "unknown_gym" };
-  let membershipChanged = false;
-  const movements = state.movements.map((item) => {
-    if (!item.gymIds.includes(input.gymId)) return item;
-    membershipChanged = true;
-    return { ...item, gymIds: item.gymIds.filter((id) => id !== input.gymId) };
-  });
+  const membershipChanged = state.movements.some((item) => item.gymIds.includes(input.gymId));
+  const movements = membershipChanged
+    ? state.movements.map((item) => {
+        if (!item.gymIds.includes(input.gymId)) return item;
+        return { ...item, gymIds: item.gymIds.filter((id) => id !== input.gymId) };
+      })
+    : state.movements;
   return {
     ok: true,
     state: {
@@ -200,30 +201,32 @@ export function ranksDroppingMovement(
   ranks: readonly CategoryRank[],
   movementId: MovementId,
 ): readonly CategoryRank[] {
-  let changed = false;
-  const next = ranks.flatMap((rank) => {
+  if (!ranks.some((rank) => rank.movementIds.includes(movementId))) return ranks;
+  return ranks.flatMap((rank) => {
     if (!rank.movementIds.includes(movementId)) return [rank];
-    changed = true;
     const movementIds = rank.movementIds.filter((id) => id !== movementId);
     if (movementIds.length === 0) return [];
     return [{ ...rank, movementIds }];
   });
-  return changed ? next : ranks;
 }
 
 function ranksAfterLeave(
   ranks: readonly CategoryRank[],
   input: { gymId: GymId; movementId: MovementId },
 ): readonly CategoryRank[] {
-  let changed = false;
-  const next = ranks.flatMap((rank) => {
+  if (
+    !ranks.some(
+      (rank) => rank.gymId === input.gymId && rank.movementIds.includes(input.movementId),
+    )
+  ) {
+    return ranks;
+  }
+  return ranks.flatMap((rank) => {
     if (rank.gymId !== input.gymId || !rank.movementIds.includes(input.movementId)) return [rank];
-    changed = true;
     const movementIds = rank.movementIds.filter((id) => id !== input.movementId);
     if (movementIds.length === 0) return [];
     return [{ ...rank, movementIds }];
   });
-  return changed ? next : ranks;
 }
 
 function membersOf(state: AppState, gymId: GymId, categoryId: CategoryId): readonly Movement[] {

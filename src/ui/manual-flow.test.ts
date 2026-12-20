@@ -76,11 +76,9 @@ void test("a missing seed opens days, and a readable week opens the board", () =
   assert.equal(showForward(opened), true);
   const review = forward(program, opened);
   assert.equal(review?.kind, "review");
-  if (review?.kind !== "review") return;
   assert.deepEqual(review.week, designedWeek(3));
   const back = retreat(review);
   assert.equal(back?.kind, "board");
-  if (back?.kind !== "board") return;
   assert.equal(back.dayIndex, 0);
   assert.equal(back.fromDays, false);
 });
@@ -98,15 +96,12 @@ void test("confirming days keeps the stored board only when the count matches", 
   );
   const days = changeDays(board);
   assert.equal(days.kind, "days");
-  if (days.kind !== "days") return;
   assert.equal(days.dayCount, 3);
   const kept = forward(program, days);
   assert.equal(kept?.kind, "board");
-  if (kept?.kind !== "board") return;
   assert.deepEqual(kept.board.days, board.board.days);
   const emptied = forward(program, chooseDayCount(days, 4));
   assert.equal(emptied?.kind, "board");
-  if (emptied?.kind !== "board") return;
   assert.equal(emptied.board.dayCount, 4);
   assert.deepEqual(
     emptied.board.days.map((day) => day.blocks.length),
@@ -114,10 +109,8 @@ void test("confirming days keeps the stored board only when the count matches", 
   );
   const back = retreat(board);
   assert.equal(back?.kind, "days");
-  if (back?.kind !== "days") return;
   const returned = retreat(back);
   assert.equal(returned?.kind, "board");
-  if (returned?.kind !== "board") return;
   assert.equal(returned.dayIndex, 0);
   assert.equal(returned.fromDays, true);
   assert.deepEqual(returned.board.days, board.board.days);
@@ -132,14 +125,12 @@ void test("placing an offered category stays on that region and a foreign catego
   assert.equal(regions.kind, "region");
   const chest = openCategories(program, regions, regionIdForCategory(program, categoryNamed("chest_horizontal")));
   assert.equal(chest.kind, "category");
-  if (chest.kind !== "category") return;
   assert.equal(placeCategory(program, chest, categoryNamed("quad_squat")), chest);
   const placed = placeCategory(program, chest, categoryNamed("chest_horizontal"));
   assert.equal(placed.kind, "category");
-  if (placed.kind !== "category") return;
   assert.equal(placed.regionId, "chest");
   assert.deepEqual(
-    placed.board.days[1]?.blocks.map((block) => `${block.categoryId}:${block.sets}`),
+    placed.board.days[1]?.blocks.map((block) => `${block.categoryId}:${String(block.sets)}`),
     ["chest_horizontal:3"],
   );
   assert.equal(
@@ -148,12 +139,10 @@ void test("placing an offered category stays on that region and a foreign catego
   );
   const repeated = placeCategory(program, placed, categoryNamed("chest_horizontal"));
   assert.equal(repeated.kind, "category");
-  if (repeated.kind !== "category") return;
   assert.equal(repeated.board.days[1]?.blocks.length, 2);
   const region = retreat(repeated);
   const again = region && retreat(region);
   assert.equal(again?.kind, "board");
-  if (again?.kind !== "board") return;
   assert.equal(again.dayIndex, 1);
   assert.equal(again.board.days[1]?.blocks.length, 2);
   assert.equal(showForward(again), true);
@@ -234,7 +223,6 @@ void test("a day that already holds every category still offers every region", (
   );
   const chest = openCategories(program, openRegions(step), regionIdForCategory(program, categoryNamed("chest_horizontal")));
   assert.equal(chest.kind, "category");
-  if (chest.kind !== "category") return;
   assert.equal(
     offeredCategories(program, chest.board, chest.dayIndex, chest.regionId).some((item) => item.id === "chest_horizontal"),
     true,
@@ -255,7 +243,6 @@ void test("a stored board opens on day one and back leaves the screen", () => {
   const board = addCategory(program, emptyBoard(program, 6), { dayIndex: 0, categoryId: chest.id });
   const step = stepForDraft(board);
   assert.equal(step.kind, "board");
-  if (step.kind !== "board") return;
   assert.equal(step.dayIndex, 0);
   assert.equal(step.fromDays, false);
   assert.equal(retreat(step), null);

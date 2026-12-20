@@ -112,7 +112,7 @@ export default function ImportRp() {
         ...applied.gymsSkipped.map((item) => `健身房名稱不讀入：${item.name}`),
         ...missedPhotos.map((fileName) => `照片沒讀入：${fileName}`),
       ];
-      const nextSummary = `讀入 ${applied.movementCount} 個動作、${applied.gymCount} 間健身房、${applied.logCount} 筆紀錄。略過 ${nextLines.length} 個。`;
+      const nextSummary = `讀入 ${String(applied.movementCount)} 個動作、${String(applied.gymCount)} 間健身房、${String(applied.logCount)} 筆紀錄。略過 ${String(nextLines.length)} 個。`;
       setSummary(nextSummary);
       setLines(nextLines);
       setNotice(importNotice({ failed: null, summary: nextSummary, lines: nextLines }));
@@ -132,7 +132,7 @@ export default function ImportRp() {
           <PrimaryButton label="選擇備份" onPress={() => void pick()} />
           {summary ? <Text role="body">{summary}</Text> : null}
           {lines.map((line, index) => (
-            <Text key={`${index}:${line}`} role="body">
+            <Text key={`${String(index)}:${line}`} role="body">
               {line}
             </Text>
           ))}
@@ -161,7 +161,7 @@ export default function ImportRp() {
                 {notice.body}
               </Text>
             </ScrollView>
-            <PrimaryButton label="知道了" testID="rp-import-notice-dismiss" onPress={() => setNotice(null)} />
+            <PrimaryButton label="知道了" testID="rp-import-notice-dismiss" onPress={() => { setNotice(null); }} />
           </Surface>
         </View>
       ) : null}

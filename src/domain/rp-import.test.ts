@@ -100,8 +100,8 @@ void test("chest horizontal_press lands on chest_horizontal even with front_delt
   );
   const movement = movementFor(planned.state, "press");
   assert.equal(movement?.categoryId, "chest_horizontal");
-  assert.equal(movement?.name, "自訂平推");
-  assert.deepEqual(movement?.photoIds, []);
+  assert.equal(movement.name, "自訂平推");
+  assert.deepEqual(movement.photoIds, []);
   assert.equal(planned.state.movements.length, before.movements.length + 1);
   assert.equal(planned.skipped.length, 0);
 });
@@ -286,7 +286,7 @@ void test("running the plan twice does not add a second movement or a second lin
   );
   const movement = movementFor(shifted.state, "press");
   assert.equal(movement?.name, "自訂平推");
-  assert.equal(movement?.categoryId, "chest_horizontal");
+  assert.equal(movement.categoryId, "chest_horizontal");
   assert.equal(shifted.state.movements.length, first.state.movements.length);
   assert.equal(shifted.state.rpLinks.length, 1);
 });
@@ -415,8 +415,8 @@ void test("a new membership is appended to an existing rank", () => {
   )?.movementIds;
   const created = movementFor(planned.state, "press");
   assert.deepEqual(afterIds?.slice(0, beforeIds.length), [...beforeIds]);
-  assert.equal(afterIds?.at(-1), created?.id);
-  assert.equal(afterIds?.length, beforeIds.length + 1);
+  assert.equal(afterIds.at(-1), created?.id);
+  assert.equal(afterIds.length, beforeIds.length + 1);
 });
 
 void test("photo names stay in sort order and an existing photo list is left empty", () => {
@@ -441,7 +441,6 @@ void test("photo names stay in sort order and an existing photo list is left emp
   const movement = movementFor(first.state, "press");
   assert.deepEqual(movement?.photoIds, []);
   assert.deepEqual(first.photos[0]?.fileNames, ["first.jpg", "second.jpg"]);
-  if (!movement) throw new Error("movement");
   const drafted = addPhoto(first.state, { movementId: movement.id });
   if (!drafted.ok) throw new Error(drafted.reason);
   const second = planRpImport(program, drafted.state, manifest);
@@ -537,7 +536,7 @@ void test("an abs exercise with a null category and abs 1000 lands on 腹", () =
     { name: "有分類的腹", reason: "unmapped" },
   ]);
   assert.equal(movement?.name, "捲腹");
-  assert.equal(movement?.categoryId, "abs_isolation");
+  assert.equal(movement.categoryId, "abs_isolation");
   assert.equal(planned.state.movements.length, before.movements.length + 1);
   assert.equal(planned.state.rpLinks.length, 1);
 });
@@ -550,8 +549,8 @@ void test("a missing exercise does not null the manifest", () => {
     ]),
   );
   assert.equal(manifest?.format, 1);
-  assert.equal(manifest?.exercises.length, 1);
-  assert.equal(manifest?.exercises[0]?.id, "press");
+  assert.equal(manifest.exercises.length, 1);
+  assert.equal(manifest.exercises[0]?.id, "press");
 });
 
 void test("format other than 1 returns null", () => {
@@ -578,7 +577,7 @@ function localDay(ms: number): string {
   const date = new Date(ms);
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
+  return `${String(date.getFullYear())}-${month}-${day}`;
 }
 
 void test("a kg log becomes that movement's latest session", () => {
@@ -614,12 +613,12 @@ void test("a kg log becomes that movement's latest session", () => {
   });
   const visit = planned.state.visits[0];
   assert.equal(visit?.id, "visit_1");
-  assert.equal(visit?.rpLogId, "9");
-  assert.equal(visit?.planId, "plan_legacy_six_day");
-  assert.equal(visit?.weekId, "six_day");
-  assert.equal(visit?.dayId, "rp_log");
-  assert.equal(visit?.updatedAt, new Date(recordedAt).toISOString());
-  assert.deepEqual(visit?.slots[0]?.rows, [
+  assert.equal(visit.rpLogId, "9");
+  assert.equal(visit.planId, "plan_legacy_six_day");
+  assert.equal(visit.weekId, "six_day");
+  assert.equal(visit.dayId, "rp_log");
+  assert.equal(visit.updatedAt, new Date(recordedAt).toISOString());
+  assert.deepEqual(visit.slots[0]?.rows, [
     { weight: "80", reps: "8" },
     { weight: "80.5", reps: "6" },
     { weight: "80.1", reps: "5" },
@@ -686,7 +685,7 @@ void test("an undated log exposes 1970-01-01 and reads as previously recorded", 
   if (!movement) throw new Error("movement");
   const progress = movementProgress(planned.state, movement.id);
   assert.equal(progress?.trainingDate, "1970-01-01");
-  assert.equal(formatTrainingDate(progress?.trainingDate ?? ""), "先前記下的");
+  assert.equal(formatTrainingDate(progress.trainingDate), "先前記下的");
   assert.equal(planned.state.visits[0]?.updatedAt, "1970-01-01T00:00:00.000Z");
 });
 
@@ -876,7 +875,7 @@ void test("two stored visits that share one rp log id keep the first", () => {
   const parsed = parseSnapshot(stored, program);
   assert.equal(parsed.visits.length, 1);
   assert.equal(parsed.visits[0]?.id, "visit_1");
-  assert.equal(parsed.visits[0]?.rpLogId, "2");
+  assert.equal(parsed.visits[0].rpLogId, "2");
 });
 
 void test("findVisit for an adopted day does not return the history visit", () => {
@@ -918,7 +917,7 @@ void test("findVisit for an adopted day does not return the history visit", () =
   assert.equal(findVisit(planned.state, { dayId: upper.id, today: localDay(recordedAt) }), null);
   assert.equal(findVisit(planned.state, { dayId: upper.id, today: "2026-12-04" })?.id, opened.visitId);
   const blockIds = week.days.flatMap((day) => day.blocks.map((block) => block.id));
-  const historyBlockId = history?.slots[0]?.blockId;
+  const historyBlockId = history.slots[0]?.blockId;
   if (!historyBlockId) throw new Error("history block");
   assert.equal(blockIds.includes(historyBlockId), false);
 });

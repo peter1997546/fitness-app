@@ -132,8 +132,8 @@ void test("a slot row list of the wrong length is repaired", () => {
   firstSlot(short).rows = [{ weight: "11", reps: "4" }];
   const padded = parseSnapshot(short, program).visits[0]?.slots[0];
   assert.equal(padded?.rows.length, sets);
-  assert.deepEqual(padded?.rows[0], { weight: "11", reps: "4" });
-  assert.ok(padded?.rows.slice(1).every((row) => row.weight === "" && row.reps === ""));
+  assert.deepEqual(padded.rows[0], { weight: "11", reps: "4" });
+  assert.ok(padded.rows.slice(1).every((row) => row.weight === "" && row.reps === ""));
 
   const weights = ["11", "10", "9", "8", "7", "6", "5", "4", "3", "2"];
   const long = jsonOf(loggedUpper(initialState(program)));
@@ -156,7 +156,7 @@ void test("a missing movement or the wrong category clears the rows", () => {
   ];
   const cleared = parseSnapshot(raw, program).visits[0]?.slots[0];
   assert.equal(cleared?.movementId, null);
-  assert.deepEqual(cleared?.rows, [
+  assert.deepEqual(cleared.rows, [
     { weight: "", reps: "" },
     { weight: "", reps: "" },
     { weight: "", reps: "" },
@@ -168,7 +168,7 @@ void test("a missing movement or the wrong category clears the rows", () => {
   firstSlot(mismatched).movementId = curl.id;
   const reset = parseSnapshot(mismatched, program).visits[0]?.slots[0];
   assert.equal(reset?.movementId, null);
-  assert.deepEqual(reset?.rows[0], { weight: "", reps: "" });
+  assert.deepEqual(reset.rows[0], { weight: "", reps: "" });
 });
 
 void test("unknown slots are dropped and missing slots come back empty", () => {
@@ -182,11 +182,11 @@ void test("unknown slots are dropped and missing slots come back empty", () => {
   visit.slots.push({ categoryId: "not_a_real_slot", movementId: null, rows: [] });
   const parsed = parseSnapshot(raw, program).visits[0];
   assert.equal(parsed?.slots.length, upper.blocks.length);
-  const restored = parsed?.slots.find((item) => item.categoryId === removed.categoryId);
+  const restored = parsed.slots.find((item) => item.categoryId === removed.categoryId);
   assert.equal(restored?.movementId, null);
-  assert.equal(restored?.rows.every((row) => row.weight === "" && row.reps === ""), true);
+  assert.equal(restored.rows.every((row) => row.weight === "" && row.reps === ""), true);
   assert.equal(
-    parsed?.slots.some((item) => item.categoryId === "not_a_real_slot"),
+    parsed.slots.some((item) => item.categoryId === "not_a_real_slot"),
     false,
   );
 });
@@ -251,7 +251,7 @@ void test("brief fields do not replace the stored week", () => {
   plan.maintain = ["calves"];
   const parsed = parseSnapshot(raw, program);
   assert.equal(parsed.plan?.week.id, "four_day");
-  assert.deepEqual(parsed.plan?.week, state.plan?.week);
+  assert.deepEqual(parsed.plan.week, state.plan?.week);
 });
 
 void test("an invalid stored week drops the plan and keeps movements", () => {
@@ -407,7 +407,7 @@ void test("a bad library entry is skipped and a changed active week realigns the
   activeDay.blocks[0].sets = 4;
   const parsed = parseSnapshot(aligned, program);
   assert.equal(parsed.library[0]?.name, "手排");
-  assert.equal(parsed.library[0]?.week.days[0]?.blocks[0]?.sets, 4);
+  assert.equal(parsed.library[0].week.days[0]?.blocks[0]?.sets, 4);
   assert.equal(parsed.plan?.week.days[0]?.blocks[0]?.sets, 4);
   const libraryWeek = raw.library[0].week;
   if (!isRecord(libraryWeek) || !isUnknownList(libraryWeek.days)) throw new Error("library week");
@@ -477,7 +477,7 @@ void test("a version 3 designed week maps old slots and drops calves", () => {
   assert.deepEqual(parsed.plan?.week.days[0]?.blocks, [
     { id: "block_1", categoryId: "chest_horizontal", sets: 6, reps: [6, 10] },
   ]);
-  assert.deepEqual(parsed.plan?.week.days[1]?.blocks, [
+  assert.deepEqual(parsed.plan.week.days[1]?.blocks, [
     { id: "block_2", categoryId: "glute_compound", sets: 4, reps: [6, 10] },
   ]);
   assert.equal(parsed.movements.find((item) => item.id === "barbell_bench")?.categoryId, "chest_horizontal");
@@ -667,9 +667,9 @@ void test("a stored block without an id or reps loads a stable id and the catego
   );
   const written = storedBlocks(jsonOf(once));
   assert.equal(written[0]?.id, "block_5");
-  assert.deepEqual(written[0]?.reps, [6, 10]);
+  assert.deepEqual(written[0].reps, [6, 10]);
   assert.equal(written[1]?.id, "block_4");
-  assert.deepEqual(written[1]?.reps, [6, 10]);
+  assert.deepEqual(written[1].reps, [6, 10]);
   assert.deepEqual(parseSnapshot(jsonOf(once), program).plan?.week, once.plan?.week);
 });
 

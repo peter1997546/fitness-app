@@ -23,7 +23,7 @@ function sleep(ms) {
 }
 
 function stripAnsi(value) {
-  return value.replace(/\u001b\[[0-9;]*m/g, "");
+  return value.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
 }
 
 function readJson(file) {
@@ -141,7 +141,7 @@ function listeningPids(port) {
       continue;
     }
     for (const fd of fds) {
-      let link = "";
+      let link;
       try {
         link = fs.readlinkSync(`/proc/${entry}/fd/${fd}`);
       } catch {
@@ -158,7 +158,7 @@ function pidsWithArg(needle) {
   const pids = [];
   for (const entry of fs.readdirSync("/proc")) {
     if (!/^\d+$/.test(entry)) continue;
-    let cmdline = "";
+    let cmdline;
     try {
       cmdline = fs.readFileSync(`/proc/${entry}/cmdline`);
     } catch {
@@ -204,28 +204,6 @@ async function waitForExit(pid) {
     } catch {
       return;
     }
-  }
-}
-
-async function withLock(home, fn) {
-  const lockPath = path.join(home, "drive.lock");
-  const start = Date.now();
-  let fd;
-  while (true) {
-    try {
-      fd = fs.openSync(lockPath, "wx");
-      break;
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      if (Date.now() - start > 120000) fail(`Timed out waiting for ${lockPath}. Another drive is still running.`);
-      await sleep(200);
-    }
-  }
-  try {
-    return await fn();
-  } finally {
-    fs.closeSync(fd);
-    fs.rmSync(lockPath, { force: true });
   }
 }
 
@@ -780,7 +758,7 @@ async function commandDoctor() {
   const owned = [...listeners].some((pid) => tree.has(pid));
   mark("portOwned", owned);
   if (!owned) ok = false;
-  let httpStatus = "down";
+  let httpStatus;
   try {
     const response = await fetch(session.url);
     httpStatus = String(response.status);

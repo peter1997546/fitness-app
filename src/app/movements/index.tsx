@@ -26,8 +26,8 @@ export default function Movements() {
     return (
       <MovementDraft
         categoryId={categoryId}
-        onCancel={() => setStep({ kind: "detail", categoryId })}
-        onDone={() => setStep({ kind: "detail", categoryId })}
+        onCancel={() => { setStep({ kind: "detail", categoryId }); }}
+        onDone={() => { setStep({ kind: "detail", categoryId }); }}
       />
     );
   }
@@ -114,13 +114,12 @@ export default function Movements() {
           <PeerCell>
             <BorderButton
               label="編輯"
-              onPress={() =>
-                router.push({ pathname: "/movements/[movementId]", params: { movementId: movement.id } })
+              onPress={() => { router.push({ pathname: "/movements/[movementId]", params: { movementId: movement.id } }); }
               }
             />
           </PeerCell>
           <PeerCell>
-            <BorderButton label="移除" onPress={() => onRemove(movement.id)} />
+            <BorderButton label="移除" onPress={() => { onRemove(movement.id); }} />
           </PeerCell>
         </PeerRow>
         {blocked === movement.id ? <Text role="body">已有紀錄，不能移除</Text> : null}
@@ -132,17 +131,17 @@ export default function Movements() {
     step.kind === "detail" ? (
       <PrimaryButton
         label="加入動作"
-        onPress={() => setStep({ kind: "compose", categoryId: step.categoryId })}
+        onPress={() => { setStep({ kind: "compose", categoryId: step.categoryId }); }}
       />
     ) : undefined;
 
   return (
-    <Screen back={prior ? () => setStep(prior) : true} dock={dock}>
+    <Screen back={prior ? () => { setStep(prior); } : true} dock={dock}>
       <Text role="largeTitle">{titleFor(step, program)}</Text>
       {step.kind === "region" ? (
         <FillBoard>
           {catalogRegions(program).map((region) => (
-            <Surface key={region.id} fill onPress={() => setStep({ kind: "category", regionId: region.id })}>
+            <Surface key={region.id} fill onPress={() => { setStep({ kind: "category", regionId: region.id }); }}>
               <Text role="title">{region.label}</Text>
             </Surface>
           ))}
@@ -152,7 +151,7 @@ export default function Movements() {
         <PeerRow>
           {categoriesIn(program, step.regionId).map((category) => (
             <PeerCell key={category.id}>
-              <Surface onPress={() => setStep({ kind: "detail", categoryId: category.id })}>
+              <Surface onPress={() => { setStep({ kind: "detail", categoryId: category.id }); }}>
                 <Text role="title">{category.label}</Text>
               </Surface>
             </PeerCell>
@@ -167,7 +166,7 @@ export default function Movements() {
               <Choice
                 label={gym.name}
                 selected={gym.id === rankedGym.id}
-                onPress={() => setPickedGymId(gym.id)}
+                onPress={() => { setPickedGymId(gym.id); }}
                 accessibilityLabel={gym.name}
                 testID={`library-gym-${gym.id}`}
               />

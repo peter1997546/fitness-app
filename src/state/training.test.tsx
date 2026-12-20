@@ -12,7 +12,7 @@ function Probe() {
   const training = useTraining();
   return createElement(Text, {
     role: "body",
-    children: `${training.state.plan ? "planned" : "empty"}:${training.clean ? "clean" : "dirty"}:${training.state.gyms.length}`,
+    children: `${training.state.plan ? "planned" : "empty"}:${training.clean ? "clean" : "dirty"}:${String(training.state.gyms.length)}`,
   });
 }
 
@@ -34,7 +34,7 @@ void test("saved mutations persist and visit edits stay dirty until save", async
   let api: ReturnType<typeof useTraining> | null = null;
   function Grab() {
     api = useTraining();
-    return createElement(Text, { role: "body", children: api?.clean ? "clean" : "dirty" });
+    return createElement(Text, { role: "body", children: api.clean ? "clean" : "dirty" });
   }
   const tree = await renderApp(createElement(Grab));
   function live() {
@@ -88,9 +88,10 @@ void test("saved mutations persist and visit edits stay dirty until save", async
   await flushUpdates();
   let savedPlanId = "";
   act(() => {
-    const saved = live().savePlan({ name: "課表甲", overwrite: false, plan: { week: live().state.plan!.week } });
+    const plan = live().state.plan;
+    assert.ok(plan);
+    const saved = live().savePlan({ name: "課表甲", overwrite: false, plan: { week: plan.week } });
     assert.equal(saved.ok, true);
-    if (!saved.ok) throw new Error("save");
     savedPlanId = saved.planId;
     live().renameSavedPlan({ planId: saved.planId, name: "課表乙" });
     live().loadPlan({ planId: saved.planId, replace: true });
@@ -108,8 +109,10 @@ void test("saved mutations persist and visit edits stay dirty until save", async
   act(() => {
     const added = live().addMovement({ categoryId: movement.categoryId, name: "坐姿下拉", gymId: null });
     assert.equal(added.ok, true);
-    if (added.ok) live().removeMovement({ movementId: added.movementId });
-    live().adoptPlan({ week: live().state.plan!.week });
+    live().removeMovement({ movementId: added.movementId });
+    const adopted = live().state.plan;
+    assert.ok(adopted);
+    live().adoptPlan({ week: adopted.week });
   });
   await flushUpdates();
   assert.equal(textOf(tree), "clean");

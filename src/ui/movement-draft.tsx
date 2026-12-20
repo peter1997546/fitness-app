@@ -62,7 +62,7 @@ export function MovementDraft({
       const sourceUri = picked.assets[0]?.uri;
       if (!sourceUri) return;
       photoCount.current += 1;
-      const key = `staged-${photoCount.current}`;
+      const key = `staged-${String(photoCount.current)}`;
       setPhotos((current) => [...current, { key, uri: sourceUri, photoId: null }]);
     } finally {
       picking.current = false;
@@ -150,7 +150,7 @@ export function MovementDraft({
       {state.gyms.length === 0 ? (
         <Stack gap="sm">
           <Text role="body">還沒有健身房</Text>
-          <BorderButton label="新增健身房" onPress={() => router.push({ pathname: "/gyms" })} />
+          <BorderButton label="新增健身房" onPress={() => { router.push({ pathname: "/gyms" }); }} />
         </Stack>
       ) : (
         <PeerRow>
@@ -159,7 +159,7 @@ export function MovementDraft({
               <Choice
                 label={gym.name}
                 selected={gymIds.includes(gym.id)}
-                onPress={() => toggleGym(gym.id)}
+                onPress={() => { toggleGym(gym.id); }}
                 accessibilityLabel={gym.name}
               />
             </PeerCell>

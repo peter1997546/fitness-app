@@ -20,8 +20,8 @@ void test("a skipped name opens a popup that names the miss", () => {
     lines: ["空白 沒有名稱"],
   });
   assert.equal(notice?.title, "讀入沒有完成");
-  assert.match(notice?.body ?? "", /沒有名稱/);
-  assert.match(notice?.body ?? "", /略過 1 個/);
+  assert.match(notice.body, /沒有名稱/);
+  assert.match(notice.body, /略過 1 個/);
 });
 
 void test("a file that cannot be read says the read failed", () => {

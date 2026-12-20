@@ -166,8 +166,8 @@ void test("openVisit reuses the same day and date", () => {
   if (!created) throw new Error("visit");
   assert.equal(created.slots.length, upper.blocks.length);
   assert.equal(created.slots[0]?.movementId, null);
-  assert.equal(created.slots[0]?.rows.length, upper.blocks[0]?.sets);
-  assert.deepEqual(created.slots[0]?.rows[0], { weight: "", reps: "" });
+  assert.equal(created.slots[0].rows.length, upper.blocks[0]?.sets);
+  assert.deepEqual(created.slots[0].rows[0], { weight: "", reps: "" });
 });
 
 void test("withinSession keeps a gap of one hour and rejects a millisecond more or a backward gap", () => {
@@ -204,9 +204,9 @@ void test("openVisit starts a new visit when the same plan day is already filled
   assert.equal(again.state.visits.find((item) => item.id === opened.visitId)?.updatedAt, "2026-12-04T08:00:00.000Z");
   const created = again.state.visits.find((item) => item.id === again.visitId);
   assert.equal(created?.trainingDate, "2026-12-04");
-  assert.equal(created?.updatedAt, later);
-  assert.equal(created?.slots[0]?.movementId, null);
-  assert.deepEqual(created?.slots[0]?.rows[0], { weight: "", reps: "" });
+  assert.equal(created.updatedAt, later);
+  assert.equal(created.slots[0]?.movementId, null);
+  assert.deepEqual(created.slots[0].rows[0], { weight: "", reps: "" });
 });
 
 void test("openVisit reuses one blank visit and refreshes updatedAt after an hour", () => {
@@ -223,9 +223,9 @@ void test("openVisit reuses one blank visit and refreshes updatedAt after an hou
   assert.equal(second.visitId, first.visitId);
   assert.equal(second.state.visits.length, 1);
   assert.equal(second.state.visits[0]?.updatedAt, later);
-  assert.equal(second.state.visits[0]?.trainingDate, "2026-12-04");
+  assert.equal(second.state.visits[0].trainingDate, "2026-12-04");
   assert.equal(
-    second.state.visits[0]?.slots.every((slot) => slot.movementId === null),
+    second.state.visits[0].slots.every((slot) => slot.movementId === null),
     true,
   );
 });
@@ -246,14 +246,14 @@ void test("markSavedVisits overwrites one visit inside the hour and keeps the la
   const firstSaved = markSavedVisits(opened.state, editing, "2026-12-04T08:10:00.000Z");
   assert.equal(firstSaved.visits.length, 1);
   assert.equal(firstSaved.visits[0]?.id, opened.visitId);
-  assert.equal(firstSaved.visits[0]?.updatedAt, "2026-12-04T08:10:00.000Z");
+  assert.equal(firstSaved.visits[0].updatedAt, "2026-12-04T08:10:00.000Z");
   assert.deepEqual(rowsOf(firstSaved, opened.visitId)[0], { weight: "40", reps: "8" });
   const again = editSet(firstSaved, { visitId: opened.visitId, blockId, index: 0, weight: "50", reps: "6" });
   const secondSaved = markSavedVisits(firstSaved, again, "2026-12-04T08:40:00.000Z");
   assert.equal(secondSaved.visits.length, 1);
   assert.equal(secondSaved.visits[0]?.id, opened.visitId);
-  assert.equal(secondSaved.visits[0]?.updatedAt, "2026-12-04T08:40:00.000Z");
-  assert.equal(secondSaved.visits[0]?.trainingDate, "2026-12-04");
+  assert.equal(secondSaved.visits[0].updatedAt, "2026-12-04T08:40:00.000Z");
+  assert.equal(secondSaved.visits[0].trainingDate, "2026-12-04");
   assert.deepEqual(rowsOf(secondSaved, opened.visitId)[0], { weight: "50", reps: "6" });
   assert.equal(markSavedVisits(secondSaved, secondSaved, "2026-12-04T08:50:00.000Z"), secondSaved);
 });
@@ -275,8 +275,8 @@ void test("markSavedVisits stamps a first save and does not archive it", () => {
   const saved = markSavedVisits(planned, editing, "2026-12-04T12:00:00.000Z");
   assert.equal(saved.visits.length, 1);
   assert.equal(saved.visits[0]?.id, opened.visitId);
-  assert.equal(saved.visits[0]?.updatedAt, "2026-12-04T12:00:00.000Z");
-  assert.equal(saved.visits[0]?.trainingDate, "2026-12-04");
+  assert.equal(saved.visits[0].updatedAt, "2026-12-04T12:00:00.000Z");
+  assert.equal(saved.visits[0].trainingDate, "2026-12-04");
   assert.deepEqual(rowsOf(saved, opened.visitId)[0], { weight: "40", reps: "8" });
 });
 
@@ -916,10 +916,10 @@ void test("addMovement stays on that category", () => {
   assert.equal(added.movementId, "user_1");
   const created = added.state.movements.find((item) => item.id === added.movementId);
   assert.equal(created?.name, "我的下拉");
-  assert.equal(created?.bias, "match");
-  assert.equal(created?.categoryId, category.id);
-  assert.deepEqual(created?.gymIds, []);
-  assert.deepEqual(created?.photoIds, []);
+  assert.equal(created.bias, "match");
+  assert.equal(created.categoryId, category.id);
+  assert.deepEqual(created.gymIds, []);
+  assert.deepEqual(created.photoIds, []);
   assert.equal(
     added.state.movements.some((item) => item.id === added.movementId && item.categoryId === other.id),
     false,
@@ -1091,11 +1091,11 @@ void test("two blocks of one category keep their own reps and logged sets", () =
   board = shiftCategory(board, { dayIndex: 0, blockId: edited.id, direction: -1 });
   const moved = board.days[0]?.blocks ?? [];
   assert.equal(moved[0]?.id, edited.id);
-  assert.deepEqual(moved[0]?.reps, [8, 12]);
-  assert.equal(moved[0]?.sets, 4);
+  assert.deepEqual(moved[0].reps, [8, 12]);
+  assert.equal(moved[0].sets, 4);
   assert.equal(moved[1]?.id, kept.id);
-  assert.deepEqual(moved[1]?.reps, [6, 10]);
-  assert.equal(moved[1]?.sets, 3);
+  assert.deepEqual(moved[1].reps, [6, 10]);
+  assert.equal(moved[1].sets, 3);
   const weekPlan = boardWeek(board);
   if (!weekPlan) throw new Error("week");
   const dayId = weekPlan.days[0]?.id;
@@ -1198,7 +1198,7 @@ void test("save, load, and rename keep a plan", () => {
   const loaded = loadPlan(adoptPlan(overwritten.state, planFor(6)), { planId: overwritten.planId, replace: true });
   if (!loaded.ok) throw new Error(loaded.reason);
   assert.equal(loaded.state.plan?.id, overwritten.planId);
-  assert.equal(loaded.state.plan?.week.id, "four_day");
+  assert.equal(loaded.state.plan.week.id, "four_day");
   const renamed = renameSavedPlan(loaded.state, { planId: overwritten.planId, name: "新手排" });
   if (!renamed.ok) throw new Error(renamed.reason);
   assert.equal(renamed.state.library[0]?.name, "新手排");
@@ -1395,8 +1395,8 @@ void test("recentSessions returns the newest ten and drops another day, plan, or
   );
   assert.equal(sessions.length, 10);
   assert.equal(sessions[0]?.movementId, lat.id);
-  assert.deepEqual(sessions[0]?.sets, [{ index: 0, weight: 50, reps: 8 }]);
-  assert.equal(sessions[0]?.trainingDate, "2026-12-04");
+  assert.deepEqual(sessions[0].sets, [{ index: 0, weight: 50, reps: 8 }]);
+  assert.equal(sessions[0].trainingDate, "2026-12-04");
   assert.equal(
     sessions.some((session) => session.visitId === current.visitId || session.visitId === unfinished.visitId),
     false,
@@ -1508,14 +1508,14 @@ void test("recentSessions keeps only the selected movement on that block", () =>
   });
   assert.equal(pullupSessions.length, 1);
   assert.equal(pullupSessions[0]?.visitId, opened.visitId);
-  assert.equal(pullupSessions[0]?.movementId, pullup.id);
-  assert.deepEqual(pullupSessions[0]?.sets, [{ index: 0, weight: 10, reps: 5 }]);
-  assert.equal(pullupSessions[0]?.updatedAt, later);
+  assert.equal(pullupSessions[0].movementId, pullup.id);
+  assert.deepEqual(pullupSessions[0].sets, [{ index: 0, weight: 10, reps: 5 }]);
+  assert.equal(pullupSessions[0].updatedAt, later);
   assert.equal(latSessions.length, 1);
   assert.equal(latSessions[0]?.movementId, lat.id);
-  assert.deepEqual(latSessions[0]?.sets, [{ index: 0, weight: 80, reps: 8 }]);
-  assert.notEqual(latSessions[0]?.visitId, opened.visitId);
-  assert.equal(latSessions[0]?.updatedAt, "2026-12-04T08:00:00.000Z");
+  assert.deepEqual(latSessions[0].sets, [{ index: 0, weight: 80, reps: 8 }]);
+  assert.notEqual(latSessions[0].visitId, opened.visitId);
+  assert.equal(latSessions[0].updatedAt, "2026-12-04T08:00:00.000Z");
 });
 
 void test("recentSessions limit counts only the selected movement", () => {
@@ -1571,8 +1571,8 @@ void test("recentSessions limit counts only the selected movement", () => {
   });
   assert.equal(sessions.length, 1);
   assert.equal(sessions[0]?.visitId, first.visitId);
-  assert.equal(sessions[0]?.movementId, lat.id);
-  assert.deepEqual(sessions[0]?.sets, [{ index: 0, weight: 40, reps: 8 }]);
+  assert.equal(sessions[0].movementId, lat.id);
+  assert.deepEqual(sessions[0].sets, [{ index: 0, weight: 40, reps: 8 }]);
 });
 
 void test("an equal draft write keeps the state and adopting that board clears the draft", () => {

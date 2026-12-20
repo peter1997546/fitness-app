@@ -641,22 +641,14 @@ function replaceSlot(
   blockId: BlockId,
   update: (visit: Visit, log: VisitSlot) => VisitSlot,
 ): AppState {
-  let changed = false;
-  const visits = state.visits.map((visit) => {
-    if (visit.id !== visitId) return visit;
-    let slotChanged = false;
-    const slots = visit.slots.map((log) => {
-      if (log.blockId !== blockId) return log;
-      const next = update(visit, log);
-      if (next !== log) slotChanged = true;
-      return next;
-    });
-    if (!slotChanged) return visit;
-    changed = true;
-    return { ...visit, slots };
-  });
-  if (!changed) return state;
-  return { ...state, visits };
+  const visit = state.visits.find((item) => item.id === visitId);
+  if (!visit) return state;
+  const slots = visit.slots.map((log) => (log.blockId !== blockId ? log : update(visit, log)));
+  if (slots.every((slot, index) => slot === visit.slots[index])) return state;
+  return {
+    ...state,
+    visits: state.visits.map((item) => (item.id === visitId ? { ...item, slots } : item)),
+  };
 }
 
 function dayOnPlan(plan: Plan, dayId: DayId): Day | null {
@@ -878,7 +870,7 @@ export function nextVisitId(visits: readonly Visit[]): VisitId {
     const value = Number(match[1]);
     if (value > max) max = value;
   }
-  const next = `visit_${max + 1}`;
+  const next = `visit_${String(max + 1)}`;
   if (!isVisitId(next)) throw new Error("visit");
   return next;
 }
@@ -907,7 +899,7 @@ export function nextUserMovementId(movements: readonly Movement[]): MovementId {
     const value = Number(match[1]);
     if (value > max) max = value;
   }
-  const next = `user_${max + 1}`;
+  const next = `user_${String(max + 1)}`;
   if (!isMovementId(next)) throw new Error("movement");
   return next;
 }

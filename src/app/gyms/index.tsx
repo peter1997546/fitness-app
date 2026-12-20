@@ -47,7 +47,7 @@ export default function Gyms() {
             <Surface>
               <BorderButton
                 label={gym.name}
-                onPress={() => router.push({ pathname: "/gyms/[gymId]", params: { gymId: gym.id } })}
+                onPress={() => { router.push({ pathname: "/gyms/[gymId]", params: { gymId: gym.id } }); }}
               />
               <Choice
                 label="使用這間"
