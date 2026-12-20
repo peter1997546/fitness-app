@@ -15,7 +15,7 @@ From the repository root, install once if `node_modules/expo` or the harness dep
 
 ```
 npm ci
-npm install --prefix .cursor/skills/verify-fitness-app/scripts
+npm ci --prefix .cursor/skills/verify-fitness-app/scripts
 ```
 
 If Playwright later reports that its browser is missing, install it from the same prefix:

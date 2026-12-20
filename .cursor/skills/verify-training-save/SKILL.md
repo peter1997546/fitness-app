@@ -19,7 +19,7 @@ description: "Check that TrainingProvider does not write an unsaved visit to Asy
 | `src/storage/snapshot.ts` | `loadTraining`, `saveTraining` |
 | `src/domain/snapshot.ts` | `toSnapshot`, the bytes `writeDisk` compares and stores |
 
-Sync commit: `ee57d670422155e0200c39cfa1c01f7a77c5dc819f9295460abfbd81a1df89d9`
+Sync commit: `dabd11639069b7f07c33e60865be42d3be689ee6515844e175f541fcb269c115`
 
 That commit is the product code this checker was last confirmed to describe. Move it forward only after you have read the diff of the covered files, updated this checker so it still describes that code, and rerun the command. A pass by itself is not that confirmation. Verification-only files do not count as covered code.
 

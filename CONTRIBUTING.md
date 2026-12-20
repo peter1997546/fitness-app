@@ -19,9 +19,15 @@ For the mobile app, also run:
 ```
 npm run lint
 npm run typecheck
+npm run check:format
+npm test
+npm run check:unit-coverage
+npm run check:coverage
+npm run check:branch-coverage
+npm run check:line-coverage
 ```
 
-`npm run lint` runs ESLint.
+`npm run lint` runs ESLint. `npm run check:format` checks Prettier. `npm test` runs the unit tests. `npm run check:unit-coverage` keeps line and statement coverage at 98%, branch coverage at 85%, and function coverage at 100%. The three `check:*coverage` drop gates fail when a pull request loses more than `maxDrop` from the recorded baseline.
 
 CI jobs are `hygiene`, `mobile`, `audit`, `client`, and `boot`. The steps for each job are in `.github/workflows/ci.yml`.
 

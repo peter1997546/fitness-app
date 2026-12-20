@@ -281,7 +281,7 @@ async function loadPlaywright() {
     return await import("playwright");
   } catch {
     fail(
-      "Playwright is not installed. Run: npm install --prefix .cursor/skills/verify-fitness-app/scripts",
+      "Playwright is not installed. Run: npm ci --prefix .cursor/skills/verify-fitness-app/scripts",
     );
   }
 }
