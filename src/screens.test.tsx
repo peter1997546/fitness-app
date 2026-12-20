@@ -6,6 +6,7 @@ import { putFile } from "../scripts/unit/mocks/expo-file-system.mjs";
 import { routerCalls } from "../scripts/unit/mocks/expo-router.mjs";
 import {
   changePlaceholder,
+  flushUpdates,
   press,
   pressInside,
   pressLabel,
@@ -35,7 +36,9 @@ import Plans from "./app/plans";
 void test("root layout mounts the stack", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(RootLayout));
-  assert.equal(tree.toJSON() != null, true);
+  assert.equal(tree.root.findAllByType("GestureHandlerRootView" as never).length, 1);
+  assert.equal(tree.root.findAllByType("SafeAreaProvider" as never).length, 1);
+  assert.equal(tree.root.findAllByType("Stack" as never).length, 1);
 });
 
 void test("home without a plan opens manual, library, gyms, plans, and import", async () => {
@@ -47,7 +50,14 @@ void test("home without a plan opens manual, library, gyms, plans, and import", 
   pressLabel(tree, "健身房");
   pressLabel(tree, "已存課表");
   pressLabel(tree, "讀入 RP 備份");
-  assert.equal(routerCalls().length >= 5, true);
+  assert.deepEqual(routerCalls(), [
+    ["push", { pathname: "/manual" }],
+    ["push", { pathname: "/manual", params: { load: "six" } }],
+    ["push", { pathname: "/movements" }],
+    ["push", { pathname: "/gyms" }],
+    ["push", { pathname: "/plans" }],
+    ["push", { pathname: "/import-rp" }],
+  ]);
 });
 
 void test("home with a plan starts a day and shows the current gym", async () => {
@@ -59,7 +69,20 @@ void test("home with a plan starts a day and shows the current gym", async () =>
   if (!day) throw new Error("day");
   press(tree, `day-link-${day.id}`);
   pressLabel(tree, "調整課表");
-  assert.equal(routerCalls().some((call) => Array.isArray(call) && call[0] === "push"), true);
+  press(tree, "load-six-day");
+  pressLabel(tree, "動作庫");
+  pressLabel(tree, "健身房");
+  pressLabel(tree, "已存課表");
+  pressLabel(tree, "讀入 RP 備份");
+  assert.deepEqual(routerCalls(), [
+    ["push", { pathname: "/day/[dayId]", params: { dayId: day.id } }],
+    ["push", { pathname: "/manual" }],
+    ["push", { pathname: "/manual", params: { load: "six" } }],
+    ["push", { pathname: "/movements" }],
+    ["push", { pathname: "/gyms" }],
+    ["push", { pathname: "/plans" }],
+    ["push", { pathname: "/import-rp" }],
+  ]);
 });
 
 void test("day screen shows blocks and a missing day", async () => {
@@ -92,6 +115,8 @@ void test("gyms screen adds, selects, and opens a gym", async () => {
   pressLabel(tree, "使用這間");
   pressLabel(tree, "不限健身房");
   pressLabel(tree, "北館");
+  await flushUpdates();
+  assert.deepEqual(routerCalls().at(-1), ["push", { pathname: "/gyms/[gymId]", params: { gymId: "gym_1" } }]);
 });
 
 void test("gym detail renames, ranks, and deletes", async () => {
@@ -108,9 +133,11 @@ void test("gym detail renames, ranks, and deletes", async () => {
   assert.equal(textOf(tree).includes("請輸入健身房名稱"), true);
   changePlaceholder(tree, "請輸入健身房名稱", "南館");
   pressLabel(tree, "完成");
+  assert.equal(textOf(tree).includes("南館"), true);
   pressLabel(tree, "胸");
   pressLabel(tree, "水平推");
   pressLabel(tree, "返回");
+  await flushUpdates();
   await resetUnitEnv();
   await seedState(state);
   globalThis.__routeParams = { gymId: "gym_9" };
@@ -129,6 +156,12 @@ void test("movement library walks regions and blocks a logged remove", async () 
   assert.equal(textOf(tree).includes("已有紀錄，不能移除"), true);
   pressLabel(tree, "加入動作");
   assert.equal(textOf(tree).includes("加入動作"), true);
+  press(tree, "screen-back");
+  assert.equal(textOf(tree).includes("垂直拉"), true);
+  press(tree, "screen-back");
+  assert.equal(textOf(tree).includes("背闊"), true);
+  press(tree, "screen-back");
+  assert.equal(textOf(tree).includes("動作庫"), true);
 });
 
 void test("movement detail edits gyms and photos", async () => {
@@ -141,7 +174,7 @@ void test("movement detail edits gyms and photos", async () => {
   const tree = await renderApp(createElement(MovementScreen));
   pressLabel(tree, "北館");
   pressLabel(tree, "加入照片");
-  await Promise.resolve();
+  await flushUpdates();
   await resetUnitEnv();
   globalThis.__routeParams = { movementId: "nope" };
   const missing = await renderApp(createElement(MovementScreen));
@@ -157,14 +190,21 @@ void test("plans list loads, renames, and deletes a saved plan", async () => {
   await seedState(state);
   const tree = await renderApp(createElement(Plans));
   pressLabel(tree, "甲");
+  press(tree, "screen-back");
+  assert.equal(textOf(tree).includes("已存課表"), true);
+  assert.equal(textOf(tree).includes("甲"), true);
+  pressLabel(tree, "甲");
   pressLabel(tree, "改名");
   changePlaceholder(tree, "請輸入課表名稱", "");
   pressLabel(tree, "完成");
+  assert.equal(textOf(tree).includes("請輸入課表名稱"), true);
   changePlaceholder(tree, "請輸入課表名稱", "乙");
   pressLabel(tree, "完成");
+  assert.equal(textOf(tree).includes("乙"), true);
   pressLabel(tree, "刪除");
   pressLabel(tree, "刪除");
-  assert.equal(textOf(tree).includes("還沒有已存課表") || textOf(tree).includes("已存課表"), true);
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("還沒有已存課表"), true);
 });
 
 void test("manual flow can pick days, place a category, and adopt", async () => {
@@ -179,10 +219,12 @@ void test("manual flow can pick days, place a category, and adopt", async () => 
   pressLabel(tree, "返回");
   pressLabel(tree, "下一步");
   pressLabel(tree, "使用這份課表");
+  await flushUpdates();
   await resetUnitEnv();
   globalThis.__routeParams = { load: "six" };
   const six = await renderApp(createElement(Manual));
-  assert.equal(textOf(six).includes("自己排") || textOf(six).includes("這一份"), true);
+  assert.equal(textOf(six).includes("自己排"), true);
+  assert.equal(textOf(six).includes("推 A"), true);
 });
 
 void test("log screen picks a movement, edits a set, and saves", async () => {
@@ -194,10 +236,14 @@ void test("log screen picks a movement, edits a set, and saves", async () => {
   if (!day || !block) throw new Error("plan");
   globalThis.__routeParams = { dayId: day.id, blockId: block.id };
   const tree = await renderApp(createElement(LogScreen));
-  await Promise.resolve();
-  await Promise.resolve();
-  if (textOf(tree).includes("高位下拉")) pressLabel(tree, "高位下拉");
-  await Promise.resolve();
+  assert.equal(textOf(tree).includes("選動作"), true);
+  pressLabel(tree, "不限健身房");
+  assert.equal(textOf(tree).includes("不限健身房"), false);
+  pressLabel(tree, "北館");
+  assert.equal(textOf(tree).includes("不限健身房"), true);
+  pressLabel(tree, "高位下拉");
+  assert.equal(textOf(tree).includes("換動作"), true);
+  await flushUpdates();
   await resetUnitEnv();
   await seedState(state);
   globalThis.__routeParams = { dayId: "missing", blockId: "block_1" };
@@ -215,18 +261,23 @@ void test("import screen reports a cancelled pick and a bad file", async () => {
   const tree = await renderApp(createElement(ImportRp));
   globalThis.__documentPicker = () => ({ canceled: true, assets: [] });
   pressLabel(tree, "選擇備份");
-  await Promise.resolve();
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("讀入失敗"), false);
   globalThis.__documentPicker = () => ({ canceled: false, assets: [{}] });
   pressLabel(tree, "選擇備份");
-  await Promise.resolve();
-  assert.equal(textOf(tree).includes("讀入失敗") || textOf(tree).includes("選擇備份"), true);
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("讀不到這個檔案"), true);
+  press(tree, "rp-import-notice-dismiss");
+  assert.equal(tree.root.findAllByProps({ testID: "rp-import-notice" }).length, 0);
   const zip = storedZip("manifest.json", new TextEncoder().encode("{"));
   putFile("file://cache/bad.zip", zip);
   globalThis.__documentPicker = () => ({ canceled: false, assets: [{ uri: "file://cache/bad.zip" }] });
   pressLabel(tree, "選擇備份");
-  await Promise.resolve();
-  await Promise.resolve();
-  if (textOf(tree).includes("知道了")) pressLabel(tree, "知道了");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("這不是 RP 備份"), true);
+  press(tree, "rp-import-notice-dismiss");
+  assert.equal(tree.root.findAllByProps({ testID: "rp-import-notice" }).length, 0);
+  assert.equal(textOf(tree).includes("知道了"), false);
 });
 
 function storedZip(name: string, data: Uint8Array): Uint8Array {
@@ -291,4 +342,3 @@ function u32(value: number) {
   bytes.writeUInt32LE(value);
   return bytes;
 }
-

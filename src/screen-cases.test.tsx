@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { crc32 } from "node:zlib";
 import { createElement } from "react";
-import { act } from "react-test-renderer";
-import { putFile } from "../scripts/unit/mocks/expo-file-system.mjs";
+import { putFile, readFile } from "../scripts/unit/mocks/expo-file-system.mjs";
 import {
+  byTestId,
   changePlaceholder,
   changeText,
+  flushUpdates,
   press,
   pressLabel,
   renderApp,
   resetUnitEnv,
+  submitPlaceholder,
   textOf,
 } from "../scripts/unit/render";
 import {
@@ -54,27 +56,25 @@ void test("log screen records a set, shows history, and saves", async () => {
   if (!day || !block) throw new Error("plan");
   globalThis.__routeParams = { dayId: day.id, blockId: block.id };
   const tree = await renderApp(createElement(LogScreen));
-  await act(async () => {
-    await Promise.resolve();
-  });
-  if (textOf(tree).includes("選動作")) {
-    pressLabel(tree, "高位下拉");
-    await act(async () => {
-      await Promise.resolve();
-    });
-  }
-  if (textOf(tree).includes("換動作")) {
-    changeText(tree, "set-weight-0", "55");
-    changeText(tree, "set-reps-0", "7");
-    pressLabel(tree, "換動作");
-    pressLabel(tree, "高位下拉");
-    if (textOf(tree).includes("重設最佳")) press(tree, "reset-peak");
-    press(tree, "save-log");
-    await act(async () => {
-      await Promise.resolve();
-    });
-  }
-  assert.equal(textOf(tree).length > 0, true);
+  assert.equal(textOf(tree).includes("選動作"), true);
+  pressLabel(tree, "高位下拉");
+  assert.equal(textOf(tree).includes("換動作"), true);
+  changeText(tree, "set-weight-0", "55");
+  changeText(tree, "set-reps-0", "7");
+  assert.equal(byTestId(tree, "set-weight-0").props.value, "55");
+  assert.equal(byTestId(tree, "set-reps-0").props.value, "7");
+  press(tree, "save-log");
+  await flushUpdates();
+  assert.equal(byTestId(tree, "set-weight-0").props.value, "55");
+  assert.equal(byTestId(tree, "set-reps-0").props.value, "7");
+  assert.equal(textOf(tree).includes("已儲存"), true);
+  assert.equal(textOf(tree).includes("歷史紀錄"), true);
+  pressLabel(tree, "換動作");
+  pressLabel(tree, "高位下拉");
+  press(tree, "reset-peak");
+  await flushUpdates();
+  assert.equal(byTestId(tree, "set-weight-0").props.value, "");
+  assert.equal(byTestId(tree, "set-reps-0").props.value, "");
 });
 
 void test("movement detail can add and the library can rank gym members", async () => {
@@ -87,27 +87,24 @@ void test("movement detail can add and the library can rank gym members", async 
   const detail = await renderApp(createElement(MovementScreen));
   globalThis.__imagePermission = () => ({ granted: false });
   pressLabel(detail, "加入照片");
-  await act(async () => {
-    await Promise.resolve();
-  });
+  await flushUpdates();
   await resetUnitEnv();
   await seedState(state);
   globalThis.__routeParams = { movementId: movement.id };
   putFile("file://cache/pick.jpg", new Uint8Array([1, 2, 3]));
   globalThis.__imagePicker = () => ({ canceled: false, assets: [{ uri: "file://cache/pick.jpg" }] });
-  const withPhoto = await renderApp(createElement(MovementScreen));
-  pressLabel(withPhoto, "加入照片");
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
+  const withPhotoTree = await renderApp(createElement(MovementScreen));
+  pressLabel(withPhotoTree, "加入照片");
+  await flushUpdates();
+  assert.equal(textOf(withPhotoTree).includes("刪除"), true);
   await resetUnitEnv();
   await seedState(state);
   const library = await renderApp(createElement(Movements));
   pressLabel(library, "背闊");
   pressLabel(library, "垂直拉");
-  if (textOf(library).includes("北館")) pressLabel(library, "北館");
+  pressLabel(library, "北館");
   pressLabel(library, "編輯");
+  await flushUpdates();
 });
 
 void test("ranked gym members can move and photos can be reordered or deleted", async () => {
@@ -120,19 +117,29 @@ void test("ranked gym members can move and photos can be reordered or deleted", 
   const gymTree = await renderApp(createElement(GymScreen));
   pressLabel(gymTree, "背闊");
   pressLabel(gymTree, "垂直拉");
-  if (textOf(gymTree).includes("下移")) pressLabel(gymTree, "下移");
-  if (textOf(gymTree).includes("上移")) pressLabel(gymTree, "上移");
-  if (textOf(gymTree).includes("已在這間")) pressLabel(gymTree, "已在這間");
+  pressLabel(gymTree, "下移");
+  pressLabel(gymTree, "上移");
+  pressLabel(gymTree, "已在這間");
 
   await resetUnitEnv();
   await seedState(ranked);
   const library = await renderApp(createElement(Movements));
   pressLabel(library, "背闊");
   pressLabel(library, "垂直拉");
+  const first = ranked.movements.find((item) => item.name === "高位下拉");
+  const second = ranked.movements.find((item) => item.name === "窄握下拉");
+  if (!first || !second) throw new Error("ranked");
+  const beforeFirst = textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
   const down = library.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("rank-down-"))[0];
-  if (down) press(library, String(down.props.testID));
+  if (!down) throw new Error("rank down");
+  press(library, String(down.props.testID));
+  const afterDownFirst = textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
+  assert.equal(afterDownFirst, !beforeFirst);
   const up = library.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("rank-up-"))[0];
-  if (up) press(library, String(up.props.testID));
+  if (!up) throw new Error("rank up");
+  press(library, String(up.props.testID));
+  const afterUpFirst = textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
+  assert.equal(afterUpFirst, beforeFirst);
 
   await resetUnitEnv();
   const photos = withPhoto();
@@ -142,12 +149,36 @@ void test("ranked gym members can move and photos can be reordered or deleted", 
   globalThis.__routeParams = { movementId: movement.id };
   const detail = await renderApp(createElement(MovementScreen));
   assert.equal(textOf(detail).includes("刪除"), true);
-  if (textOf(detail).includes("下移")) pressLabel(detail, "下移");
-  if (textOf(detail).includes("上移")) pressLabel(detail, "上移");
+  pressLabel(detail, "下移");
+  pressLabel(detail, "上移");
+  const deletesBefore = detail.root.findAll((node) => typeof node.props.onPress === "function" && textOf(detail).includes("刪除"));
+  if (deletesBefore.length < 1) throw new Error("delete");
   pressLabel(detail, "刪除");
-  await act(async () => {
-    await Promise.resolve();
-  });
+  await flushUpdates();
+  assert.equal(textOf(detail).includes("刪除"), true);
+  pressLabel(detail, "刪除");
+  await flushUpdates();
+  assert.equal(textOf(detail).includes("刪除"), false);
+  await flushUpdates();
+});
+
+void test("library compose cancels and finishes a new movement", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  const tree = await renderApp(createElement(Movements));
+  pressLabel(tree, "背闊");
+  pressLabel(tree, "垂直拉");
+  pressLabel(tree, "加入動作");
+  assert.equal(textOf(tree).includes("加入動作"), true);
+  press(tree, "screen-back");
+  assert.equal(textOf(tree).includes("垂直拉"), true);
+  assert.equal(textOf(tree).includes("高位下拉"), true);
+  pressLabel(tree, "加入動作");
+  changePlaceholder(tree, "請輸入動作名稱", "直臂下壓");
+  pressLabel(tree, "加入");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("直臂下壓"), true);
+  assert.equal(textOf(tree).includes("垂直拉"), true);
 });
 
 void test("movement detail without a gym offers to add one", async () => {
@@ -160,6 +191,7 @@ void test("movement detail without a gym offers to add one", async () => {
   const tree = await renderApp(createElement(MovementScreen));
   assert.equal(textOf(tree).includes("還沒有健身房"), true);
   pressLabel(tree, "新增健身房");
+  await flushUpdates();
 });
 
 void test("gym detail deletes after confirm and can cancel rename", async () => {
@@ -176,6 +208,8 @@ void test("gym detail deletes after confirm and can cancel rename", async () => 
   pressLabel(tree, "取消");
   pressLabel(tree, "刪除");
   pressLabel(tree, "刪除");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("找不到這間健身房"), true);
 });
 
 void test("plans can load a saved plan and ask before replacing an unsaved one", async () => {
@@ -190,6 +224,32 @@ void test("plans can load a saved plan and ask before replacing an unsaved one",
   pressLabel(tree, "取消");
   pressLabel(tree, "載入");
   pressLabel(tree, "仍要載入");
+  await flushUpdates();
+});
+
+void test("plans detail rename submit, rename cancel, and delete cancel", async () => {
+  await resetUnitEnv();
+  await seedState(withSavedPlan("甲", 4));
+  const tree = await renderApp(createElement(Plans));
+  pressLabel(tree, "甲");
+  pressLabel(tree, "改名");
+  changePlaceholder(tree, "請輸入課表名稱", "丙");
+  pressLabel(tree, "取消");
+  assert.equal(textOf(tree).includes("甲"), true);
+  assert.equal(textOf(tree).includes("丙"), false);
+  pressLabel(tree, "改名");
+  changePlaceholder(tree, "請輸入課表名稱", "乙");
+  submitPlaceholder(tree, "請輸入課表名稱");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("乙"), true);
+  pressLabel(tree, "刪除");
+  assert.equal(textOf(tree).includes("刪除這個名稱後，紀錄還在。"), true);
+  pressLabel(tree, "取消");
+  assert.equal(textOf(tree).includes("乙"), true);
+  assert.equal(textOf(tree).includes("刪除這個名稱後，紀錄還在。"), false);
+  press(tree, "screen-back");
+  assert.equal(textOf(tree).includes("已存課表"), true);
+  assert.equal(textOf(tree).includes("乙"), true);
 });
 
 void test("manual review can save a named plan", async () => {
@@ -203,8 +263,50 @@ void test("manual review can save a named plan", async () => {
   pressLabel(tree, "返回");
   pressLabel(tree, "返回");
   pressLabel(tree, "下一步");
+  pressLabel(tree, "儲存課表");
+  assert.equal(textOf(tree).includes("請輸入課表名稱"), true);
   changePlaceholder(tree, "請輸入課表名稱", "手排");
   pressLabel(tree, "儲存課表");
+  await flushUpdates();
+});
+
+void test("manual board edits days, reps, sets, order, and loads the six-day sheet", async () => {
+  await resetUnitEnv();
+  const tree = await renderApp(createElement(Manual));
+  press(tree, "load-six-day");
+  assert.equal(textOf(tree).includes("自己排"), true);
+  assert.equal(textOf(tree).includes("推 A"), true);
+  press(tree, "manual-day-pull_a");
+  assert.equal(textOf(tree).includes("垂直拉"), true);
+  const low = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("rep-low-"))[0];
+  const high = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("rep-high-"))[0];
+  if (!low || !high) throw new Error("reps");
+  const blockId = String(low.props.testID).slice("rep-low-".length);
+  changeText(tree, `rep-low-${blockId}`, "5");
+  changeText(tree, `rep-high-${blockId}`, "8");
+  assert.equal(byTestId(tree, `rep-low-${blockId}`).props.value, "5");
+  assert.equal(byTestId(tree, `rep-high-${blockId}`).props.value, "8");
+  const sets = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-sets-"))[0];
+  if (!sets) throw new Error("sets");
+  const startSets = textOf(tree);
+  pressLabel(tree, "多一組");
+  assert.notEqual(textOf(tree), startSets);
+  pressLabel(tree, "少一組");
+  const down = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-down-"))[0];
+  if (!down) throw new Error("down");
+  const beforeMove = textOf(tree);
+  press(tree, String(down.props.testID));
+  assert.notEqual(textOf(tree), beforeMove);
+  const up = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-up-"))[0];
+  if (!up) throw new Error("up");
+  press(tree, String(up.props.testID));
+  const remove = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-remove-"))[0];
+  if (!remove) throw new Error("remove");
+  const beforeRemove = textOf(tree);
+  press(tree, String(remove.props.testID));
+  assert.notEqual(textOf(tree), beforeRemove);
+  pressLabel(tree, "改天數");
+  assert.equal(textOf(tree).includes("每週幾天"), true);
 });
 
 void test("import reads a valid backup and reports a skipped photo", async () => {
@@ -236,12 +338,52 @@ void test("import reads a valid backup and reports a skipped photo", async () =>
   globalThis.__documentPicker = () => ({ canceled: false, assets: [{ uri: "file://cache/ok.zip" }] });
   const tree = await renderApp(createElement(ImportRp));
   pressLabel(tree, "選擇備份");
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-  assert.equal(textOf(tree).includes("讀入"), true);
-  if (textOf(tree).includes("知道了")) pressLabel(tree, "知道了");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("照片沒讀入：missing.jpg"), true);
+  press(tree, "rp-import-notice-dismiss");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByProps({ testID: "rp-import-notice" }).length, 0);
+});
+
+void test("import stages a backup photo that includes bytes", async () => {
+  await resetUnitEnv();
+  const photo = new Uint8Array([9, 8, 7, 6]);
+  const manifest = {
+    format: 1,
+    exercises: [
+      {
+        id: "press",
+        name: "臥推",
+        tags: [{ muscleId: "chest", categoryId: "horizontal_press" }],
+        credits: [
+          { muscleId: "chest", milli: 1000 },
+          { muscleId: "front_delts", milli: 500 },
+          { muscleId: "triceps", milli: 500 },
+        ],
+        photos: [{ fileName: "press.jpg", sortOrder: 0 }],
+      },
+    ],
+    gyms: [],
+    program: [],
+    slots: [],
+    logs: [],
+    ranks: [],
+    savedPrograms: [],
+  };
+  putFile(
+    "file://cache/photo.zip",
+    storedZipEntries([
+      { name: "manifest.json", data: new TextEncoder().encode(JSON.stringify(manifest)) },
+      { name: "photos/press.jpg", data: photo },
+    ]),
+  );
+  globalThis.__documentPicker = () => ({ canceled: false, assets: [{ uri: "file://cache/photo.zip" }] });
+  const tree = await renderApp(createElement(ImportRp));
+  pressLabel(tree, "選擇備份");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("讀入 1 個動作"), true);
+  assert.equal(textOf(tree).includes("照片沒讀入"), false);
+  assert.deepEqual(readFile("file://document/photos/photo_1.jpg"), photo);
 });
 
 void test("import reports a thrown picker", async () => {
@@ -251,61 +393,73 @@ void test("import reports a thrown picker", async () => {
   };
   const tree = await renderApp(createElement(ImportRp));
   pressLabel(tree, "選擇備份");
-  await act(async () => {
-    await Promise.resolve();
-  });
+  await flushUpdates();
   assert.equal(textOf(tree).includes("讀不到這個檔案"), true);
 });
 
 function storedZip(name: string, data: Uint8Array): Uint8Array {
-  const nameBytes = Buffer.from(name);
-  const crc = crc32(data);
-  const local = Buffer.concat([
-    u32(0x04034b50),
-    u16(20),
-    u16(0),
-    u16(0),
-    u16(0),
-    u16(0),
-    u32(crc),
-    u32(data.length),
-    u32(data.length),
-    u16(nameBytes.length),
-    u16(0),
-    nameBytes,
-    Buffer.from(data),
-  ]);
-  const central = Buffer.concat([
-    u32(0x02014b50),
-    u16(20),
-    u16(20),
-    u16(0),
-    u16(0),
-    u16(0),
-    u16(0),
-    u32(crc),
-    u32(data.length),
-    u32(data.length),
-    u16(nameBytes.length),
-    u16(0),
-    u16(0),
-    u16(0),
-    u16(0),
-    u32(0),
-    u32(0),
-    nameBytes,
-  ]);
+  return storedZipEntries([{ name, data }]);
+}
+
+function storedZipEntries(entries: readonly { name: string; data: Uint8Array }[]): Uint8Array {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const nameBytes = Buffer.from(entry.name);
+    const crc = crc32(entry.data);
+    const local = Buffer.concat([
+      u32(0x04034b50),
+      u16(20),
+      u16(0),
+      u16(0),
+      u16(0),
+      u16(0),
+      u32(crc),
+      u32(entry.data.length),
+      u32(entry.data.length),
+      u16(nameBytes.length),
+      u16(0),
+      nameBytes,
+      Buffer.from(entry.data),
+    ]);
+    locals.push(local);
+    centrals.push(
+      Buffer.concat([
+        u32(0x02014b50),
+        u16(20),
+        u16(20),
+        u16(0),
+        u16(0),
+        u16(0),
+        u16(0),
+        u32(crc),
+        u32(entry.data.length),
+        u32(entry.data.length),
+        u16(nameBytes.length),
+        u16(0),
+        u16(0),
+        u16(0),
+        u16(0),
+        u32(0),
+        u32(offset),
+        nameBytes,
+      ]),
+    );
+    offset += local.length;
+  }
+  const central = Buffer.concat(centrals);
   const eocd = Buffer.concat([
     u32(0x06054b50),
     u16(0),
     u16(0),
-    u16(1),
-    u16(1),
+    u16(entries.length),
+    u16(entries.length),
     u32(central.length),
-    u32(local.length),
+    u32(offset),
     u16(0),
   ]);
-  return new Uint8Array(Buffer.concat([local, central, eocd]));
+  return new Uint8Array(Buffer.concat([...locals, central, eocd]));
 }
 
 function u16(value: number) {
@@ -319,4 +473,3 @@ function u32(value: number) {
   bytes.writeUInt32LE(value);
   return bytes;
 }
-

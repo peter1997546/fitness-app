@@ -10,15 +10,41 @@ import { resetRouter } from "./mocks/expo-router.mjs";
 
 const mounted: ReactTestRenderer[] = [];
 
+function mountedSnapshot(): string {
+  return mounted.map((tree) => JSON.stringify(tree.toJSON())).join("\n");
+}
+
+export async function flushUpdates(): Promise<void> {
+  let previous = "";
+  let stable = 0;
+  for (let round = 0; round < 20; round += 1) {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
+    });
+    const next = mountedSnapshot();
+    if (next === previous) {
+      stable += 1;
+      if (round >= 7 && stable >= 2) return;
+    } else {
+      stable = 0;
+      previous = next;
+    }
+  }
+}
+
 export async function resetUnitEnv() {
+  await flushUpdates();
   while (mounted.length > 0) {
     const tree = mounted.pop();
     act(() => {
       tree?.unmount();
     });
   }
-  await Promise.resolve();
-  await Promise.resolve();
+  await flushUpdates();
   resetAsyncStorage();
   resetFileSystem();
   resetRouter();
@@ -44,19 +70,21 @@ export function renderUi(node: ReactNode): ReactTestRenderer {
   return tree;
 }
 
-export async function renderApp(node: ReactNode): Promise<ReactTestRenderer> {
+export function renderAppPending(node: ReactNode): ReactTestRenderer {
   let tree: ReactTestRenderer | undefined;
-  await act(async () => {
+  act(() => {
     tree = TestRenderer.create(
       createElement(ThemeProvider, null, createElement(TrainingProvider, null, node)),
     );
-    await Promise.resolve();
   });
   if (!tree) throw new Error("render");
   mounted.push(tree);
-  await act(async () => {
-    await Promise.resolve();
-  });
+  return tree;
+}
+
+export async function renderApp(node: ReactNode): Promise<ReactTestRenderer> {
+  const tree = renderAppPending(node);
+  await flushUpdates();
   return tree;
 }
 
@@ -119,6 +147,13 @@ export function changePlaceholder(tree: ReactTestRenderer, placeholder: string, 
   const node = tree.root.findByProps({ placeholder });
   act(() => {
     asHandler(node.props.onChangeText, `no onChangeText ${placeholder}`)(value);
+  });
+}
+
+export function submitPlaceholder(tree: ReactTestRenderer, placeholder: string) {
+  const node = tree.root.findByProps({ placeholder });
+  act(() => {
+    asHandler(node.props.onSubmitEditing, `no onSubmitEditing ${placeholder}`)();
   });
 }
 

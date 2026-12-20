@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
+import { act } from "react-test-renderer";
 import { putFile } from "../../scripts/unit/mocks/expo-file-system.mjs";
+import { routerCalls } from "../../scripts/unit/mocks/expo-router.mjs";
 import {
   changePlaceholder,
+  flushUpdates,
   pressLabel,
   renderApp,
   resetUnitEnv,
+  submitPlaceholder,
   textOf,
 } from "../../scripts/unit/render";
-import { seedState, withGymMovement } from "../../scripts/unit/seed";
+import { seedState, withGymMovement, withPlan } from "../../scripts/unit/seed";
+import { photoUri } from "../storage/photos";
 import { AddMovement } from "./add-movement";
 import { MovementDraft } from "./movement-draft";
 import { MovementNote } from "./movement-note";
@@ -26,6 +31,7 @@ void test("AddMovement asks for a name and then stores the movement", async () =
   assert.equal(textOf(tree).includes("請輸入動作名稱"), true);
   changePlaceholder(tree, "請輸入動作名稱", "直臂下壓");
   pressLabel(tree, "加入");
+  await flushUpdates();
   assert.equal(textOf(tree).includes("請輸入動作名稱"), false);
 });
 
@@ -37,6 +43,8 @@ void test("MovementNote writes a note and hides a missing movement", async () =>
   if (!movement) throw new Error("movement");
   const tree = await renderApp(createElement(MovementNote, { movementId: movement.id }));
   changePlaceholder(tree, "請輸入備註", "肩胛後收");
+  await flushUpdates();
+  assert.equal(tree.root.findByProps({ placeholder: "請輸入備註" }).props.value, "肩胛後收");
   const missing = await renderApp(createElement(MovementNote, { movementId: "mv_missing" as typeof movement.id }));
   assert.equal(textOf(missing).includes("備註"), false);
 });
@@ -46,45 +54,88 @@ void test("MovementPhotos hides an empty list and reports a missing file", async
   const empty = await renderApp(createElement(MovementPhotos, { photoIds: [] }));
   assert.equal(textOf(empty), "");
   const listed = await renderApp(createElement(MovementPhotos, { photoIds: ["photo_1" as never] }));
-  assert.equal(listed.toJSON() != null, true);
+  const listedImage = listed.root.findByType("Image" as never);
+  assert.deepEqual(listedImage.props.source, { uri: photoUri("photo_1" as never) });
   const photo = await renderApp(createElement(MovementPhoto, { photoId: "photo_1" as never }));
   const image = photo.root.findByType("Image" as never);
   const onError: unknown = image.props.onError;
   if (typeof onError !== "function") throw new Error("no onError");
-  (onError as () => void)();
-  await Promise.resolve();
-  assert.equal(textOf(photo).includes("找不到這張照片") || photo.toJSON() != null, true);
+  act(() => {
+    (onError as () => void)();
+  });
+  assert.equal(textOf(photo).includes("找不到這張照片"), true);
 });
 
 void test("MovementDraft can cancel, add a gym membership, and reject an empty name", async () => {
   await resetUnitEnv();
   await seedState(withGymMovement());
-  let done = 0;
+  let cancelled = 0;
+  let finished = 0;
   const tree = await renderApp(
     createElement(MovementDraft, {
       categoryId: categoryNamed("chest_horizontal"),
       onCancel: () => {
-        done += 1;
+        cancelled += 1;
       },
       onDone: () => {
-        done += 1;
+        finished += 1;
       },
     }),
   );
   pressLabel(tree, "加入");
   assert.equal(textOf(tree).includes("請輸入動作名稱"), true);
   changePlaceholder(tree, "請輸入動作名稱", "臥推");
+  const gym = tree.root
+    .findAllByProps({ accessibilityLabel: "北館" })
+    .find((node) => node.props.onPress && "aria-selected" in node.props);
+  if (!gym) throw new Error("gym");
+  assert.equal(gym.props["aria-selected"], false);
+  pressLabel(tree, "北館");
+  assert.equal(
+    tree.root
+      .findAllByProps({ accessibilityLabel: "北館" })
+      .find((node) => node.props.onPress && "aria-selected" in node.props)?.props["aria-selected"],
+    true,
+  );
+  pressLabel(tree, "北館");
+  assert.equal(
+    tree.root
+      .findAllByProps({ accessibilityLabel: "北館" })
+      .find((node) => node.props.onPress && "aria-selected" in node.props)?.props["aria-selected"],
+    false,
+  );
   pressLabel(tree, "北館");
   putFile("file://cache/draft.jpg", new Uint8Array([4, 5]));
   globalThis.__imagePicker = () => ({ canceled: false, assets: [{ uri: "file://cache/draft.jpg" }] });
   pressLabel(tree, "加入照片");
-  await Promise.resolve();
-  await Promise.resolve();
-  pressLabel(tree, "加入");
-  await Promise.resolve();
-  await Promise.resolve();
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image" as never).length, 1);
+  pressLabel(tree, "刪除");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  submitPlaceholder(tree, "請輸入動作名稱");
+  await flushUpdates();
+  assert.equal(finished, 1);
   pressLabel(tree, "返回");
-  assert.equal(done >= 1, true);
+  await flushUpdates();
+  assert.equal(cancelled, 1);
+});
+
+void test("MovementDraft offers a gym when none exist", async () => {
+  await resetUnitEnv();
+  await seedState(withPlan(4));
+  const tree = await renderApp(
+    createElement(MovementDraft, {
+      categoryId: categoryNamed("chest_horizontal"),
+      onCancel: () => undefined,
+      onDone: () => undefined,
+    }),
+  );
+  assert.equal(textOf(tree).includes("還沒有健身房"), true);
+  pressLabel(tree, "新增健身房");
+  assert.deepEqual(routerCalls().at(-1), ["push", { pathname: "/gyms" }]);
 });
 
 void test("MovementDraft stages a picked photo", async () => {
@@ -100,7 +151,11 @@ void test("MovementDraft stages a picked photo", async () => {
     }),
   );
   pressLabel(tree, "加入照片");
-  await Promise.resolve();
-  await Promise.resolve();
-  assert.equal(textOf(tree).includes("加入照片"), true);
+  await flushUpdates();
+  const image = tree.root.findByType("Image" as never);
+  assert.deepEqual(image.props.source, { uri: "file://cache/pick.jpg" });
+  pressLabel(tree, "刪除");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
 });
+
