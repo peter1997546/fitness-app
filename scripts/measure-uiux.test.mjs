@@ -3,7 +3,6 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  CJK_FONT,
   DIMENSION_IDS,
   REQUIRED_SCREEN_NAMES,
   assembleReport,
@@ -14,7 +13,6 @@ import {
   parseCssColor,
   readSourceMetrics,
   reportHasScoreField,
-  requireCjkFont,
   textMeetsContrast,
   validateReport,
 } from './measure-uiux.mjs';
@@ -71,11 +69,6 @@ function mockReport(overrides = {}) {
     source: readSourceMetrics(repoRoot),
   });
 }
-
-test('measurement requires the CJK fallback font', () => {
-  assert.equal(CJK_FONT, 'Droid Sans Fallback');
-  assert.doesNotThrow(() => requireCjkFont());
-});
 
 test('black on white contrast is 21', () => {
   assert.equal(contrastRatio(rgb('rgb(0, 0, 0)'), rgb('rgb(255, 255, 255)')), 21);

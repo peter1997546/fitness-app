@@ -16,7 +16,7 @@
       "direction": "higher",
       "bound": 24,
       "maxDrop": 0,
-      "source": "WCAG 2.2 SC 2.5.8 Target Size (Minimum) is 24 CSS px. CI currently measures 24.703125. Local currently measures 33.203125."
+      "source": "WCAG 2.2 SC 2.5.8 Target Size (Minimum) is 24 CSS px. Current measured minimum is 33.203125."
     },
     "dockClearance": {
       "direction": "higher",
@@ -28,7 +28,7 @@
       "direction": "lower",
       "bound": 6,
       "maxDrop": 0,
-      "source": "Current local count is 6. Current CI count is 4. The ceiling is the worse of those two."
+      "source": "Current measured occlusion count is 6."
     },
     "typeScale": {
       "direction": "higher",

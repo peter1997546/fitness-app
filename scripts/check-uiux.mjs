@@ -29,16 +29,6 @@ function printReport(report, baseline) {
   }
 }
 
-function flagValue(argv, name) {
-  const index = argv.indexOf(name);
-  if (index === -1) return null;
-  const value = argv[index + 1];
-  if (!value || value.startsWith("--")) {
-    throw new Error(`${name} needs a path`);
-  }
-  return value;
-}
-
 async function measureCurrent() {
   const out = `/tmp/uiux-check-${process.pid}.json`;
   const report = await measureToFile(out);
@@ -50,19 +40,6 @@ async function measureCurrent() {
   return report;
 }
 
-function enforceGates(report, previous) {
-  const failures = evaluateGates({
-    report,
-    previous,
-    gates: loadGates(),
-  });
-  if (failures.length) {
-    for (const failure of failures) console.error(failure);
-    process.exit(1);
-  }
-  console.log(previous ? "check:uiux gates pass" : "check:uiux floors pass");
-}
-
 async function main(argv) {
   const report = await measureCurrent();
   if (argv.includes("--write-baseline")) {
@@ -71,25 +48,22 @@ async function main(argv) {
     console.log(`wrote ${baselinePath}`);
     return;
   }
-  const baseline = fs.existsSync(baselinePath)
-    ? JSON.parse(fs.readFileSync(baselinePath, "utf8"))
-    : null;
-  printReport(report, baseline);
-  console.log("check:uiux measured 18 dimensions");
-  if (argv.includes("--floors-only")) {
-    enforceGates(report, null);
-    return;
-  }
-  const against = flagValue(argv, "--against");
-  if (against) {
-    const previous = JSON.parse(fs.readFileSync(against, "utf8"));
-    enforceGates(report, previous);
-    return;
-  }
-  if (!baseline) {
+  if (!fs.existsSync(baselinePath)) {
     throw new Error(`Missing ${baselinePath}. Run node scripts/check-uiux.mjs --write-baseline`);
   }
-  enforceGates(report, baseline);
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+  printReport(report, baseline);
+  console.log("check:uiux measured 18 dimensions");
+  const failures = evaluateGates({
+    report,
+    previous: baseline,
+    gates: loadGates(),
+  });
+  if (failures.length) {
+    for (const failure of failures) console.error(failure);
+    process.exit(1);
+  }
+  console.log("check:uiux gates pass");
 }
 
 const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

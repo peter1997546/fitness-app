@@ -28,7 +28,7 @@ test("the committed baseline meets every repo floor and ceiling", () => {
   assert.deepEqual(evaluateGates({ report: baseline, gates }), []);
 });
 
-test("CI touchSize 24.703125 stays above the WCAG 24 floor", () => {
+test("touchSize 24.703125 stays above the WCAG 24 floor", () => {
   const report = cloneReport(baseline);
   setValue(report, "touchSize", 24.703125);
   assert.deepEqual(evaluateGates({ report, gates }), []);
