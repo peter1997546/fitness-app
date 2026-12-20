@@ -1,7 +1,7 @@
 {
-  "covered": 1336,
-  "total": 1342,
-  "functions": 99.55290611028316,
+  "covered": 1347,
+  "total": 1347,
+  "functions": 100,
   "files": [
     {
       "path": "src/app/_layout.tsx",
@@ -60,8 +60,8 @@
     },
     {
       "path": "src/data/program.ts",
-      "covered": 6,
-      "total": 6
+      "covered": 9,
+      "total": 9
     },
     {
       "path": "src/domain/entry.ts",
@@ -75,7 +75,7 @@
     },
     {
       "path": "src/domain/gym.ts",
-      "covered": 64,
+      "covered": 65,
       "total": 65
     },
     {
@@ -110,13 +110,13 @@
     },
     {
       "path": "src/domain/snapshot.ts",
-      "covered": 115,
+      "covered": 119,
       "total": 119
     },
     {
       "path": "src/state/training.tsx",
-      "covered": 47,
-      "total": 47
+      "covered": 48,
+      "total": 48
     },
     {
       "path": "src/storage/photos.ts",
@@ -160,8 +160,8 @@
     },
     {
       "path": "src/ui/date.ts",
-      "covered": 8,
-      "total": 8
+      "covered": 9,
+      "total": 9
     },
     {
       "path": "src/ui/field.tsx",
@@ -180,7 +180,7 @@
     },
     {
       "path": "src/ui/movement-draft.tsx",
-      "covered": 31,
+      "covered": 32,
       "total": 32
     },
     {

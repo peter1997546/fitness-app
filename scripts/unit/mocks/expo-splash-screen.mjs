@@ -1,2 +1,6 @@
-export async function preventAutoHideAsync() {}
-export async function hideAsync() {}
+export async function preventAutoHideAsync() {
+  throw new Error("splash");
+}
+export async function hideAsync() {
+  throw new Error("splash");
+}

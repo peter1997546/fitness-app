@@ -171,6 +171,11 @@ type ImportedRp = {
 
 const TrainingContext = createContext<Training | null>(null);
 
+function loaded(current: AppState | null): AppState {
+  if (current === null) throw new Error("training");
+  return current;
+}
+
 function snapshotText(state: AppState): string {
   return JSON.stringify(toSnapshot(state));
 }
@@ -237,9 +242,8 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const save = useCallback(() => {
-    const current = stateRef.current;
-    const saved = pendingRef.current ?? savedStateRef.current;
-    if (!current || !saved) return Promise.resolve();
+    const current = loaded(stateRef.current);
+    const saved = loaded(pendingRef.current ?? savedStateRef.current);
     const stamped = markSavedVisits(saved, current, new Date().toISOString());
     if (snapshotText(stamped) === savedRef.current) return Promise.resolve();
     commit(stamped);
@@ -250,8 +254,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const commitSaved = useCallback(
     (next: AppState) => {
       commit(next);
-      const baseline = pendingRef.current ?? savedStateRef.current;
-      if (!baseline) return;
+      const baseline = loaded(pendingRef.current ?? savedStateRef.current);
       writeDisk(withoutUnsavedVisits(baseline, next));
     },
     [commit, writeDisk],
@@ -259,8 +262,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const adoptPlan = useCallback(
     (plan: PlanBody) => {
-      const current = stateRef.current;
-      if (!current) return;
+      const current = loaded(stateRef.current);
       commitSaved(adoptPlanInState(current, plan));
     },
     [commitSaved],
@@ -268,8 +270,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const openVisit = useCallback(
     (input: { dayId: DayId; today: string; now: string }): OpenVisitResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_day" };
+      const current = loaded(stateRef.current);
       const result = openVisitInState(current, input);
       if (result.ok) commit(result.state);
       return result;
@@ -279,8 +280,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const chooseMovement = useCallback(
     (input: { visitId: VisitId; blockId: BlockId; movementId: MovementId }) => {
-      const current = stateRef.current;
-      if (!current) return;
+      const current = loaded(stateRef.current);
       commit(chooseMovementInState(program, current, input));
     },
     [commit],
@@ -294,8 +294,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       weight: string;
       reps: string;
     }) => {
-      const current = stateRef.current;
-      if (!current) return;
+      const current = loaded(stateRef.current);
       commit(editSetInState(current, input));
     },
     [commit],
@@ -303,12 +302,10 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const resetPeak = useCallback(
     (input: { movementId: MovementId; visitId: VisitId; blockId: BlockId }) => {
-      const current = stateRef.current;
-      if (!current) return;
+      const current = loaded(stateRef.current);
       const now = new Date().toISOString();
       commit(resetPeakInState(current, { ...input, now }));
-      const baseline = pendingRef.current ?? savedStateRef.current;
-      if (!baseline) return;
+      const baseline = loaded(pendingRef.current ?? savedStateRef.current);
       writeDisk(resetPeakInState(baseline, { ...input, now }));
     },
     [commit, writeDisk],
@@ -320,8 +317,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       name: string;
       gymId: GymId | null;
     }): AddMovementResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_category" };
+      const current = loaded(stateRef.current);
       const result = addMovementToState(program, current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -331,8 +327,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const removeMovement = useCallback(
     (input: { movementId: MovementId }): RemoveMovementResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown" };
+      const current = loaded(stateRef.current);
       const result = removeMovementFromState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -342,8 +337,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const addGym = useCallback(
     (input: { name: string }): AddGymResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "empty_name" };
+      const current = loaded(stateRef.current);
       const result = addGymToState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -353,8 +347,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const renameGym = useCallback(
     (input: { gymId: GymId; name: string }): RenameGymResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_gym" };
+      const current = loaded(stateRef.current);
       const result = renameGymInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -364,8 +357,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const removeGym = useCallback(
     (input: { gymId: GymId }): RemoveGymResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_gym" };
+      const current = loaded(stateRef.current);
       const result = removeGymFromState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -375,8 +367,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const setCurrentGym = useCallback(
     (input: { gymId: GymId | null }): SetCurrentGymResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_gym" };
+      const current = loaded(stateRef.current);
       const result = setCurrentGymInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -390,8 +381,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       gymId: GymId;
       member: boolean;
     }): SetMembershipResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_movement" };
+      const current = loaded(stateRef.current);
       const result = setMembershipInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -404,8 +394,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       movementId: MovementId;
       note: string;
     }): SetMovementNoteResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_movement" };
+      const current = loaded(stateRef.current);
       const result = setMovementNoteInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -420,8 +409,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       movementId: MovementId;
       direction: "up" | "down";
     }): MoveInRankResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_gym" };
+      const current = loaded(stateRef.current);
       const result = moveInRankInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -431,8 +419,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const preparePhoto = useCallback(
     (input: { movementId: MovementId }): AddPhotoResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_movement" };
+      const current = loaded(stateRef.current);
       return addPhotoToState(current, input);
     },
     [],
@@ -440,8 +427,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const commitPhoto = useCallback(
     (input: { movementId: MovementId; photoId: PhotoId }) => {
-      const current = stateRef.current;
-      if (!current) return;
+      const current = loaded(stateRef.current);
       const movement = current.movements.find(
         (item) => item.id === input.movementId,
       );
@@ -463,8 +449,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       movementId: MovementId;
       photoId: PhotoId;
     }): RemovePhotoResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_movement" };
+      const current = loaded(stateRef.current);
       const result = removePhotoFromState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -478,8 +463,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       photoId: PhotoId;
       direction: "up" | "down";
     }): MovePhotoResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_movement" };
+      const current = loaded(stateRef.current);
       const result = movePhotoInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -493,8 +477,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       overwrite: boolean;
       plan: PlanBody;
     }): SavePlanResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "empty_name" };
+      const current = loaded(stateRef.current);
       const result = savePlanInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -504,8 +487,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const loadPlan = useCallback(
     (input: { planId: PlanId; replace: boolean }): LoadPlanResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_plan" };
+      const current = loaded(stateRef.current);
       const result = loadPlanInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -515,8 +497,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const renameSavedPlan = useCallback(
     (input: { planId: PlanId; name: string }): RenameSavedPlanResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_plan" };
+      const current = loaded(stateRef.current);
       const result = renameSavedPlanInState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -526,8 +507,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const removeSavedPlan = useCallback(
     (input: { planId: PlanId }): RemoveSavedPlanResult => {
-      const current = stateRef.current;
-      if (!current) return { ok: false, reason: "unknown_plan" };
+      const current = loaded(stateRef.current);
       const result = removeSavedPlanFromState(current, input);
       if (result.ok) commitSaved(result.state);
       return result;
@@ -537,8 +517,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const importRp = useCallback(
     (manifest: RpManifest): ImportedRp | null => {
-      const current = stateRef.current;
-      if (!current) return null;
+      const current = loaded(stateRef.current);
       const plan = planRpImport(program, current, manifest);
       const counts = rpImportCounts(current, plan.state);
       commitSaved(plan.state);
@@ -556,8 +535,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const setDraft = useCallback(
     (draft: ManualBoard | null) => {
-      const current = stateRef.current;
-      if (!current) return;
+      const current = loaded(stateRef.current);
       commitSaved(setDraftInState(current, draft));
     },
     [commitSaved],

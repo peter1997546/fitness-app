@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { act } from "react-test-renderer";
-import { putFile } from "../../scripts/unit/mocks/expo-file-system.mjs";
+import { File, putFile } from "../../scripts/unit/mocks/expo-file-system.mjs";
 import { routerCalls } from "../../scripts/unit/mocks/expo-router.mjs";
 import {
   changePlaceholder,
@@ -305,4 +305,61 @@ void test("MovementDraft stages a picked photo", async () => {
   pressLabel(tree, "刪除");
   await flushUpdates();
   assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+});
+
+void test("MovementDraft drops a saved photo when the file delete fails", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  putFile("file://cache/fail.jpg", new Uint8Array([1]));
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/fail.jpg" }],
+  });
+  let finished = 0;
+  const tree = await renderApp(
+    createElement(MovementDraft, {
+      categoryId: categoryNamed("chest_horizontal"),
+      onCancel: () => undefined,
+      onDone: () => {
+        finished += 1;
+      },
+    }),
+  );
+  changePlaceholder(tree, "請輸入動作名稱", "臥推");
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  submitPlaceholder(tree, "請輸入動作名稱");
+  await flushUpdates();
+  assert.equal(finished, 1);
+  const drafted = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!drafted) throw new Error("snapshot");
+  const created = parseSnapshot(JSON.parse(drafted), program).movements.find(
+    (item) => item.name === "臥推",
+  );
+  if (!created) throw new Error("movement");
+  assert.equal(created.photoIds.length, 1);
+  const originalDelete = Object.getOwnPropertyDescriptor(
+    File.prototype,
+    "delete",
+  );
+  File.prototype.delete = () => {
+    throw new Error("disk");
+  };
+  try {
+    pressLabel(tree, "刪除");
+    await flushUpdates();
+  } finally {
+    if (originalDelete) {
+      Object.defineProperty(File.prototype, "delete", originalDelete);
+    }
+  }
+  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  const afterDelete = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!afterDelete) throw new Error("snapshot");
+  assert.equal(
+    parseSnapshot(JSON.parse(afterDelete), program).movements.find(
+      (item) => item.id === created.id,
+    )?.photoIds.length,
+    0,
+  );
 });

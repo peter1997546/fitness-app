@@ -21,6 +21,10 @@ export async function writePhoto(
 export function deletePhoto(photoId: PhotoId): Promise<void> {
   const file = photoFile(photoId);
   if (!file.exists) return Promise.resolve();
-  file.delete();
+  try {
+    file.delete();
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error("delete"));
+  }
   return Promise.resolve();
 }

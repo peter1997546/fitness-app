@@ -199,6 +199,18 @@ async function persistPhotoRoundTrip(
       >[0]["movementId"],
       photoId: photo.photoId,
     });
+    live().commitPhoto({
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["commitPhoto"]
+      >[0]["movementId"],
+      photoId: photo.photoId,
+    });
+    live().commitPhoto({
+      movementId: "missing" as Parameters<
+        ReturnType<typeof live>["commitPhoto"]
+      >[0]["movementId"],
+      photoId: photo.photoId,
+    });
     live().movePhoto({
       movementId: movementId as Parameters<
         ReturnType<typeof live>["movePhoto"]
