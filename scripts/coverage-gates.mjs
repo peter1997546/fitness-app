@@ -10,19 +10,16 @@ export function loadGates(filePath = gatesPath) {
   if (!parsed || typeof parsed !== "object") {
     throw new Error(`${filePath} is missing`);
   }
-  if (parsed.metric !== "functions") {
-    throw new Error(`${filePath} metric must be functions`);
+  if (parsed.metric !== "lines") {
+    throw new Error(`${filePath} metric must be lines`);
   }
   if (typeof parsed.maxDrop !== "number" || parsed.maxDrop < 0) {
     throw new Error(`${filePath} maxDrop must be a number`);
   }
-  if (!Array.isArray(parsed.exclude)) {
-    throw new Error(`${filePath} exclude must be an array`);
-  }
   return parsed;
 }
 
-export function functionPercent(covered, total) {
+export function linePercent(covered, total) {
   if (typeof covered !== "number" || typeof total !== "number" || total <= 0) {
     return null;
   }
@@ -31,21 +28,21 @@ export function functionPercent(covered, total) {
 
 export function evaluateGates({ report, previous = null, gates }) {
   const failures = [];
-  const current = functionPercent(report?.covered, report?.total);
+  const current = linePercent(report?.covered, report?.total);
   if (current === null) {
-    failures.push("function coverage is unmeasured");
+    failures.push("line coverage is unmeasured");
     return failures;
   }
   if (!previous) return failures;
-  const before = functionPercent(previous.covered, previous.total);
+  const before = linePercent(previous.covered, previous.total);
   if (before === null) {
-    failures.push("function coverage cannot compare with the previous report");
+    failures.push("line coverage cannot compare with the previous report");
     return failures;
   }
   const drop = before - current;
   if (drop > gates.maxDrop) {
     failures.push(
-      `function coverage dropped ${drop} from ${before} to ${current}, maxDrop ${gates.maxDrop}`,
+      `line coverage dropped ${drop} from ${before} to ${current}, maxDrop ${gates.maxDrop}`,
     );
   }
   return failures;
