@@ -21,14 +21,23 @@ test("a drop of exactly maxDrop stays inside the allowance", () => {
   assert.deepEqual(evaluateGates({ report: current, previous, gates }), []);
 });
 
-test("losing enough lines to pass maxDrop fails the drop gate", () => {
+test("losing enough functions to pass maxDrop fails the drop gate", () => {
   const lost = Math.floor((gates.maxDrop / 100) * baseline.total) + 1;
   const current = {
     covered: baseline.covered - lost,
     total: baseline.total,
   };
   const failures = evaluateGates({ report: current, previous: baseline, gates });
-  assert.match(failures.join("\n"), /line coverage dropped/);
+  assert.match(failures.join("\n"), /function coverage dropped/);
+});
+
+test("losing one function stays inside the allowance", () => {
+  const current = {
+    covered: baseline.covered - 1,
+    total: baseline.total,
+  };
+  assert.ok((100 / baseline.total) <= gates.maxDrop);
+  assert.deepEqual(evaluateGates({ report: current, previous: baseline, gates }), []);
 });
 
 test("the current tree matches the committed baseline", () => {
@@ -38,5 +47,5 @@ test("the current tree matches the committed baseline", () => {
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /check:coverage gates pass/);
-  assert.match(result.stdout, new RegExp(`lines ${baseline.covered}/${baseline.total} `));
+  assert.match(result.stdout, new RegExp(`all\\t${baseline.covered}\\t${baseline.total}\\t`));
 });
