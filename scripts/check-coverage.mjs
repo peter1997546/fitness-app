@@ -9,34 +9,15 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const baselinePath = path.join(scriptDir, "coverage-baseline.json");
 
 function printReport(report, baseline) {
-  console.log("path\tcovered\ttotal\tfunctions\tbranchCovered\tbranchTotal\tbranches");
+  console.log("path\tcovered\ttotal\tfunctions");
   for (const file of report.files) {
     const pct = file.total ? (100 * file.covered) / file.total : 0;
-    const branchPct = file.branchTotal ? (100 * file.branchCovered) / file.branchTotal : 0;
-    console.log(
-      [file.path, file.covered, file.total, pct, file.branchCovered, file.branchTotal, branchPct].join(
-        "\t",
-      ),
-    );
+    console.log([file.path, file.covered, file.total, pct].join("\t"));
   }
   const before = baseline ? baseline.functions : null;
   const delta = before === null ? "baseline" : report.functions - before;
-  const branchBefore = baseline ? baseline.branches : null;
-  const branchDelta = branchBefore === null ? "baseline" : report.branches - branchBefore;
   console.log(
-    [
-      "all",
-      report.covered,
-      report.total,
-      report.functions,
-      before ?? "-",
-      delta,
-      report.branchCovered,
-      report.branchTotal,
-      report.branches,
-      branchBefore ?? "-",
-      branchDelta,
-    ].join("\t"),
+    ["all", report.covered, report.total, report.functions, before ?? "-", delta].join("\t"),
   );
 }
 

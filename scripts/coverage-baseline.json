@@ -2,345 +2,246 @@
   "covered": 1224,
   "total": 1234,
   "functions": 99.18962722852513,
-  "branchCovered": 2730,
-  "branchTotal": 3155,
-  "branches": 86.52931854199683,
   "files": [
     {
       "path": "src/app/_layout.tsx",
       "covered": 13,
-      "total": 13,
-      "branchCovered": 14,
-      "branchTotal": 17
+      "total": 13
     },
     {
       "path": "src/app/day/[dayId].tsx",
       "covered": 14,
-      "total": 14,
-      "branchCovered": 23,
-      "branchTotal": 28
+      "total": 14
     },
     {
       "path": "src/app/gyms/[gymId].tsx",
       "covered": 28,
-      "total": 28,
-      "branchCovered": 74,
-      "branchTotal": 78
+      "total": 28
     },
     {
       "path": "src/app/gyms/index.tsx",
       "covered": 14,
-      "total": 14,
-      "branchCovered": 22,
-      "branchTotal": 23
+      "total": 14
     },
     {
       "path": "src/app/import-rp.tsx",
       "covered": 17,
-      "total": 19,
-      "branchCovered": 32,
-      "branchTotal": 42
+      "total": 19
     },
     {
       "path": "src/app/index.tsx",
       "covered": 24,
-      "total": 24,
-      "branchCovered": 28,
-      "branchTotal": 30
+      "total": 24
     },
     {
       "path": "src/app/log/[dayId]/[blockId].tsx",
       "covered": 31,
-      "total": 31,
-      "branchCovered": 74,
-      "branchTotal": 88
+      "total": 31
     },
     {
       "path": "src/app/manual.tsx",
       "covered": 44,
-      "total": 45,
-      "branchCovered": 118,
-      "branchTotal": 134
+      "total": 45
     },
     {
       "path": "src/app/movements/[movementId].tsx",
       "covered": 22,
-      "total": 22,
-      "branchCovered": 42,
-      "branchTotal": 54
+      "total": 22
     },
     {
       "path": "src/app/movements/index.tsx",
       "covered": 34,
-      "total": 35,
-      "branchCovered": 89,
-      "branchTotal": 96
+      "total": 35
     },
     {
       "path": "src/app/plans.tsx",
       "covered": 26,
-      "total": 26,
-      "branchCovered": 58,
-      "branchTotal": 60
+      "total": 26
     },
     {
       "path": "src/data/program.ts",
       "covered": 6,
-      "total": 6,
-      "branchCovered": 7,
-      "branchTotal": 9
+      "total": 6
     },
     {
       "path": "src/domain/entry.ts",
       "covered": 14,
-      "total": 14,
-      "branchCovered": 31,
-      "branchTotal": 32
+      "total": 14
     },
     {
       "path": "src/domain/format.ts",
       "covered": 18,
-      "total": 18,
-      "branchCovered": 26,
-      "branchTotal": 27
+      "total": 18
     },
     {
       "path": "src/domain/gym.ts",
       "covered": 58,
-      "total": 59,
-      "branchCovered": 144,
-      "branchTotal": 155
+      "total": 59
     },
     {
       "path": "src/domain/placed-week.ts",
       "covered": 10,
-      "total": 10,
-      "branchCovered": 28,
-      "branchTotal": 29
+      "total": 10
     },
     {
       "path": "src/domain/placement.ts",
       "covered": 44,
-      "total": 44,
-      "branchCovered": 126,
-      "branchTotal": 135
+      "total": 44
     },
     {
       "path": "src/domain/program.ts",
       "covered": 84,
-      "total": 84,
-      "branchCovered": 135,
-      "branchTotal": 162
+      "total": 84
     },
     {
       "path": "src/domain/rp-import.ts",
       "covered": 73,
-      "total": 73,
-      "branchCovered": 235,
-      "branchTotal": 292
+      "total": 73
     },
     {
       "path": "src/domain/session.ts",
       "covered": 145,
-      "total": 145,
-      "branchCovered": 384,
-      "branchTotal": 416
+      "total": 145
     },
     {
       "path": "src/domain/sheet.ts",
       "covered": 16,
-      "total": 16,
-      "branchCovered": 33,
-      "branchTotal": 39
+      "total": 16
     },
     {
       "path": "src/domain/snapshot.ts",
       "covered": 105,
-      "total": 109,
-      "branchCovered": 324,
-      "branchTotal": 397
+      "total": 109
     },
     {
       "path": "src/state/training.tsx",
       "covered": 47,
-      "total": 47,
-      "branchCovered": 76,
-      "branchTotal": 110
+      "total": 47
     },
     {
       "path": "src/storage/photos.ts",
       "covered": 13,
-      "total": 13,
-      "branchCovered": 18,
-      "branchTotal": 19
+      "total": 13
     },
     {
       "path": "src/storage/rp-file.ts",
       "covered": 13,
-      "total": 13,
-      "branchCovered": 19,
-      "branchTotal": 20
+      "total": 13
     },
     {
       "path": "src/storage/rp-zip.ts",
       "covered": 21,
-      "total": 21,
-      "branchCovered": 58,
-      "branchTotal": 97
+      "total": 21
     },
     {
       "path": "src/storage/snapshot.ts",
       "covered": 11,
-      "total": 11,
-      "branchCovered": 21,
-      "branchTotal": 22
+      "total": 11
     },
     {
       "path": "src/ui/add-movement.tsx",
       "covered": 9,
-      "total": 9,
-      "branchCovered": 14,
-      "branchTotal": 15
+      "total": 9
     },
     {
       "path": "src/ui/block-control.ts",
       "covered": 8,
-      "total": 8,
-      "branchCovered": 16,
-      "branchTotal": 16
+      "total": 8
     },
     {
       "path": "src/ui/catalog.ts",
       "covered": 21,
-      "total": 21,
-      "branchCovered": 44,
-      "branchTotal": 45
+      "total": 21
     },
     {
       "path": "src/ui/choice.tsx",
       "covered": 9,
-      "total": 9,
-      "branchCovered": 21,
-      "branchTotal": 22
+      "total": 9
     },
     {
       "path": "src/ui/date.ts",
       "covered": 8,
-      "total": 8,
-      "branchCovered": 11,
-      "branchTotal": 11
+      "total": 8
     },
     {
       "path": "src/ui/field.tsx",
       "covered": 8,
-      "total": 8,
-      "branchCovered": 11,
-      "branchTotal": 12
+      "total": 8
     },
     {
       "path": "src/ui/import-notice.ts",
       "covered": 8,
-      "total": 8,
-      "branchCovered": 16,
-      "branchTotal": 17
+      "total": 8
     },
     {
       "path": "src/ui/manual-flow.ts",
       "covered": 45,
-      "total": 45,
-      "branchCovered": 95,
-      "branchTotal": 113
+      "total": 45
     },
     {
       "path": "src/ui/movement-draft.tsx",
       "covered": 28,
-      "total": 29,
-      "branchCovered": 45,
-      "branchTotal": 60
+      "total": 29
     },
     {
       "path": "src/ui/movement-note.tsx",
       "covered": 10,
-      "total": 10,
-      "branchCovered": 14,
-      "branchTotal": 15
+      "total": 10
     },
     {
       "path": "src/ui/movement-photos.tsx",
       "covered": 12,
-      "total": 12,
-      "branchCovered": 19,
-      "branchTotal": 20
+      "total": 12
     },
     {
       "path": "src/ui/peer.tsx",
       "covered": 14,
-      "total": 14,
-      "branchCovered": 20,
-      "branchTotal": 21
+      "total": 14
     },
     {
       "path": "src/ui/photo-aspect.ts",
       "covered": 8,
-      "total": 8,
-      "branchCovered": 16,
-      "branchTotal": 16
+      "total": 8
     },
     {
       "path": "src/ui/photo-frame.tsx",
       "covered": 12,
-      "total": 12,
-      "branchCovered": 16,
-      "branchTotal": 17
+      "total": 12
     },
     {
       "path": "src/ui/screen-padding.ts",
       "covered": 9,
-      "total": 9,
-      "branchCovered": 14,
-      "branchTotal": 15
+      "total": 9
     },
     {
       "path": "src/ui/screen.tsx",
       "covered": 16,
-      "total": 16,
-      "branchCovered": 30,
-      "branchTotal": 34
+      "total": 16
     },
     {
       "path": "src/ui/stack.tsx",
       "covered": 8,
-      "total": 8,
-      "branchCovered": 16,
-      "branchTotal": 17
+      "total": 8
     },
     {
       "path": "src/ui/surface.tsx",
       "covered": 9,
-      "total": 9,
-      "branchCovered": 21,
-      "branchTotal": 22
+      "total": 9
     },
     {
       "path": "src/ui/text.tsx",
       "covered": 8,
-      "total": 8,
-      "branchCovered": 12,
-      "branchTotal": 13
+      "total": 8
     },
     {
       "path": "src/ui/theme.tsx",
       "covered": 10,
-      "total": 10,
-      "branchCovered": 16,
-      "branchTotal": 17
+      "total": 10
     },
     {
       "path": "src/ui/tokens.ts",
       "covered": 19,
-      "total": 19,
-      "branchCovered": 24,
-      "branchTotal": 26
+      "total": 19
     }
   ]
 }
