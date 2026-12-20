@@ -20,6 +20,7 @@ import {
   peakBefore,
   recentSessions,
   removeMovement,
+  resetPeak,
   renameSavedPlan,
   savePlan,
   SESSION_WINDOW_MS,
@@ -575,6 +576,168 @@ test("peakBefore keeps the heavier set at each index when visits disagree", () =
     { index: 0, weight: 80, reps: 10 },
     { index: 1, weight: 60, reps: 10 },
   ]);
+});
+
+test("resetPeak clears the saved peak and keeps the earlier session", () => {
+  let state = adoptPlan(initialState(program), planFor(3));
+  const lat = movementNamed(state, "高位下拉");
+  const fullA = dayLabeled(3, "全身 A");
+  const fullB = dayLabeled(3, "全身 B");
+  const first = mustOpen(
+    openVisit(state, { dayId: fullA.id, today: "2026-12-01", now: "2026-12-01T08:00:00.000Z" }),
+  );
+  const firstBlock = pullBlockId(first.state, first.visitId);
+  state = chooseMovement(program, first.state, {
+    visitId: first.visitId,
+    blockId: firstBlock,
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: first.visitId,
+    blockId: firstBlock,
+    index: 0,
+    weight: "40",
+    reps: "8",
+  });
+  state = markSavedVisits(first.state, state, "2026-12-01T08:05:00.000Z");
+  const planId = state.plan?.id;
+  if (!planId) throw new Error("plan");
+  const second = mustOpen(
+    openVisit(state, { dayId: fullB.id, today: "2026-12-02", now: "2026-12-02T08:00:00.000Z" }),
+  );
+  const secondBlock = pullBlockId(second.state, second.visitId);
+  state = chooseMovement(program, second.state, {
+    visitId: second.visitId,
+    blockId: secondBlock,
+    movementId: lat.id,
+  });
+  assert.deepEqual(peakBefore(state, { movementId: lat.id, excludingVisitId: second.visitId }), [
+    { index: 0, weight: 40, reps: 8 },
+  ]);
+  assert.deepEqual(movementProgress(state, lat.id)?.sets, [{ index: 0, weight: 40, reps: 8 }]);
+  state = resetPeak(state, {
+    movementId: lat.id,
+    now: "2026-12-02T08:10:00.000Z",
+    visitId: second.visitId,
+    blockId: secondBlock,
+  });
+  assert.deepEqual(peakBefore(state, { movementId: lat.id, excludingVisitId: second.visitId }), []);
+  assert.equal(movementProgress(state, lat.id), null);
+  assert.deepEqual(rowsOf(state, second.visitId), [
+    { weight: "", reps: "" },
+    { weight: "", reps: "" },
+    { weight: "", reps: "" },
+  ]);
+  assert.deepEqual(
+    recentSessions(state, {
+      planId,
+      dayId: fullA.id,
+      blockId: firstBlock,
+      movementId: lat.id,
+      excludingVisitId: second.visitId,
+    }).map((session) => session.sets),
+    [[{ index: 0, weight: 40, reps: 8 }]],
+  );
+});
+
+test("a later visit after resetPeak can record a new peak", () => {
+  let state = adoptPlan(initialState(program), planFor(3));
+  const lat = movementNamed(state, "高位下拉");
+  const fullA = dayLabeled(3, "全身 A");
+  const fullB = dayLabeled(3, "全身 B");
+  const fullC = dayLabeled(3, "全身 C");
+  const first = mustOpen(
+    openVisit(state, { dayId: fullA.id, today: "2026-12-01", now: "2026-12-01T08:00:00.000Z" }),
+  );
+  const firstBlock = pullBlockId(first.state, first.visitId);
+  state = chooseMovement(program, first.state, {
+    visitId: first.visitId,
+    blockId: firstBlock,
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: first.visitId,
+    blockId: firstBlock,
+    index: 0,
+    weight: "40",
+    reps: "8",
+  });
+  state = markSavedVisits(first.state, state, "2026-12-01T08:05:00.000Z");
+  const second = mustOpen(
+    openVisit(state, { dayId: fullB.id, today: "2026-12-02", now: "2026-12-02T08:00:00.000Z" }),
+  );
+  const secondBlock = pullBlockId(second.state, second.visitId);
+  state = chooseMovement(program, second.state, {
+    visitId: second.visitId,
+    blockId: secondBlock,
+    movementId: lat.id,
+  });
+  state = resetPeak(state, {
+    movementId: lat.id,
+    now: "2026-12-02T08:10:00.000Z",
+    visitId: second.visitId,
+    blockId: secondBlock,
+  });
+  state = editSet(state, {
+    visitId: second.visitId,
+    blockId: secondBlock,
+    index: 0,
+    weight: "50",
+    reps: "6",
+  });
+  state = markSavedVisits(second.state, state, "2026-12-02T08:15:00.000Z");
+  assert.deepEqual(movementProgress(state, lat.id)?.sets, [{ index: 0, weight: 50, reps: 6 }]);
+  const third = mustOpen(
+    openVisit(state, { dayId: fullC.id, today: "2026-12-03", now: "2026-12-03T08:00:00.000Z" }),
+  );
+  assert.deepEqual(peakBefore(third.state, { movementId: lat.id, excludingVisitId: third.visitId }), [
+    { index: 0, weight: 50, reps: 6 },
+  ]);
+});
+
+test("chooseMovement after resetPeak seeds empty rows", () => {
+  let state = adoptPlan(initialState(program), planFor(3));
+  const lat = movementNamed(state, "高位下拉");
+  const fullA = dayLabeled(3, "全身 A");
+  const fullB = dayLabeled(3, "全身 B");
+  const first = mustOpen(
+    openVisit(state, { dayId: fullA.id, today: "2026-12-01", now: "2026-12-01T08:00:00.000Z" }),
+  );
+  const firstBlock = pullBlockId(first.state, first.visitId);
+  state = chooseMovement(program, first.state, {
+    visitId: first.visitId,
+    blockId: firstBlock,
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: first.visitId,
+    blockId: firstBlock,
+    index: 0,
+    weight: "40",
+    reps: "8",
+  });
+  state = markSavedVisits(first.state, state, "2026-12-01T08:05:00.000Z");
+  const second = mustOpen(
+    openVisit(state, { dayId: fullB.id, today: "2026-12-02", now: "2026-12-02T08:00:00.000Z" }),
+  );
+  const secondBlock = pullBlockId(second.state, second.visitId);
+  state = resetPeak(second.state, {
+    movementId: lat.id,
+    now: "2026-12-02T08:10:00.000Z",
+    visitId: second.visitId,
+    blockId: secondBlock,
+  });
+  state = chooseMovement(program, state, {
+    visitId: second.visitId,
+    blockId: secondBlock,
+    movementId: lat.id,
+  });
+  assert.deepEqual(rowsOf(state, second.visitId), [
+    { weight: "", reps: "" },
+    { weight: "", reps: "" },
+    { weight: "", reps: "" },
+  ]);
+  assert.deepEqual(peakBefore(state, { movementId: lat.id, excludingVisitId: second.visitId }), []);
 });
 
 test("chooseMovement seeds each set from that per-index peak", () => {

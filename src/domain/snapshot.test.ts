@@ -4,7 +4,7 @@ import { programSource } from "../data/program";
 import { addGym } from "./gym";
 import { placedWeek } from "./placed-week";
 import { addCategory, emptyBoard } from "./placement";
-import { loadProgram, type Day, type DayCount, type VisitId } from "./program";
+import { isBlockId, isVisitId, loadProgram, type BlockId, type Day, type DayCount, type VisitId } from "./program";
 import {
   addMovement,
   adoptPlan,
@@ -14,6 +14,7 @@ import {
   openVisit,
   removeMovement,
   savePlan,
+  resetPeak,
   setDraft,
   setMovementNote,
   type AppState,
@@ -41,6 +42,16 @@ function dayLabeled(dayCount: DayCount, label: string): Day {
 function mustOpen(result: OpenVisitResult): { state: AppState; visitId: VisitId } {
   if (!result.ok) throw new Error(result.reason);
   return result;
+}
+
+function visitNamed(id: string): VisitId {
+  if (!isVisitId(id)) throw new Error(id);
+  return id;
+}
+
+function blockNamed(id: string): BlockId {
+  if (!isBlockId(id)) throw new Error(id);
+  return id;
 }
 
 function loggedUpper(state: AppState): AppState {
@@ -556,6 +567,41 @@ test("a version 4 movement without a note parses as an empty note", () => {
   delete first.note;
   const parsed = parseSnapshot(raw, program);
   assert.equal(parsed.movements.find((item) => item.id === first.id)?.note, "");
+});
+
+test("a version 4 movement without peakResetAt parses as null", () => {
+  const raw = jsonOf(initialState(program));
+  assert.equal(raw.version, 4);
+  const movements = raw.movements;
+  if (!Array.isArray(movements)) throw new Error("movements");
+  const first = movements[0];
+  if (!isRecord(first) || typeof first.id !== "string") throw new Error("movement");
+  delete first.peakResetAt;
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.movements.find((item) => item.id === first.id)?.peakResetAt, null);
+  first.peakResetAt = "nope";
+  assert.equal(parseSnapshot(raw, program).movements.find((item) => item.id === first.id)?.peakResetAt, null);
+});
+
+test("peakResetAt round-trips through the snapshot", () => {
+  const state = initialState(program);
+  const lat = state.movements.find((item) => item.name === "高位下拉");
+  const other = state.movements.find((item) => item.name === "引體向上");
+  if (!lat || !other) throw new Error("movement");
+  const reset = resetPeak(state, {
+    movementId: lat.id,
+    now: "2026-12-02T08:10:00.000Z",
+    visitId: visitNamed("visit_1"),
+    blockId: blockNamed("block_1"),
+  });
+  const snap = toSnapshot(reset);
+  assert.equal(snap.version, 4);
+  assert.equal(snap.movements.find((item) => item.id === lat.id)?.peakResetAt, "2026-12-02T08:10:00.000Z");
+  assert.equal(snap.movements.find((item) => item.id === other.id)?.peakResetAt, null);
+  const parsed = parseSnapshot(snap, program);
+  assert.equal(parsed.movements.find((item) => item.id === lat.id)?.peakResetAt, "2026-12-02T08:10:00.000Z");
+  assert.equal(parsed.movements.find((item) => item.id === other.id)?.peakResetAt, null);
+  assert.deepEqual(parsed, reset);
 });
 
 test("a movement note round-trips through the snapshot", () => {

@@ -137,6 +137,7 @@ export function toSnapshot(state: AppState) {
       gymIds: [...movement.gymIds],
       photoIds: [...movement.photoIds],
       note: movement.note,
+      peakResetAt: movement.peakResetAt,
     })),
     rpLinks: state.rpLinks.map((link) => ({ rpId: link.rpId, movementId: link.movementId })),
     draft: snapshotDraft(state.draft),
@@ -272,6 +273,7 @@ function seedMovements(program: Program): Movement[] {
     gymIds,
     photoIds,
     note: "",
+    peakResetAt: null,
   }));
 }
 
@@ -280,7 +282,7 @@ function parseLegacyMovement(value: unknown, program: Program): Movement | null 
   if (!core) return null;
   const gymIds: readonly GymId[] = [];
   const photoIds: readonly PhotoId[] = [];
-  return { ...core, gymIds, photoIds, note: storedNote(value) };
+  return { ...core, gymIds, photoIds, note: storedNote(value), peakResetAt: storedPeakResetAt(value) };
 }
 
 function parseMovementV3(value: unknown, program: Program, gymIds: ReadonlySet<string>): Movement | null {
@@ -291,12 +293,20 @@ function parseMovementV3(value: unknown, program: Program, gymIds: ReadonlySet<s
     gymIds: readIds(value.gymIds, isGymId, (id) => gymIds.has(id)),
     photoIds: readIds(value.photoIds, isPhotoId, () => true),
     note: storedNote(value),
+    peakResetAt: storedPeakResetAt(value),
   };
 }
 
 function storedNote(value: unknown): string {
   if (!isRecord(value)) return "";
   return typeof value.note === "string" ? value.note : "";
+}
+
+function storedPeakResetAt(value: unknown): string | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.peakResetAt !== "string") return null;
+  if (!Number.isFinite(Date.parse(value.peakResetAt))) return null;
+  return value.peakResetAt;
 }
 
 function parseMovementCore(

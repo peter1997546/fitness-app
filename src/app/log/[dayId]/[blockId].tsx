@@ -24,7 +24,7 @@ export default function LogScreen() {
   const rawBlock = one(params.blockId);
   const dayId = isDayId(rawDay) ? rawDay : null;
   const blockId = isBlockId(rawBlock) ? rawBlock : null;
-  const { program, state, openVisit, chooseMovement, editSet, save, clean, setCurrentGym } = useTraining();
+  const { program, state, openVisit, chooseMovement, editSet, resetPeak, save, clean, setCurrentGym } = useTraining();
   const dayPlan = dayId && state.plan ? (state.plan.week.days.find((item) => item.id === dayId) ?? null) : null;
   const block = dayPlan && blockId ? (dayPlan.blocks.find((item) => item.id === blockId) ?? null) : null;
   const found = block ? category(program, { categoryId: block.categoryId }) : null;
@@ -160,6 +160,13 @@ export default function LogScreen() {
         {formatReps(block.reps)} {formatRir(found.rir)} {formatRest(found.restSec)}
       </Text>
       <BorderButton label="換動作" onPress={() => setPicking(true)} />
+      {peak.length > 0 ? (
+        <BorderButton
+          testID="reset-peak"
+          label="重設最佳"
+          onPress={() => resetPeak({ movementId: movement.id, visitId: visit.id, blockId: block.id })}
+        />
+      ) : null}
       {log.rows.map((row, index) => (
         <Surface key={index}>
           <Text role="title">第{index + 1}組</Text>

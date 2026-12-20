@@ -45,6 +45,7 @@ import {
   renameSavedPlan as renameSavedPlanInState,
   savePlan as savePlanInState,
   setDraft as setDraftInState,
+  resetPeak as resetPeakInState,
   setMovementNote as setMovementNoteInState,
   type AddMovementResult,
   type AddPhotoResult,
@@ -75,6 +76,7 @@ type Training = {
   openVisit: (input: { dayId: DayId; today: string; now: string }) => OpenVisitResult;
   chooseMovement: (input: { visitId: VisitId; blockId: BlockId; movementId: MovementId }) => void;
   editSet: (input: { visitId: VisitId; blockId: BlockId; index: number; weight: string; reps: string }) => void;
+  resetPeak: (input: { movementId: MovementId; visitId: VisitId; blockId: BlockId }) => void;
   addMovement: (input: { categoryId: CategoryId; name: string; gymId: GymId | null }) => AddMovementResult;
   removeMovement: (input: { movementId: MovementId }) => RemoveMovementResult;
   addGym: (input: { name: string }) => AddGymResult;
@@ -231,6 +233,19 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       commit(editSetInState(current, input));
     },
     [commit],
+  );
+
+  const resetPeak = useCallback(
+    (input: { movementId: MovementId; visitId: VisitId; blockId: BlockId }) => {
+      const current = stateRef.current;
+      if (!current) return;
+      const now = new Date().toISOString();
+      commit(resetPeakInState(current, { ...input, now }));
+      const baseline = pendingRef.current ?? savedStateRef.current;
+      if (!baseline) return;
+      writeDisk(resetPeakInState(baseline, { ...input, now }));
+    },
+    [commit, writeDisk],
   );
 
   const addMovement = useCallback(
@@ -463,6 +478,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     openVisit,
     chooseMovement,
     editSet,
+    resetPeak,
     addMovement,
     removeMovement,
     addGym,
