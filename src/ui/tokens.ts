@@ -36,7 +36,7 @@ export const lightTheme = {
     textMuted: hex("#636366"),
     accent: hex("#1F6B4A"),
     onAccent: hex("#FFFFFF"),
-    border: hex("#E5E5EA"),
+    border: hex("#86868B"),
     shadow: hex("#000000"),
   },
 } satisfies Theme;
@@ -50,7 +50,7 @@ export const darkTheme = {
     textMuted: hex("#98989F"),
     accent: hex("#30D158"),
     onAccent: hex("#000000"),
-    border: hex("#38383A"),
+    border: hex("#8E8E93"),
     shadow: hex("#000000"),
   },
 } satisfies Theme;
