@@ -315,19 +315,23 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
     unranked.map((item) => item.name),
     ["丙", "甲", "乙"].slice().sort((left, right) => left.localeCompare(right, "zh-Hant")),
   );
+  const unrankedMove = unranked[1];
+  if (!unrankedMove) throw new Error("unranked");
   const moved = moveInRank(state, {
     gymId: gym.gymId,
     categoryId: category.id,
-    movementId: unranked[1].id,
+    movementId: unrankedMove.id,
     direction: "up",
   });
   if (!moved.ok) throw new Error(moved.reason);
   const ranked = movementsForLog(moved.state, { categoryId: category.id, gymId: gym.gymId, lastUsedId: null });
-  assert.equal(ranked[0]?.id, unranked[1]?.id);
-  const left = setMembership(moved.state, { movementId: ranked[0].id, gymId: gym.gymId, member: false });
+  assert.equal(ranked[0]?.id, unrankedMove.id);
+  const rankedFirst = ranked[0];
+  if (!rankedFirst) throw new Error("ranked");
+  const left = setMembership(moved.state, { movementId: rankedFirst.id, gymId: gym.gymId, member: false });
   if (!left.ok) throw new Error(left.reason);
   assert.equal(
-    left.state.ranks[0]?.movementIds.includes(ranked[0].id),
+    left.state.ranks[0]?.movementIds.includes(rankedFirst.id),
     false,
   );
   assert.equal(compareMovements({ name: "甲", id: "a" }, { name: "甲", id: "b" }), -1);
@@ -335,17 +339,19 @@ void test("log order prefers last used, then rank, then name, and leaving a gym 
   assert.equal(compareMovements({ name: "甲", id: "a" }, { name: "甲", id: "a" }), 0);
   const rank = left.state.ranks[0];
   if (!rank) throw new Error("rank");
+  const rankMovementId = rank.movementIds[0];
+  if (!rankMovementId) throw new Error("rank movement");
   assert.equal(
     ranksAfterJoin(left.state.ranks, {
       gymId: gym.gymId,
       categoryId: category.id,
-      movementId: rank.movementIds[0],
+      movementId: rankMovementId,
     }),
     left.state.ranks,
   );
-  const dropped = ranksDroppingMovement(left.state.ranks, rank.movementIds[0]);
-  assert.equal(dropped[0]?.movementIds.includes(rank.movementIds[0]), false);
-  assert.equal(ranksDroppingMovement(dropped, rank.movementIds[0]), dropped);
+  const dropped = ranksDroppingMovement(left.state.ranks, rankMovementId);
+  assert.equal(dropped[0]?.movementIds.includes(rankMovementId), false);
+  assert.equal(ranksDroppingMovement(dropped, rankMovementId), dropped);
   assert.deepEqual(moveInRank(state, { gymId: "gym_9" as typeof gym.gymId, categoryId: category.id, movementId: first.id, direction: "up" }), {
     ok: false,
     reason: "unknown_gym",

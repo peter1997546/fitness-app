@@ -60,11 +60,13 @@ void test("the six day sheet builds one board and a second build matches it", ()
 void test("a bad sheet builds nothing", () => {
   const chest = program.categories.find((item) => item.id === "chest_horizontal");
   if (!chest) throw new Error("chest");
+  const firstDay = sixDaySheet.days[0];
+  if (!firstDay) throw new Error("sheet day");
   const missing: PlanSheet = {
     weekId: "six_day",
     days: [
       {
-        dayId: sixDaySheet.days[0].dayId,
+        dayId: firstDay.dayId,
         blocks: [{ categoryId: "not_a_category" as CategoryId, sets: 3 }],
       },
     ],
@@ -72,12 +74,12 @@ void test("a bad sheet builds nothing", () => {
   assert.equal(boardFromSheet(program, missing), null);
   const low: PlanSheet = {
     weekId: "six_day",
-    days: [{ dayId: sixDaySheet.days[0].dayId, blocks: [{ categoryId: chest.id, sets: 1 }] }],
+    days: [{ dayId: firstDay.dayId, blocks: [{ categoryId: chest.id, sets: 1 }] }],
   };
   assert.equal(boardFromSheet(program, low), null);
   const repeated: PlanSheet = {
     weekId: "six_day",
-    days: [sixDaySheet.days[0], sixDaySheet.days[0]],
+    days: [firstDay, firstDay],
   };
   assert.equal(boardFromSheet(program, repeated), null);
 });

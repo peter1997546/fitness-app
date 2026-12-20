@@ -918,7 +918,9 @@ void test("findVisit for an adopted day does not return the history visit", () =
   assert.equal(findVisit(planned.state, { dayId: upper.id, today: localDay(recordedAt) }), null);
   assert.equal(findVisit(planned.state, { dayId: upper.id, today: "2026-12-04" })?.id, opened.visitId);
   const blockIds = week.days.flatMap((day) => day.blocks.map((block) => block.id));
-  assert.equal(blockIds.includes(history?.slots[0]?.blockId ?? "block_1"), false);
+  const historyBlockId = history?.slots[0]?.blockId;
+  if (!historyBlockId) throw new Error("history block");
+  assert.equal(blockIds.includes(historyBlockId), false);
 });
 
 void test("removing a linked movement drops that rp link", () => {
