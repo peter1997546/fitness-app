@@ -6,7 +6,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - Launch the web client with `fitness-verify.mjs launch` and a new `FITNESS_VERIFY_HOME` under `/tmp`.
 - Set `FITNESS_VERIFY_PORT` to a free port. Do not attach to an Expo server this run did not start.
-- Leave the Chrome profile empty. The app then shows `排課表`, `動作庫`, `健身房`, and `已存課表`, with seeded movements and no gyms.
+- Leave the Chrome profile empty. The app then shows `排課表`, `載入六日課表`, `動作庫`, `健身房`, `已存課表`, and `讀入 RP 備份`, with seeded movements and no gyms.
 - Run `fitness-verify.mjs doctor` and require `ok=true`, the expected URL, and `appReady=true`.
 - Never drive a profile or a port that was not started by this verification run.
 
@@ -46,3 +46,4 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Gyms](./gyms.md) covers adding a gym, choosing it, renaming it, and deleting it.
 - [Saved plans](./saved-plans.md) covers the library list, rename, delete, and replacing an unsaved active plan.
 - [Six-day sheet](./six-day-sheet.md) covers loading the bundled six-day board without replacing the active plan until it is adopted.
+- [RP backup import](./rp-import.md) covers opening `讀入 RP 備份`, choosing the fixture zip, and seeing the imported movement.
