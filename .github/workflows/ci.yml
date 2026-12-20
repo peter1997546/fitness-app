@@ -64,6 +64,9 @@ jobs:
       - name: Test the training log
         run: npm test
 
+      - name: Check unsaved visits stay off disk
+        run: npm run verify:training-save
+
       - name: Typecheck
         run: npm run typecheck
 
