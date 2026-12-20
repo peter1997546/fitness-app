@@ -44,7 +44,7 @@ ROOT_FILES = [
     "CODE_OF_CONDUCT.md",
 ]
 
-ROOT_DIRS = [".github", "scripts"]
+ROOT_DIRS = [".github", "scripts", "src"]
 
 HEADINGS = [
     "## Why",

@@ -1,0 +1,112 @@
+{
+  "covered": 667,
+  "total": 725,
+  "functions": 92,
+  "files": [
+    {
+      "path": "src/data/program.ts",
+      "covered": 6,
+      "total": 6
+    },
+    {
+      "path": "src/domain/entry.ts",
+      "covered": 14,
+      "total": 14
+    },
+    {
+      "path": "src/domain/format.ts",
+      "covered": 18,
+      "total": 18
+    },
+    {
+      "path": "src/domain/gym.ts",
+      "covered": 44,
+      "total": 55
+    },
+    {
+      "path": "src/domain/placed-week.ts",
+      "covered": 10,
+      "total": 10
+    },
+    {
+      "path": "src/domain/placement.ts",
+      "covered": 44,
+      "total": 44
+    },
+    {
+      "path": "src/domain/program.ts",
+      "covered": 82,
+      "total": 84
+    },
+    {
+      "path": "src/domain/rp-import.ts",
+      "covered": 73,
+      "total": 73
+    },
+    {
+      "path": "src/domain/session.ts",
+      "covered": 131,
+      "total": 138
+    },
+    {
+      "path": "src/domain/sheet.ts",
+      "covered": 16,
+      "total": 16
+    },
+    {
+      "path": "src/domain/snapshot.ts",
+      "covered": 102,
+      "total": 109
+    },
+    {
+      "path": "src/storage/rp-zip.ts",
+      "covered": 21,
+      "total": 21
+    },
+    {
+      "path": "src/storage/snapshot.ts",
+      "covered": 0,
+      "total": 11
+    },
+    {
+      "path": "src/ui/block-control.ts",
+      "covered": 8,
+      "total": 8
+    },
+    {
+      "path": "src/ui/catalog.ts",
+      "covered": 19,
+      "total": 21
+    },
+    {
+      "path": "src/ui/date.ts",
+      "covered": 0,
+      "total": 8
+    },
+    {
+      "path": "src/ui/import-notice.ts",
+      "covered": 8,
+      "total": 8
+    },
+    {
+      "path": "src/ui/manual-flow.ts",
+      "covered": 45,
+      "total": 45
+    },
+    {
+      "path": "src/ui/photo-aspect.ts",
+      "covered": 8,
+      "total": 8
+    },
+    {
+      "path": "src/ui/screen-padding.ts",
+      "covered": 9,
+      "total": 9
+    },
+    {
+      "path": "src/ui/tokens.ts",
+      "covered": 9,
+      "total": 19
+    }
+  ]
+}

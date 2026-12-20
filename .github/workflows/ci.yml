@@ -73,6 +73,12 @@ jobs:
       - name: Check unsaved visits stay off disk
         run: npm run verify:training-save
 
+      - name: Test coverage gates
+        run: npm run test:coverage
+
+      - name: Check unit test coverage drop
+        run: npm run check:coverage
+
       - name: Typecheck
         run: npm run typecheck
 
