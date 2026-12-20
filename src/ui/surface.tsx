@@ -15,7 +15,7 @@ export function Surface({ children, onPress, testID, fill = false }: SurfaceProp
   const box: ViewStyle = {
     backgroundColor: theme.color.surface,
     borderRadius: radius.md,
-    padding: space.md,
+    padding: space.sm,
     gap: space.xs,
     shadowColor: theme.color.shadow,
     shadowOffset: { width: shadow.offsetX, height: shadow.offsetY },
