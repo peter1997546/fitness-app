@@ -57,7 +57,12 @@ export function Screen({
             accessibilityRole="button"
             testID="screen-back"
             onPress={typeof back === "function" ? back : popRoute}
-            style={{ alignSelf: "flex-start", minHeight: layout.minTouch, justifyContent: "center" }}
+            style={{
+              alignSelf: "flex-start",
+              minHeight: layout.minTouch,
+              minWidth: layout.minTouch,
+              justifyContent: "center",
+            }}
           >
             <Text role="control" tone="accent">
               返回
