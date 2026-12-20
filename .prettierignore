@@ -1,0 +1,7 @@
+node_modules
+coverage
+dist
+.expo
+package-lock.json
+.cursor/skills/verify-fitness-app/scripts/node_modules
+.cursor/skills/verify-fitness-app/scripts/package-lock.json

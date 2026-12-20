@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,12 @@ const fixture = join(here, 'fixtures', 'lint-debugger', 'debugger.js');
 function run(command, args, cwd) {
   return spawnSync(command, args, { cwd, encoding: 'utf8' });
 }
+
+test('lint covers the eslint config and the verify driver', () => {
+  const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+  assert.match(pkg.scripts.lint, /eslint\.config\.mjs/);
+  assert.match(pkg.scripts.lint, /\.cursor\/skills\/verify-fitness-app\/scripts/);
+});
 
 test('the repo passes npm run lint', () => {
   const result = run('npm', ['run', 'lint'], repoRoot);
