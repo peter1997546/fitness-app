@@ -60,6 +60,7 @@ function mockLive() {
   };
 }
 
+/** @param {{ live?: Record<string, unknown> }} [overrides] */
 function mockReport(overrides = {}) {
   return assembleReport({
     measuredAt: "2026-12-20T00:00:00.000Z",
@@ -121,15 +122,16 @@ test("compare marks higher contrast better and lower contrast worse", () => {
   const afterBetter = mockReport();
   const afterWorse = mockReport();
   const beforeContrast = before.dimensions.find(
-    (item) => item.id === "textContrast",
+    (item) => item?.id === "textContrast",
   );
   const betterContrast = afterBetter.dimensions.find(
-    (item) => item.id === "textContrast",
+    (item) => item?.id === "textContrast",
   );
   const worseContrast = afterWorse.dimensions.find(
-    (item) => item.id === "textContrast",
+    (item) => item?.id === "textContrast",
   );
   assert.ok(beforeContrast && betterContrast && worseContrast);
+  if (!beforeContrast || !betterContrast || !worseContrast) return;
   betterContrast.value = beforeContrast.value + 1;
   worseContrast.value = beforeContrast.value - 1;
   const better = compareReports(before, afterBetter).find(
@@ -145,9 +147,12 @@ test("compare marks higher contrast better and lower contrast worse", () => {
 test("compare marks a larger type step better", () => {
   const before = mockReport();
   const after = mockReport();
-  const beforeScale = before.dimensions.find((item) => item.id === "typeScale");
-  const afterScale = after.dimensions.find((item) => item.id === "typeScale");
+  const beforeScale = before.dimensions.find(
+    (item) => item?.id === "typeScale",
+  );
+  const afterScale = after.dimensions.find((item) => item?.id === "typeScale");
   assert.ok(beforeScale && afterScale);
+  if (!beforeScale || !afterScale) return;
   afterScale.value = beforeScale.value + 0.1;
   const delta = compareReports(before, after).find(
     (item) => item.id === "typeScale",
@@ -158,9 +163,10 @@ test("compare marks a larger type step better", () => {
 test("compare marks fewer occlusions better", () => {
   const before = mockReport();
   const after = mockReport();
-  const beforeOcc = before.dimensions.find((item) => item.id === "occlusion");
-  const afterOcc = after.dimensions.find((item) => item.id === "occlusion");
+  const beforeOcc = before.dimensions.find((item) => item?.id === "occlusion");
+  const afterOcc = after.dimensions.find((item) => item?.id === "occlusion");
   assert.ok(beforeOcc && afterOcc);
+  if (!beforeOcc || !afterOcc) return;
   beforeOcc.value = 2;
   beforeOcc.status = "fail";
   afterOcc.value = 0;
@@ -174,16 +180,17 @@ test("compare marks fewer occlusions better", () => {
 test("assembled report contains every dimension and no score field", () => {
   const report = mockReport();
   assert.deepEqual(
-    report.dimensions.map((item) => item.id),
+    report.dimensions.map((item) => item?.id),
     DIMENSION_IDS,
   );
   assert.equal(report.dimensions.length, 18);
   assert.equal(reportHasScoreField(report), false);
   assert.equal("score" in report, false);
   assert.equal(validateReport(report).length, 0);
-  const outcome = report.dimensions.find((item) => item.id === "taskOutcome");
+  const outcome = report.dimensions.find((item) => item?.id === "taskOutcome");
   assert.equal(outcome?.status, "unmeasured");
   for (const dimension of report.dimensions) {
+    assert.ok(dimension);
     assert.equal(typeof dimension.formula, "string");
     assert.ok(dimension.formula.length > 0);
   }
@@ -191,13 +198,15 @@ test("assembled report contains every dimension and no score field", () => {
 
 test("choice load uses Hick entropy log2(n)", () => {
   const report = mockReport({ live: { maxChoiceCount: 8 } });
-  const choice = report.dimensions.find((item) => item.id === "choiceLoad");
+  const choice = report.dimensions.find((item) => item?.id === "choiceLoad");
   assert.equal(choice?.formula, "log2(n)");
   assert.equal(choice?.value, 3);
 });
 
 test("a report missing a formula fails validation", () => {
   const report = mockReport();
-  report.dimensions[0] = { ...report.dimensions[0], formula: "" };
+  const first = report.dimensions[0];
+  assert.ok(first);
+  report.dimensions[0] = { ...first, formula: "" };
   assert.match(validateReport(report).join("\n"), /no formula/);
 });

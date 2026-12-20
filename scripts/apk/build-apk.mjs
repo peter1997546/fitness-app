@@ -25,6 +25,7 @@ import { ensureJdk, ensureSdk } from "./fetch.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
 
+/** @returns {never} */
 function fail(message) {
   console.error(message);
   process.exit(1);
@@ -56,7 +57,10 @@ function toolEnv(jdkHome, sdkRoot) {
     parts.push(path.join(sdkRoot, "cmdline-tools", "latest", "bin"));
   }
   if (process.env.PATH) parts.push(process.env.PATH);
-  const env = { ...process.env, PATH: parts.join(path.delimiter) };
+  const env = /** @type {NodeJS.ProcessEnv} */ ({
+    ...process.env,
+    PATH: parts.join(path.delimiter),
+  });
   if (jdkHome) env.JAVA_HOME = jdkHome;
   if (sdkRoot) {
     env.ANDROID_HOME = sdkRoot;

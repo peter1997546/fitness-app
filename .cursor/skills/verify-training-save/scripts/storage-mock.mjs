@@ -3,8 +3,28 @@
 
 const BAG = "__verifyTrainingSaveStorage";
 
+/**
+ * @typedef {{
+ *   value: string,
+ *   resolve: (value?: void) => void,
+ *   reject: (error: Error) => void,
+ * }} InflightWrite
+ */
+
+/**
+ * @typedef {{
+ *   disk: string | null,
+ *   inflight: InflightWrite | null,
+ *   overlap: boolean,
+ * }} StorageBag
+ */
+
+/** @returns {StorageBag} */
 function bag() {
-  const holder = globalThis;
+  const holder =
+    /** @type {typeof globalThis & Record<string, StorageBag | undefined>} */ (
+      globalThis
+    );
   if (!holder[BAG]) {
     holder[BAG] = { disk: null, inflight: null, overlap: false };
   }
@@ -18,14 +38,17 @@ export function resetStorage() {
   state.overlap = false;
 }
 
+/** @returns {string | null} */
 export function diskText() {
   return bag().disk;
 }
 
+/** @param {string | null} value */
 export function setDisk(value) {
   bag().disk = value;
 }
 
+/** @returns {InflightWrite | null} */
 export function inflightWrite() {
   return bag().inflight;
 }
@@ -45,14 +68,20 @@ export async function getItem() {
   return bag().disk;
 }
 
+/**
+ * @param {string} _key
+ * @param {string} value
+ */
 export async function setItem(_key, value) {
   const state = bag();
   if (state.inflight) {
     state.overlap = true;
     throw new Error("overlap");
   }
-  let resolve;
-  let reject;
+  /** @type {(value?: void) => void} */
+  let resolve = () => undefined;
+  /** @type {(error: Error) => void} */
+  let reject = () => undefined;
   const promise = new Promise((res, rej) => {
     resolve = res;
     reject = rej;

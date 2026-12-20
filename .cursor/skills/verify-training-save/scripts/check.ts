@@ -3,7 +3,10 @@
 // means this file no longer matches the hook order or the write chain.
 import { registerHooks } from "node:module";
 import { placedWeek } from "../../../../src/domain/placed-week.ts";
-import { loadProgram, type CategoryId } from "../../../../src/domain/program.ts";
+import {
+  loadProgram,
+  type CategoryId,
+} from "../../../../src/domain/program.ts";
 import {
   findVisit,
   resetPeak as resetPeakInState,
@@ -89,10 +92,14 @@ class HarnessError extends Error {}
 const program = loadProgram(programSource);
 const plan = examplePlan();
 const upper = plan.week.days.find((day) => day.label === "上肢 A");
-const pull = program.categories.find((category) => category.id === ("lat_vertical" as CategoryId));
+const pull = program.categories.find(
+  (category) => category.id === ("lat_vertical" as CategoryId),
+);
 if (!upper) throw new HarnessError("example plan has no 上肢 A");
 if (!pull) throw new HarnessError("program has no lat_vertical");
-if (!upper.blocks.some((block) => block.categoryId === pull.id)) {
+const upperDay = upper;
+const pullCategory = pull;
+if (!upperDay.blocks.some((block) => block.categoryId === pullCategory.id)) {
   throw new HarnessError("example 上肢 A has no lat_vertical block");
 }
 
@@ -113,8 +120,15 @@ type TrainingApi = {
   state: AppState;
   clean: boolean;
   adoptPlan: (body: PlanBody) => void;
-  openVisit: (input: { dayId: string; today: string; now: string }) => { ok: boolean; reason?: string };
-  chooseMovement: (input: { visitId: string; blockId: string; movementId: string }) => void;
+  openVisit: (input: { dayId: string; today: string; now: string }) => {
+    ok: boolean;
+    reason?: string;
+  };
+  chooseMovement: (input: {
+    visitId: string;
+    blockId: string;
+    movementId: string;
+  }) => void;
   editSet: (input: {
     visitId: string;
     blockId: string;
@@ -122,7 +136,11 @@ type TrainingApi = {
     weight: string;
     reps: string;
   }) => void;
-  resetPeak: (input: { movementId: string; visitId: string; blockId: string }) => void;
+  resetPeak: (input: {
+    movementId: string;
+    visitId: string;
+    blockId: string;
+  }) => void;
   addGym: (input: { name: string }) => { ok: boolean; reason?: string };
   save: () => Promise<void>;
 };
@@ -142,7 +160,6 @@ function installClock() {
   const fixed = Date.parse(NOW);
   const Original = Date;
   function FrozenDate(this: Date, ...args: unknown[]) {
-    if (!new.target) return Original.prototype.toString.call(new Original(fixed));
     if (args.length === 0) return new Original(fixed);
     return new Original(...(args as ConstructorParameters<DateConstructor>));
   }
@@ -150,7 +167,7 @@ function installClock() {
   FrozenDate.parse = Original.parse;
   FrozenDate.UTC = Original.UTC;
   FrozenDate.prototype = Original.prototype;
-  globalThis.Date = FrozenDate as DateConstructor;
+  globalThis.Date = FrozenDate as unknown as DateConstructor;
 }
 
 function examplePlan(): PlanBody {
@@ -162,13 +179,19 @@ function snapshotText(state: AppState): string {
 }
 
 function slotSeal(state: AppState): string {
-  return JSON.stringify(state.visits.map((visit) => ({ id: visit.id, slots: visit.slots })));
+  return JSON.stringify(
+    state.visits.map((visit) => ({ id: visit.id, slots: visit.slots })),
+  );
 }
 
 function slotSealFromSnapshot(text: string): string {
-  const parsed = JSON.parse(text) as { visits?: { id: string; slots: unknown }[] };
+  const parsed = JSON.parse(text) as {
+    visits?: { id: string; slots: unknown }[];
+  };
   const visits = parsed.visits ?? [];
-  return JSON.stringify(visits.map((visit) => ({ id: visit.id, slots: visit.slots })));
+  return JSON.stringify(
+    visits.map((visit) => ({ id: visit.id, slots: visit.slots })),
+  );
 }
 
 const ids = new WeakMap<object, number>();
@@ -189,12 +212,23 @@ function refs() {
   const savedRef = hooks[4];
   const pendingRef = hooks[5];
   const chain = hooks[6];
-  if (!savedRef || savedRef.kind !== "ref" || typeof savedRef.current !== "string") {
+  if (
+    !savedRef ||
+    savedRef.kind !== "ref" ||
+    typeof savedRef.current !== "string"
+  ) {
     throw new HarnessError(
       "hook layout: index 4 is not savedRef. TrainingProvider added a hook before the refs; update the checker, this is not a visit-save bug.",
     );
   }
-  if (!pendingRef || pendingRef.kind !== "ref" || !stateRef || !savedStateRef || !chain || !chain.chain) {
+  if (
+    !pendingRef ||
+    pendingRef.kind !== "ref" ||
+    !stateRef ||
+    !savedStateRef ||
+    !chain ||
+    !chain.chain
+  ) {
     throw new HarnessError(
       "hook layout: pendingRef/stateRef/writeChain moved. TrainingProvider's hook order changed; update the checker, this is not a visit-save bug.",
     );
@@ -208,36 +242,35 @@ function refs() {
 }
 
 function zeroCounts(): Counts {
-  return { open: 0, choose: 0, edit40: 0, edit60: 0, reset: 0, gym: 0, save: 0, idleSave: 0, ioOk: 0, ioFail: 0 };
+  return {
+    open: 0,
+    choose: 0,
+    edit40: 0,
+    edit60: 0,
+    reset: 0,
+    gym: 0,
+    save: 0,
+    idleSave: 0,
+    ioOk: 0,
+    ioFail: 0,
+  };
 }
 
+const ACTION_WORDS: Record<Action, string> = {
+  open: "openVisit 上肢 A on 2026-12-04 (commit only)",
+  choose: "chooseMovement 高位下拉 on the lat_vertical block (commit only)",
+  edit40: "editSet lat_vertical index 0 to 40 reps 8 (commit only)",
+  edit60: "editSet lat_vertical index 0 to 60 reps 5 (commit only)",
+  reset: "resetPeak 高位下拉 (commit, writeDisk of resetPeak on the baseline)",
+  gym: "addGym 北館 (commitSaved → withoutUnsavedVisits → storedVisits → writeDisk)",
+  save: "save (markSavedVisits, commit, writeDisk)",
+  "save-idle": "save while memory already matches the sealed snapshot",
+  "io-ok": "in-flight saveTraining resolves",
+  "io-fail": "in-flight saveTraining rejects",
+};
+
 function words(action: Action): string {
-  switch (action) {
-    case "open":
-      return "openVisit 上肢 A on 2026-12-04 (commit only)";
-    case "choose":
-      return "chooseMovement 高位下拉 on the lat_vertical block (commit only)";
-    case "edit40":
-      return "editSet lat_vertical index 0 to 40 reps 8 (commit only)";
-    case "edit60":
-      return "editSet lat_vertical index 0 to 60 reps 5 (commit only)";
-    case "reset":
-      return "resetPeak 高位下拉 (commit, writeDisk of resetPeak on the baseline)";
-    case "gym":
-      return "addGym 北館 (commitSaved → withoutUnsavedVisits → storedVisits → writeDisk)";
-    case "save":
-      return "save (markSavedVisits, commit, writeDisk)";
-    case "save-idle":
-      return "save while memory already matches the sealed snapshot";
-    case "io-ok":
-      return "in-flight saveTraining resolves";
-    case "io-fail":
-      return "in-flight saveTraining rejects";
-    default: {
-      const unreachable: never = action;
-      return unreachable;
-    }
-  }
+  return ACTION_WORDS[action];
 }
 
 function fail(message: string): never {
@@ -247,7 +280,9 @@ function fail(message: string): never {
     "that saveTraining resolves",
     ...currentTrace.map(words),
   ];
-  throw new Finding(`${message}\n${steps.map((step, index) => `${index + 1}. ${step}`).join("\n")}`);
+  throw new Finding(
+    `${message}\n${steps.map((step, index) => `${String(index + 1)}. ${step}`).join("\n")}`,
+  );
 }
 
 function diverge(field: string, expected: unknown, actual: unknown): never {
@@ -278,30 +313,43 @@ function pump() {
   sim.inflight = null;
 }
 
+function stateId(state: AppState | null): number {
+  return state ? idOf(state) : 0;
+}
+
 function assertSimMatches() {
   const current = refs();
   const flight = inflightWrite()?.value ?? null;
-  const expectedFlight = sim.phase === "io" ? sim.inflight?.text ?? null : null;
+  const expectedFlight =
+    sim.phase === "io" ? (sim.inflight?.text ?? null) : null;
   if (flight !== expectedFlight) diverge("inflight", expectedFlight, flight);
-  if (current.savedRef.current !== sim.savedRef) diverge("savedRef", sim.savedRef, current.savedRef.current);
-  const pendingId = current.pendingRef.current ? idOf(current.pendingRef.current) : 0;
+  if (current.savedRef.current !== sim.savedRef)
+    diverge("savedRef", sim.savedRef, current.savedRef.current);
+  const pendingId = stateId(current.pendingRef.current);
   if (pendingId !== sim.pendingId) diverge("pending", sim.pendingId, pendingId);
-  const savedStateId = current.savedStateRef.current ? idOf(current.savedStateRef.current) : 0;
-  if (savedStateId !== sim.savedStateId) diverge("savedState", sim.savedStateId, savedStateId);
+  const savedStateId = stateId(current.savedStateRef.current);
+  if (savedStateId !== sim.savedStateId)
+    diverge("savedState", sim.savedStateId, savedStateId);
 }
 
 function observeWrite(beforePending: AppState | null): number {
   const writes = takeChainWrites();
-  if (writes > 1) throw new HarnessError("writeDisk ran more than once in one action");
+  if (writes > 1)
+    throw new HarnessError("writeDisk ran more than once in one action");
   const pending = refs().pendingRef.current;
   if (pending && pending !== beforePending) {
     sim.pendingId = idOf(pending);
   }
   if (writes !== 1) return writes;
-  if (!pending) throw new HarnessError("writeDisk incremented the chain with no pending snapshot");
+  if (!pending)
+    throw new HarnessError(
+      "writeDisk incremented the chain with no pending snapshot",
+    );
   const text = snapshotText(pending);
   if (text === refs().savedRef.current) {
-    throw new HarnessError("write chain grew even though the snapshot already matched savedRef");
+    throw new HarnessError(
+      "write chain grew even though the snapshot already matched savedRef",
+    );
   }
   const item = { id: idOf(pending), text };
   sim.queue.push(item);
@@ -325,7 +373,8 @@ function assertPendingSeal(label: string) {
 }
 
 function assertInflightApproved() {
-  if (takeOverlap()) fail("two saveTraining calls overlapped inside the write chain");
+  if (takeOverlap())
+    fail("two saveTraining calls overlapped inside the write chain");
   const flight = inflightWrite();
   if (flight && !approved.has(flight.value)) {
     fail("saveTraining was called with a snapshot writeDisk never approved");
@@ -339,17 +388,22 @@ function assertIdle() {
   const disk = diskText();
   if (latest?.clean) {
     const expected = disk === null ? initialText : disk;
-    if (expected !== memText) fail("clean is true but the stored snapshot is not the memory snapshot");
+    if (expected !== memText)
+      fail("clean is true but the stored snapshot is not the memory snapshot");
   }
   if (sealOnDisk) {
     const diskSeal = disk === null ? "[]" : slotSealFromSnapshot(disk);
     if (diskSeal !== seal) {
-      fail(`disk visit slots are not the sealed ones.\nsealed ${seal}\ndisk ${diskSeal}`);
+      fail(
+        `disk visit slots are not the sealed ones.\nsealed ${seal}\ndisk ${diskSeal}`,
+      );
     }
     return;
   }
   if (failsSinceSeal === 0) {
-    fail("save changed visit slots, the write chain went idle without a failed write, and disk never stored them");
+    fail(
+      "save changed visit slots, the write chain went idle without a failed write, and disk never stored them",
+    );
   }
 }
 
@@ -384,35 +438,88 @@ async function mountAndLoad() {
   latest = null;
   rerender(root);
   await flush();
-  if (!latest?.state) throw new HarnessError("loadTraining never published state");
+  const api = loadedApi();
   refs();
-  if (!latest.clean) throw new HarnessError("fresh load was dirty");
+  if (!api.clean) throw new HarnessError("fresh load was dirty");
   if (diskText() !== null) fail("loadTraining wrote the snapshot");
   initialText = refs().savedRef.current;
-  if (snapshotText(latest.state) !== initialText) throw new HarnessError("savedRef does not match the loaded state");
-  seal = slotSeal(latest.state);
+  if (snapshotText(api.state) !== initialText)
+    throw new HarnessError("savedRef does not match the loaded state");
+  seal = slotSeal(api.state);
   if (seal !== "[]") throw new HarnessError("initial state has visits");
   sealOnDisk = true;
   failsSinceSeal = 0;
   const current = refs();
   sim = emptySim();
   sim.savedRef = current.savedRef.current;
-  sim.savedStateId = current.savedStateRef.current ? idOf(current.savedStateRef.current) : 0;
+  sim.savedStateId = current.savedStateRef.current
+    ? idOf(current.savedStateRef.current)
+    : 0;
   assertSimMatches();
 }
 
+function loadedApi(): TrainingApi {
+  if (latest === null) throw new HarnessError("training api is not loaded");
+  return latest;
+}
+
 function visitOf(state: AppState) {
-  return findVisit(state, { dayId: upper!.id, today: TODAY });
+  return findVisit(state, { dayId: upperDay.id, today: TODAY });
 }
 
 function pullLog(state: AppState) {
   const visit = visitOf(state);
-  return visit?.slots.find((slot) => slot.categoryId === pull!.id) ?? null;
+  return (
+    visit?.slots.find((slot) => slot.categoryId === pullCategory.id) ?? null
+  );
 }
 
 function rowIs(state: AppState, weight: string, reps: string) {
   const row = pullLog(state)?.rows[0];
-  return row?.weight === weight && row?.reps === reps;
+  return row !== undefined && row.weight === weight && row.reps === reps;
+}
+
+function pushIf(actions: Action[], ok: boolean, action: Action) {
+  if (ok) actions.push(action);
+}
+
+function canChoose(
+  visit: ReturnType<typeof visitOf>,
+  log: ReturnType<typeof pullLog>,
+  counts: Counts,
+) {
+  if (!visit || !log) return false;
+  return log.movementId === null && counts.choose < 1;
+}
+
+function canEdit40(
+  state: AppState,
+  visit: ReturnType<typeof visitOf>,
+  log: ReturnType<typeof pullLog>,
+  counts: Counts,
+) {
+  if (!visit || !log || counts.edit40 >= 1) return false;
+  return !rowIs(state, EDIT_A.weight, EDIT_A.reps);
+}
+
+function canEdit60(
+  state: AppState,
+  visit: ReturnType<typeof visitOf>,
+  log: ReturnType<typeof pullLog>,
+  counts: Counts,
+) {
+  if (!visit || !log) return false;
+  if (counts.edit40 < 1 || counts.save < 1 || counts.edit60 >= 1) return false;
+  return !rowIs(state, EDIT_B.weight, EDIT_B.reps);
+}
+
+function canReset(
+  visit: ReturnType<typeof visitOf>,
+  log: ReturnType<typeof pullLog>,
+  counts: Counts,
+) {
+  if (!visit || !log) return false;
+  return log.movementId !== null && counts.reset < 1;
 }
 
 function enabled(counts: Counts): Action[] {
@@ -421,26 +528,33 @@ function enabled(counts: Counts): Action[] {
   const log = pullLog(state);
   const flight = inflightWrite();
   const actions: Action[] = [];
-  if (!visit && counts.open < 1) actions.push("open");
-  if (visit && log && log.movementId === null && counts.choose < 1) actions.push("choose");
-  if (visit && log && counts.edit40 < 1 && !rowIs(state, EDIT_A.weight, EDIT_A.reps)) actions.push("edit40");
-  if (
-    visit &&
-    log &&
-    counts.edit40 >= 1 &&
-    counts.save >= 1 &&
-    counts.edit60 < 1 &&
-    !rowIs(state, EDIT_B.weight, EDIT_B.reps)
-  ) {
-    actions.push("edit60");
-  }
-  if (state.gyms.length === 0 && counts.gym < 1) actions.push("gym");
-  if (visit && log && log.movementId !== null && counts.reset < 1) actions.push("reset");
-  if (counts.save < 2 && (!latest?.clean || flight)) actions.push("save");
-  if (counts.idleSave < 1 && latest?.clean && !flight) actions.push("save-idle");
-  if (flight && counts.ioOk < 3) actions.push("io-ok");
-  if (flight && counts.ioFail < 1) actions.push("io-fail");
+  pushIf(actions, !visit && counts.open < 1, "open");
+  pushIf(actions, canChoose(visit, log, counts), "choose");
+  pushIf(actions, canEdit40(state, visit, log, counts), "edit40");
+  pushIf(actions, canEdit60(state, visit, log, counts), "edit60");
+  pushIf(actions, state.gyms.length === 0 && counts.gym < 1, "gym");
+  pushIf(actions, canReset(visit, log, counts), "reset");
+  pushSaveActions(actions, counts, flight);
   return actions;
+}
+
+function pushSaveActions(
+  actions: Action[],
+  counts: Counts,
+  flight: ReturnType<typeof inflightWrite>,
+) {
+  pushIf(
+    actions,
+    counts.save < 2 && (!latest?.clean || Boolean(flight)),
+    "save",
+  );
+  pushIf(
+    actions,
+    counts.idleSave < 1 && Boolean(latest?.clean) && !flight,
+    "save-idle",
+  );
+  pushIf(actions, Boolean(flight) && counts.ioOk < 3, "io-ok");
+  pushIf(actions, Boolean(flight) && counts.ioFail < 1, "io-fail");
 }
 
 async function applyCommitOnly(action: Action, run: () => void) {
@@ -450,10 +564,13 @@ async function applyCommitOnly(action: Action, run: () => void) {
   run();
   const writes = takeChainWrites();
   if (writes !== 0) fail(`${words(action)} reached writeDisk`);
-  if (refs().pendingRef.current !== beforePending) fail(`${words(action)} changed pendingRef`);
+  if (refs().pendingRef.current !== beforePending)
+    fail(`${words(action)} changed pendingRef`);
   await flush();
-  if ((inflightWrite()?.value ?? null) !== beforeFlight) fail(`${words(action)} started saveTraining`);
-  if (diskText() !== beforeDisk) fail(`${words(action)} changed the stored snapshot`);
+  if ((inflightWrite()?.value ?? null) !== beforeFlight)
+    fail(`${words(action)} started saveTraining`);
+  if (diskText() !== beforeDisk)
+    fail(`${words(action)} changed the stored snapshot`);
   assertInflightApproved();
   assertSimMatches();
   assertIdle();
@@ -475,7 +592,8 @@ async function applyResetPeak() {
   const visit = visitOf(state);
   const log = pullLog(state);
   const movement = state.movements.find((item) => item.name === "高位下拉");
-  if (!visit || !log || !movement) throw new HarnessError("resetPeak preconditions");
+  if (!visit || !log || !movement)
+    throw new HarnessError("resetPeak preconditions");
   const beforePending = refs().pendingRef.current;
   const baseline = beforePending ?? refs().savedStateRef.current;
   if (!baseline) throw new HarnessError("resetPeak without a baseline");
@@ -485,7 +603,11 @@ async function applyResetPeak() {
     visitId: visit.id,
     blockId: log.blockId,
   });
-  latest!.resetPeak({ movementId: movement.id, visitId: visit.id, blockId: log.blockId });
+  loadedApi().resetPeak({
+    movementId: movement.id,
+    visitId: visit.id,
+    blockId: log.blockId,
+  });
   const writes = observeWrite(beforePending);
   const pending = refs().pendingRef.current;
   if (!pending) fail("resetPeak cleared pendingRef");
@@ -534,22 +656,34 @@ async function memorySave() {
   await latest.save();
 }
 
+function finishFlight(
+  ok: boolean,
+  flight: {
+    value: string;
+    resolve: () => void;
+    reject: (error: Error) => void;
+  },
+) {
+  if (ok) {
+    setDisk(flight.value);
+    if (slotSealFromSnapshot(flight.value) === seal) sealOnDisk = true;
+    flight.resolve();
+    return;
+  }
+  failsSinceSeal += 1;
+  flight.reject(new Error("disk"));
+}
+
 async function settle(ok: boolean) {
   const flight = inflightWrite();
   if (!flight) throw new HarnessError("no in-flight saveTraining");
   if (!sim.inflight || sim.inflight.text !== flight.value) {
     diverge("inflight-before-settle", sim.inflight?.text ?? null, flight.value);
   }
-  if (!approved.has(flight.value)) fail("saveTraining payload was never sealed");
+  if (!approved.has(flight.value))
+    fail("saveTraining payload was never sealed");
   abandonInflight();
-  if (ok) {
-    setDisk(flight.value);
-    if (slotSealFromSnapshot(flight.value) === seal) sealOnDisk = true;
-    flight.resolve();
-  } else {
-    failsSinceSeal += 1;
-    flight.reject(new Error("disk"));
-  }
+  finishFlight(ok, flight);
   const finished = sim.queue.shift();
   if (!finished) throw new HarnessError("simulator queue empty at settle");
   if (ok && sim.pendingId === finished.id) {
@@ -563,75 +697,87 @@ async function settle(ok: boolean) {
   assertIdle();
 }
 
-async function apply(action: Action) {
-  const state = memory();
-  if (action === "open") {
-    await applyCommitOnly(action, () => {
-      const result = latest!.openVisit({ dayId: upper!.id, today: TODAY, now: NOW });
-      if (!result.ok) throw new HarnessError(`openVisit ${result.reason ?? "failed"}`);
+async function applyOpen() {
+  await applyCommitOnly("open", () => {
+    const result = loadedApi().openVisit({
+      dayId: upperDay.id,
+      today: TODAY,
+      now: NOW,
     });
-    return;
-  }
-  if (action === "choose") {
-    const visit = visitOf(state);
-    const log = pullLog(state);
-    const movement = state.movements.find((item) => item.name === "高位下拉");
-    if (!visit || !log || !movement) throw new HarnessError("choose preconditions");
-    await applyCommitOnly(action, () => {
-      latest!.chooseMovement({ visitId: visit.id, blockId: log.blockId, movementId: movement.id });
-    });
-    return;
-  }
-  if (action === "edit40" || action === "edit60") {
-    const visit = visitOf(state);
-    const log = pullLog(state);
-    if (!visit || !log) throw new HarnessError("edit without a visit");
-    const edit = action === "edit40" ? EDIT_A : EDIT_B;
-    await applyCommitOnly(action, () => {
-      latest!.editSet({
-        visitId: visit.id,
-        blockId: log.blockId,
-        index: 0,
-        weight: edit.weight,
-        reps: edit.reps,
-      });
-    });
-    return;
-  }
-  if (action === "reset") {
-    await applyResetPeak();
-    return;
-  }
-  if (action === "gym") {
-    await applyCommitSaved("addGym", () => {
-      const result = latest!.addGym({ name: "北館" });
-      if (!result.ok) throw new HarnessError(`addGym ${result.reason ?? "failed"}`);
-    });
-    return;
-  }
-  if (action === "save" || action === "save-idle") {
-    await applySave();
-    return;
-  }
-  if (action === "io-ok") {
-    await settle(true);
-    return;
-  }
-  await settle(false);
+    if (!result.ok)
+      throw new HarnessError(`openVisit ${result.reason ?? "failed"}`);
+  });
 }
+
+async function applyChoose() {
+  const state = memory();
+  const visit = visitOf(state);
+  const log = pullLog(state);
+  const movement = state.movements.find((item) => item.name === "高位下拉");
+  if (!visit || !log || !movement)
+    throw new HarnessError("choose preconditions");
+  await applyCommitOnly("choose", () => {
+    loadedApi().chooseMovement({
+      visitId: visit.id,
+      blockId: log.blockId,
+      movementId: movement.id,
+    });
+  });
+}
+
+async function applyEdit(action: "edit40" | "edit60") {
+  const state = memory();
+  const visit = visitOf(state);
+  const log = pullLog(state);
+  if (!visit || !log) throw new HarnessError("edit without a visit");
+  const edit = action === "edit40" ? EDIT_A : EDIT_B;
+  await applyCommitOnly(action, () => {
+    loadedApi().editSet({
+      visitId: visit.id,
+      blockId: log.blockId,
+      index: 0,
+      weight: edit.weight,
+      reps: edit.reps,
+    });
+  });
+}
+
+async function applyGym() {
+  await applyCommitSaved("addGym", () => {
+    const result = loadedApi().addGym({ name: "北館" });
+    if (!result.ok)
+      throw new HarnessError(`addGym ${result.reason ?? "failed"}`);
+  });
+}
+
+async function apply(action: Action) {
+  if (action === "open") return applyOpen();
+  if (action === "choose") return applyChoose();
+  if (action === "edit40" || action === "edit60") return applyEdit(action);
+  if (action === "reset") return applyResetPeak();
+  if (action === "gym") return applyGym();
+  if (action === "save" || action === "save-idle") return applySave();
+  if (action === "io-ok") return settle(true);
+  return settle(false);
+}
+
+const COUNT_KEY: Record<Action, keyof Counts> = {
+  open: "open",
+  choose: "choose",
+  edit40: "edit40",
+  edit60: "edit60",
+  reset: "reset",
+  gym: "gym",
+  save: "save",
+  "save-idle": "idleSave",
+  "io-ok": "ioOk",
+  "io-fail": "ioFail",
+};
 
 function bump(counts: Counts, action: Action): Counts {
   const next = { ...counts };
-  if (action === "open") next.open += 1;
-  if (action === "choose") next.choose += 1;
-  if (action === "edit40") next.edit40 += 1;
-  if (action === "edit60") next.edit60 += 1;
-  if (action === "reset") next.reset += 1;
-  if (action === "gym") next.gym += 1;
-  if (action === "save") next.save += 1;
-  if (action === "save-idle") next.idleSave += 1;
-  if (action === "io-ok") next.ioOk += 1;
-  if (action === "io-fail") next.ioFail += 1;
+  const key = COUNT_KEY[action];
+  next[key] += 1;
   return next;
 }
 
@@ -703,9 +849,16 @@ async function replay(trace: Action[], snap: Snap, bootSim: Sim) {
   }
 }
 
-async function explore(trace: Action[], counts: Counts, snap: Snap, bootSim: Sim, seen: Map<string, number>) {
+async function explore(
+  trace: Action[],
+  counts: Counts,
+  snap: Snap,
+  bootSim: Sim,
+  seen: Map<string, number>,
+) {
   nodes += 1;
-  if (nodes > MAX_NODES) throw new HarnessError(`stopped after ${MAX_NODES} states`);
+  if (nodes > MAX_NODES)
+    throw new HarnessError(`stopped after ${String(MAX_NODES)} states`);
   const key = fingerprint(counts);
   const remaining = MAX_DEPTH - trace.length;
   const best = seen.get(key);
@@ -731,7 +884,10 @@ async function main() {
     "react/jsx-runtime": new URL("react-mock.mjs", scripts).href,
     "react/jsx-dev-runtime": new URL("react-mock.mjs", scripts).href,
     "react-native": new URL("react-native-mock.mjs", scripts).href,
-    "@react-native-async-storage/async-storage": new URL("storage-mock.mjs", scripts).href,
+    "@react-native-async-storage/async-storage": new URL(
+      "storage-mock.mjs",
+      scripts,
+    ).href,
   };
   registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -741,13 +897,17 @@ async function main() {
     },
   });
   const training = await import("../../../../src/state/training.tsx");
-  TrainingProvider = training.TrainingProvider as typeof TrainingProvider;
-  useTraining = training.useTraining as typeof useTraining;
+  TrainingProvider =
+    training.TrainingProvider as unknown as typeof TrainingProvider;
+  useTraining = training.useTraining as unknown as typeof useTraining;
   await mountAndLoad();
-  await applyCommitSaved("adoptPlan", () => latest!.adoptPlan(plan));
+  await applyCommitSaved("adoptPlan", () => {
+    loadedApi().adoptPlan(plan);
+  });
   if (!inflightWrite()) fail("adoptPlan did not call saveTraining");
   await settle(true);
-  if (!latest?.clean) fail("adoptPlan left the screen dirty after saveTraining resolved");
+  if (!latest?.clean)
+    fail("adoptPlan left the screen dirty after saveTraining resolved");
   const bootHooks = capture();
   const bootSim: Sim = {
     queue: sim.queue.map((item) => ({ ...item })),
@@ -763,9 +923,9 @@ async function main() {
     [
       "pass",
       "property: saveTraining never stores visit slots that save() has not sealed, resetPeak writes the sealed baseline, and a sealed save is the disk copy once the write chain is idle",
-      `states: ${nodes}`,
-      `pruned: ${pruned}`,
-      `depth: ${MAX_DEPTH}`,
+      `states: ${String(nodes)}`,
+      `pruned: ${String(pruned)}`,
+      `depth: ${String(MAX_DEPTH)}`,
       "alphabet: openVisit, chooseMovement, editSet, resetPeak, addGym, save, saveTraining resolve, saveTraining reject",
       "",
     ].join("\n"),
@@ -778,7 +938,8 @@ main().catch((error: unknown) => {
     process.exitCode = 1;
     return;
   }
-  const message = error instanceof Error ? error.stack ?? error.message : String(error);
+  const message =
+    error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.stderr.write(`${message}\n`);
   process.exitCode = 2;
 });

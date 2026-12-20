@@ -85,12 +85,16 @@ export function parseJdkMajor(text) {
     source.match(/(?:openjdk|java)?\s*version\s*"([^"]+)"/i) ||
     source.match(/JAVA_VERSION="([^"]+)"/);
   if (!quoted) return null;
-  const parts = quoted[1].split(/[._+-]/).filter(Boolean);
-  if (parts.length === 0 || !/^\d+$/.test(parts[0])) return null;
-  if (parts[0] === "1" && parts[1] && /^\d+$/.test(parts[1])) {
-    return Number(parts[1]);
+  const version = quoted[1];
+  if (!version) return null;
+  const parts = version.split(/[._+-]/).filter(Boolean);
+  const major = parts[0];
+  if (!major || !/^\d+$/.test(major)) return null;
+  const minor = parts[1];
+  if (major === "1" && minor && /^\d+$/.test(minor)) {
+    return Number(minor);
   }
-  return Number(parts[0]);
+  return Number(major);
 }
 
 export function parseAheadBehind(text) {
@@ -219,6 +223,12 @@ export function planAbi(args, { abiChoices, abiDefault }) {
   };
 }
 
+/**
+ * @param {{
+ *   nodeModulesMtimeMs?: number | null,
+ *   lockfileMtimeMs?: number | null,
+ * }} [input]
+ */
 export function planNpmCi({
   nodeModulesMtimeMs = null,
   lockfileMtimeMs = null,
@@ -692,12 +702,21 @@ export function shortBuildRoots(checkout) {
   return ["fa", "fb", "fc", "fd"].map((name) => `${root}\\${name}`);
 }
 
+/**
+ * @param {{
+ *   checkout: string,
+ *   abi: string,
+ *   objectPathMax: number,
+ *   candidates?: string[],
+ *   fixtures?: typeof NATIVE_FIXTURES,
+ * }} input
+ */
 export function fittingNativeRoots({
   checkout,
   abi,
   objectPathMax,
-  candidates,
-  fixtures,
+  candidates = undefined,
+  fixtures = undefined,
 }) {
   const extras = candidates || shortBuildRoots(checkout);
   const roots = [normalizeWin(checkout)];

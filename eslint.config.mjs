@@ -15,17 +15,29 @@ export default tseslint.config(
       ".cursor/docs/**",
       ".cursor/hooks/**",
       ".cursor/rules/**",
-      ".cursor/skills/!(verify-fitness-app)/**",
+      ".cursor/skills/!(verify-fitness-app|verify-training-save)/**",
       ".cursor/skills/verify-fitness-app/!(scripts)/**",
+      ".cursor/skills/verify-training-save/!(scripts)/**",
     ],
   },
   js.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
+    ignores: [".cursor/skills/verify-training-save/scripts/**"],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
         projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+  {
+    files: [".cursor/skills/verify-training-save/scripts/**/*.ts"],
+    extends: [tseslint.configs.strictTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        project: "./tsconfig.scripts.json",
         tsconfigRootDir: import.meta.dirname,
       },
     },

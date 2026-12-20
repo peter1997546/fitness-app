@@ -6,8 +6,36 @@
 
 const BAG = "__verifyTrainingSaveReact";
 
+/**
+ * @typedef {{
+ *   kind: string,
+ *   value?: unknown,
+ *   current?: unknown,
+ *   chain?: boolean,
+ *   fn?: unknown,
+ *   deps?: unknown,
+ * }} HookSlot
+ */
+
+/**
+ * @typedef {{
+ *   hooks: HookSlot[],
+ *   hookIndex: number,
+ *   effects: Array<() => void>,
+ *   inRender: boolean,
+ *   dirty: boolean,
+ *   restoring: boolean,
+ *   refSerial: number,
+ *   chainWrites: number,
+ * }} ReactBag
+ */
+
+/** @returns {ReactBag} */
 function bag() {
-  const holder = globalThis;
+  const holder =
+    /** @type {typeof globalThis & Record<string, ReactBag | undefined>} */ (
+      globalThis
+    );
   if (!holder[BAG]) {
     holder[BAG] = {
       hooks: [],
@@ -23,8 +51,18 @@ function bag() {
   return holder[BAG];
 }
 
+/**
+ * @param {unknown} left
+ * @param {unknown} right
+ */
 function depsEqual(left, right) {
-  if (!left || !right || left.length !== right.length) return false;
+  if (
+    !Array.isArray(left) ||
+    !Array.isArray(right) ||
+    left.length !== right.length
+  ) {
+    return false;
+  }
   for (let index = 0; index < left.length; index += 1) {
     if (!Object.is(left[index], right[index])) return false;
   }
@@ -43,6 +81,7 @@ export function resetRenderer() {
   state.chainWrites = 0;
 }
 
+/** @returns {HookSlot[]} */
 export function getHooks() {
   return bag().hooks;
 }
@@ -61,6 +100,7 @@ export function takeChainWrites() {
   return writes;
 }
 
+/** @returns {HookSlot[]} */
 export function captureHooks() {
   return bag().hooks.map((slot) => {
     if (slot.kind === "state") return { kind: "state", value: slot.value };
@@ -69,6 +109,7 @@ export function captureHooks() {
   });
 }
 
+/** @param {HookSlot[]} saved */
 export function restoreHooks(saved) {
   const state = bag();
   const hooks = state.hooks;
@@ -79,8 +120,10 @@ export function restoreHooks(saved) {
   try {
     for (let index = 0; index < saved.length; index += 1) {
       const slot = saved[index];
-      if (slot.kind === "state") hooks[index].value = slot.value;
-      if (slot.kind === "ref") hooks[index].current = slot.current;
+      const current = hooks[index];
+      if (!slot || !current) continue;
+      if (slot.kind === "state") current.value = slot.value;
+      if (slot.kind === "ref") current.current = slot.current;
     }
   } finally {
     state.restoring = false;
@@ -89,15 +132,24 @@ export function restoreHooks(saved) {
   state.dirty = false;
 }
 
+/**
+ * @param {number} index
+ * @param {unknown} value
+ */
 function setStateAt(index, value) {
   const state = bag();
   const slot = state.hooks[index];
-  const next = typeof value === "function" ? value(slot.value) : value;
+  if (!slot) return;
+  const next =
+    typeof value === "function"
+      ? /** @type {(current: unknown) => unknown} */ (value)(slot.value)
+      : value;
   if (Object.is(next, slot.value)) return;
   slot.value = next;
   state.dirty = true;
 }
 
+/** @param {unknown} init */
 export function useState(init) {
   const state = bag();
   const index = state.hookIndex;
@@ -105,13 +157,19 @@ export function useState(init) {
   if (state.hooks[index] === undefined) {
     state.hooks[index] = {
       kind: "state",
-      value: typeof init === "function" ? init() : init,
+      value:
+        typeof init === "function"
+          ? /** @type {() => unknown} */ (init)()
+          : init,
     };
   }
+  /** @param {unknown} value */
   const set = (value) => setStateAt(index, value);
-  return [state.hooks[index].value, set];
+  const slot = state.hooks[index];
+  return [slot?.value, set];
 }
 
+/** @param {unknown} init */
 export function useRef(init) {
   const state = bag();
   const index = state.hookIndex;
@@ -119,11 +177,15 @@ export function useRef(init) {
   if (state.hooks[index] === undefined) {
     const serial = state.refSerial;
     state.refSerial += 1;
-    state.hooks[index] = serial === 4 ? createChainRef(init) : { kind: "ref", current: init };
+    state.hooks[index] =
+      serial === 4 ? createChainRef(init) : { kind: "ref", current: init };
   }
-  return state.hooks[index];
+  const slot = state.hooks[index];
+  if (!slot) throw new Error("missing ref hook");
+  return slot;
 }
 
+/** @param {unknown} init */
 function createChainRef(init) {
   let current = init;
   const ref = { kind: "ref", chain: true };
@@ -133,6 +195,7 @@ function createChainRef(init) {
     get() {
       return current;
     },
+    /** @param {unknown} value */
     set(value) {
       current = value;
       const state = bag();
@@ -142,6 +205,10 @@ function createChainRef(init) {
   return ref;
 }
 
+/**
+ * @param {unknown} fn
+ * @param {unknown} deps
+ */
 export function useCallback(fn, deps) {
   const state = bag();
   const index = state.hookIndex;
@@ -150,9 +217,15 @@ export function useCallback(fn, deps) {
   if (!prev || !depsEqual(prev.deps, deps)) {
     state.hooks[index] = { kind: "callback", fn, deps };
   }
-  return state.hooks[index].fn;
+  const slot = state.hooks[index];
+  if (!slot) throw new Error("missing callback hook");
+  return slot.fn;
 }
 
+/**
+ * @param {() => void} fn
+ * @param {unknown} deps
+ */
 export function useEffect(fn, deps) {
   const state = bag();
   const index = state.hookIndex;
@@ -164,10 +237,12 @@ export function useEffect(fn, deps) {
   }
 }
 
+/** @param {unknown} defaultValue */
 export function createContext(defaultValue) {
   const context = {
     $$ctx: true,
     current: defaultValue,
+    /** @param {{ value: unknown, children: unknown }} props */
     Provider(props) {
       context.current = props.value;
       return props.children;
@@ -176,38 +251,53 @@ export function createContext(defaultValue) {
   return context;
 }
 
+/** @param {{ current: unknown }} context */
 export function useContext(context) {
   return context.current;
 }
 
 export const Fragment = Symbol.for("react.fragment");
 
+/**
+ * @param {unknown} type
+ * @param {Record<string, unknown> | null | undefined} props
+ */
 export function jsx(type, props) {
   return { $$el: true, type, props: props ?? {} };
 }
 
 export const jsxs = jsx;
 
+/**
+ * @param {unknown} type
+ * @param {Record<string, unknown> | null | undefined} props
+ */
 export function jsxDEV(type, props) {
   return jsx(type, props);
 }
 
+/** @param {unknown} node */
 export function renderElement(node) {
   if (node == null || typeof node !== "object") return;
   if (Array.isArray(node)) {
     for (const child of node) renderElement(child);
     return;
   }
-  if (!node.$$el) return;
-  const { type, props } = node;
+  const element =
+    /** @type {{ $$el?: boolean, type?: unknown, props?: { children?: unknown } }} */ (
+      node
+    );
+  if (!element.$$el) return;
+  const { type, props } = element;
   if (type === Fragment) {
-    renderElement(props.children);
+    renderElement(props?.children);
     return;
   }
   if (typeof type !== "function") return;
-  renderElement(type(props));
+  renderElement(/** @type {(props: unknown) => unknown} */ (type)(props));
 }
 
+/** @param {() => unknown} root */
 export function rerender(root) {
   const state = bag();
   state.inRender = true;
@@ -219,5 +309,7 @@ export function rerender(root) {
     state.inRender = false;
   }
   const effects = state.effects.slice();
-  for (const effect of effects) effect();
+  for (const effect of effects) {
+    if (typeof effect === "function") effect();
+  }
 }

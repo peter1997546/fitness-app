@@ -47,6 +47,13 @@ export function branchPercent(covered, total) {
   return (100 * covered) / total;
 }
 
+/**
+ * @param {{
+ *   report: { covered?: number, total?: number },
+ *   previous?: { covered: number, total: number } | null,
+ *   gates: { maxDrop: number },
+ * }} input
+ */
 export function evaluateGates({ report, previous = null, gates }) {
   const failures = [];
   const current = branchPercent(report?.covered, report?.total);

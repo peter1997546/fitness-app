@@ -120,9 +120,9 @@ export function parseCssColor(value) {
   const hex = text.match(/^#([0-9a-f]{6})$/);
   if (hex) {
     return {
-      r: Number.parseInt(hex[1].slice(0, 2), 16),
-      g: Number.parseInt(hex[1].slice(2, 4), 16),
-      b: Number.parseInt(hex[1].slice(4, 6), 16),
+      r: Number.parseInt((hex[1] ?? "").slice(0, 2), 16),
+      g: Number.parseInt((hex[1] ?? "").slice(2, 4), 16),
+      b: Number.parseInt((hex[1] ?? "").slice(4, 6), 16),
       a: 1,
     };
   }
@@ -1116,10 +1116,10 @@ function measureTextSample(sample) {
 
 function emptyControlStats() {
   return {
-    undersized44: [],
-    undersized24: [],
-    unnamed: [],
-    nonText: [],
+    undersized44: /** @type {unknown[]} */ ([]),
+    undersized24: /** @type {unknown[]} */ ([]),
+    unnamed: /** @type {unknown[]} */ ([]),
+    nonText: /** @type {number[]} */ ([]),
     minTouchSide: null,
     smallestControl: null,
     choicesMissingSelected: 0,
@@ -1161,7 +1161,7 @@ function opaqueColor(color) {
   return Boolean(color && color.a >= 0.99);
 }
 
-function noteBorderContrast(stats, control, border, fill, parentBackground) {
+function noteBorderContrast(stats, border, fill, parentBackground) {
   if (opaqueColor(fill)) stats.nonText.push(contrastRatio(border, fill));
   if (parentBackground) {
     stats.nonText.push(contrastRatio(border, parentBackground));
@@ -1179,7 +1179,7 @@ function noteNonText(stats, control) {
   const fill = colorFromSample(control.background);
   const border = colorFromSample(control.borderColor);
   if (control.borderWidth > 0 && opaqueColor(border)) {
-    noteBorderContrast(stats, control, border, fill, parentBackground);
+    noteBorderContrast(stats, border, fill, parentBackground);
     return;
   }
   noteFillContrast(stats, fill, parentBackground);
@@ -1335,8 +1335,7 @@ export async function loadPlaywright() {
     const error = new Error(
       `Playwright is not installed. Run: ${PLAYWRIGHT_INSTALL}`,
     );
-    error.exitCode = 1;
-    throw error;
+    throw Object.assign(error, { exitCode: 1 });
   }
   return import(pathToFileURL(pkg).href);
 }
@@ -1708,7 +1707,9 @@ export async function measureToFile(outPath) {
   const port = await freePort();
   const scratch = fs.mkdtempSync("/tmp/uiux-measure-");
   const logPath = path.join(scratch, "expo.log");
+  /** @type {{ pid?: number | undefined, url: string } | null} */
   let expo = null;
+  /** @type {{ close: () => Promise<void> } | null} */
   let browser = null;
   try {
     expo = await startExpo(port, logPath);
@@ -1730,6 +1731,7 @@ export async function measureToFile(outPath) {
     const screens = [];
     const lives = [];
     for (const scheme of ["light", "dark"]) {
+      if (!expo) throw new Error("expo did not start");
       const result = await measureScheme(browser, expo.url, scheme);
       screens.push(...result.screens);
       lives.push(...result.lives);
@@ -1743,9 +1745,10 @@ export async function measureToFile(outPath) {
     });
     const problems = validateReport(report);
     if (problems.length > 0) {
-      const error = new Error(`Incomplete report: ${problems.join("; ")}`);
-      error.exitCode = 1;
-      throw error;
+      throw Object.assign(
+        new Error(`Incomplete report: ${problems.join("; ")}`),
+        { exitCode: 1 },
+      );
     }
     fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
     fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
@@ -1761,7 +1764,9 @@ export async function measureToFile(outPath) {
 }
 
 function parseArgs(argv) {
+  /** @type {string[]} */
   const positional = [];
+  /** @type {Record<string, string | boolean>} */
   const flags = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -1801,8 +1806,9 @@ async function main(argv) {
       const report = await measureToFile(flags.out);
       process.stdout.write(`wrote ${flags.out}\n`);
       for (const dimension of report.dimensions) {
+        if (!dimension) continue;
         process.stdout.write(
-          `${dimension.id} ${dimension.status} ${dimension.value}\n`,
+          `${dimension.id} ${dimension.status} ${String(dimension.value)}\n`,
         );
       }
     } catch (error) {

@@ -137,7 +137,7 @@ test("the default ABI is arm64-v8a and one override is accepted", () => {
 test("an unknown ABI is rejected and names the default", () => {
   const plan = planAbi(["armeabi"], pins);
   assert.equal(plan.ok, false);
-  assert.match(plan.message, /arm64-v8a/);
+  assert.match(plan.message ?? "", /arm64-v8a/);
   assert.equal(planAbi(["arm64-v8a", "x86"], pins).ok, false);
 });
 
@@ -147,7 +147,7 @@ test("npm ci runs when node_modules is missing or older than the lockfile", () =
     true,
   );
   assert.match(
-    planNpmCi({ nodeModulesMtimeMs: null, lockfileMtimeMs: 5 }).reason,
+    planNpmCi({ nodeModulesMtimeMs: null, lockfileMtimeMs: 5 }).reason ?? "",
     /missing/,
   );
   assert.equal(
@@ -155,7 +155,7 @@ test("npm ci runs when node_modules is missing or older than the lockfile", () =
     true,
   );
   assert.match(
-    planNpmCi({ nodeModulesMtimeMs: 4, lockfileMtimeMs: 5 }).reason,
+    planNpmCi({ nodeModulesMtimeMs: 4, lockfileMtimeMs: 5 }).reason ?? "",
     /older than package-lock.json/,
   );
   assert.equal(
@@ -167,7 +167,7 @@ test("npm ci runs when node_modules is missing or older than the lockfile", () =
     false,
   );
   assert.match(
-    planNpmCi({ nodeModulesMtimeMs: 1, lockfileMtimeMs: null }).error,
+    planNpmCi({ nodeModulesMtimeMs: 1, lockfileMtimeMs: null }).error ?? "",
     /package-lock.json/,
   );
 });
@@ -421,7 +421,7 @@ test("there is no install target when every SDK root is read-only and incomplete
     readyPackages("27.1.12297006"),
     alias,
   );
-  assert.match(plan.error, /user-writable/);
+  assert.match(plan.error ?? "", /user-writable/);
   assert.equal(plan.rootId, null);
 });
 
@@ -489,10 +489,10 @@ test("the NDK version comes from the generated project, or from the React Native
     versionCatalog: catalog,
   });
   assert.equal(conflict.version, null);
-  assert.match(conflict.error, /more than one NDK version/);
+  assert.match(conflict.error ?? "", /more than one NDK version/);
 
   const missing = declaredNdkVersion({ androidFiles: [], versionCatalog: "" });
-  assert.match(missing.error, /does not declare an NDK version/);
+  assert.match(missing.error ?? "", /does not declare an NDK version/);
 });
 
 test("sdkmanager receives y on the JVM stdin and the exact platform package", () => {
@@ -725,6 +725,7 @@ test("the release build moves a long checkout to a short root and keeps object p
     assert.ok(row.depLength <= 259, `${row.id} ${row.depLength}`);
   }
   const gesture = report.rows.find((row) => row.id === "gesture-autolink");
+  assert.ok(gesture);
   assert.ok(gesture.plain.length > 250);
   assert.equal(gesture.emitted, gesture.hashed);
   assert.equal(nativeBuildReport(roots[0], "armeabi-v7a", 250).fits, true);

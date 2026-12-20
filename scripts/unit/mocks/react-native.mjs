@@ -2,7 +2,8 @@ import { createElement, forwardRef } from "react";
 
 function host(name) {
   const Comp = forwardRef(function MockHost(props, ref) {
-    const { children, style, ...rest } = props;
+    const { children, style, ...rest } =
+      /** @type {{ children?: unknown, style?: unknown }} */ (props);
     const resolved =
       typeof style === "function" ? style({ pressed: false }) : style;
     const kids =
