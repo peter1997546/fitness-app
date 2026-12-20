@@ -292,3 +292,76 @@ void test("TrainingProvider stays on the loading canvas until storage returns", 
   await flushUpdates();
   assert.equal(textOf(tree).includes("child"), true);
 });
+
+void test("unmounting during load ignores the late snapshot", async () => {
+  await resetUnitEnv();
+  await seedState(withPlan(4));
+  holdAsyncStorage();
+  const tree = renderAppPending(
+    createElement(Text, { role: "body", children: "child" }),
+  );
+  act(() => {
+    tree.unmount();
+  });
+  releaseAsyncStorage();
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("child"), false);
+});
+
+void test("a failed snapshot read opens the empty training state", async () => {
+  await resetUnitEnv();
+  await seedState(withPlan(4));
+  globalThis.__asyncStorageFail = "get";
+  const tree = await renderApp(
+    createElement(Text, { role: "body", children: "ready" }),
+  );
+  assert.equal(textOf(tree).includes("ready"), true);
+});
+
+void test("saving a clean plan leaves the screen clean", async () => {
+  await resetUnitEnv();
+  await seedState(withPlan(4));
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.clean ? "clean" : "dirty",
+    });
+  }
+  const tree = await renderApp(createElement(Grab));
+  function live() {
+    if (!api) throw new Error("api");
+    return api;
+  }
+  await act(async () => {
+    await live().save();
+  });
+  await flushUpdates();
+  assert.equal(textOf(tree), "clean");
+});
+
+void test("a failed disk write leaves the saved screen dirty", async () => {
+  await resetUnitEnv();
+  await seedState(withPlan(4));
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.clean ? "clean" : "dirty",
+    });
+  }
+  const tree = await renderApp(createElement(Grab));
+  function live() {
+    if (!api) throw new Error("api");
+    return api;
+  }
+  globalThis.__asyncStorageFail = "set";
+  act(() => {
+    live().addGym({ name: "北館" });
+  });
+  await flushUpdates();
+  assert.equal(textOf(tree), "dirty");
+  assert.equal(live().state.gyms[0]?.name, "北館");
+});

@@ -5,7 +5,9 @@ import { crc32 } from "node:zlib";
 import { putFile } from "../scripts/unit/mocks/expo-file-system.mjs";
 import { routerCalls } from "../scripts/unit/mocks/expo-router.mjs";
 import {
+  byTestId,
   changePlaceholder,
+  changeText,
   flushUpdates,
   press,
   pressInside,
@@ -14,11 +16,16 @@ import {
   resetUnitEnv,
   textOf,
 } from "../scripts/unit/render";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { parseSnapshot } from "./domain/snapshot";
 import {
+  program,
   seedState,
+  SNAPSHOT_KEY,
   withGymMovement,
   withLoggedSet,
   withPlan,
+  withRankedGym,
   withSavedPlan,
 } from "../scripts/unit/seed";
 import RootLayout from "./app/_layout";
@@ -42,6 +49,11 @@ void test("root layout mounts the stack", async () => {
   );
   assert.equal(tree.root.findAllByType("SafeAreaProvider" as never).length, 1);
   assert.equal(tree.root.findAllByType("Stack" as never).length, 1);
+  await resetUnitEnv();
+  globalThis.__colorScheme = "dark";
+  const dark = await renderApp(createElement(RootLayout));
+  const bar = dark.root.findByType("StatusBar" as never);
+  assert.equal(bar.props.style, "light");
 });
 
 void test("home without a plan opens manual, library, gyms, plans, and import", async () => {
@@ -100,11 +112,26 @@ void test("day screen shows blocks and a missing day", async () => {
   const block = day.blocks[0];
   if (!block) throw new Error("block");
   press(tree, `category-${block.categoryId}`);
+  assert.deepEqual(routerCalls().at(-1), [
+    "push",
+    {
+      pathname: "/log/[dayId]/[blockId]",
+      params: { dayId: day.id, blockId: block.id },
+    },
+  ]);
   await resetUnitEnv();
   await seedState(state);
   globalThis.__routeParams = { dayId: ["missing"] };
   const missing = await renderApp(createElement(DayScreen));
   assert.equal(textOf(missing).includes("找不到這一天"), true);
+  await resetUnitEnv();
+  await seedState(state);
+  globalThis.__routeParams = { dayId: [day.id] };
+  const listed = await renderApp(createElement(DayScreen));
+  assert.equal(textOf(listed).includes(day.label), true);
+  await resetUnitEnv();
+  const noPlan = await renderApp(createElement(DayScreen));
+  assert.equal(textOf(noPlan).includes("找不到這一天"), true);
 });
 
 void test("gyms screen adds, selects, and opens a gym", async () => {
@@ -129,7 +156,7 @@ void test("gyms screen adds, selects, and opens a gym", async () => {
 
 void test("gym detail renames, ranks, and deletes", async () => {
   await resetUnitEnv();
-  const state = withGymMovement();
+  const state = withRankedGym();
   await seedState(state);
   const gym = state.gyms[0];
   if (!gym) throw new Error("gym");
@@ -142,8 +169,17 @@ void test("gym detail renames, ranks, and deletes", async () => {
   changePlaceholder(tree, "請輸入健身房名稱", "南館");
   pressLabel(tree, "完成");
   assert.equal(textOf(tree).includes("南館"), true);
-  pressLabel(tree, "胸");
-  pressLabel(tree, "水平推");
+  pressLabel(tree, "背闊");
+  pressLabel(tree, "垂直拉");
+  const first = state.movements.find((item) => item.name === "高位下拉");
+  const second = state.movements.find((item) => item.name === "窄握下拉");
+  if (!first || !second) throw new Error("ranked");
+  const beforeFirst =
+    textOf(tree).indexOf(first.name) < textOf(tree).indexOf(second.name);
+  pressLabel(tree, "下移");
+  const afterDownFirst =
+    textOf(tree).indexOf(first.name) < textOf(tree).indexOf(second.name);
+  assert.equal(afterDownFirst, !beforeFirst);
   pressLabel(tree, "返回");
   await flushUpdates();
   await resetUnitEnv();
@@ -176,13 +212,35 @@ void test("movement detail edits gyms and photos", async () => {
   await resetUnitEnv();
   const state = withGymMovement();
   await seedState(state);
-  const movement = state.movements.find((item) => item.name === "高位下拉");
+  const movement = state.movements.find(
+    (item) => item.name === "高位下拉" && item.gymIds.length > 0,
+  );
   if (!movement) throw new Error("movement");
   globalThis.__routeParams = { movementId: movement.id };
   const tree = await renderApp(createElement(MovementScreen));
+  const gym = state.gyms[0];
+  if (!gym) throw new Error("gym");
   pressLabel(tree, "北館");
+  await flushUpdates();
+  const left = await storedSnapshot();
+  assert.deepEqual(
+    left.movements.find((item) => item.id === movement.id)?.gymIds,
+    [],
+  );
+  putFile("file://cache/detail.jpg", new Uint8Array([1, 2, 3]));
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/detail.jpg" }],
+  });
   pressLabel(tree, "加入照片");
   await flushUpdates();
+  assert.equal(textOf(tree).includes("刪除"), true);
+  const photographed = await storedSnapshot();
+  assert.equal(
+    photographed.movements.find((item) => item.id === movement.id)?.photoIds
+      .length,
+    1,
+  );
   await resetUnitEnv();
   globalThis.__routeParams = { movementId: "nope" };
   const missing = await renderApp(createElement(MovementScreen));
@@ -228,6 +286,15 @@ void test("manual flow can pick days, place a category, and adopt", async () => 
   pressLabel(tree, "下一步");
   pressLabel(tree, "使用這份課表");
   await flushUpdates();
+  assert.deepEqual(routerCalls().at(-1), ["replace", "/"]);
+  const adopted = await storedSnapshot();
+  assert.equal(adopted.plan?.week.dayCount, 4);
+  assert.equal(
+    adopted.plan.week.days.some((item) =>
+      item.blocks.some((block) => block.categoryId === "chest_horizontal"),
+    ),
+    true,
+  );
   await resetUnitEnv();
   globalThis.__routeParams = { load: "six" };
   const six = await renderApp(createElement(Manual));
@@ -251,7 +318,7 @@ void test("log screen picks a movement, edits a set, and saves", async () => {
   assert.equal(textOf(tree).includes("不限健身房"), true);
   pressLabel(tree, "高位下拉");
   assert.equal(textOf(tree).includes("換動作"), true);
-  await flushUpdates();
+  await editAndSave(tree);
   await resetUnitEnv();
   await seedState(state);
   globalThis.__routeParams = { dayId: "missing", blockId: "block_1" };
@@ -270,6 +337,11 @@ void test("import screen reports a cancelled pick and a bad file", async () => {
   globalThis.__documentPicker = () => ({ canceled: true, assets: [] });
   pressLabel(tree, "選擇備份");
   await flushUpdates();
+  assert.equal(textOf(tree).includes("讀入 RP 備份"), true);
+  assert.equal(
+    tree.root.findAllByProps({ testID: "rp-import-notice" }).length,
+    0,
+  );
   assert.equal(textOf(tree).includes("讀入失敗"), false);
   globalThis.__documentPicker = () => ({ canceled: false, assets: [{}] });
   pressLabel(tree, "選擇備份");
@@ -296,6 +368,27 @@ void test("import screen reports a cancelled pick and a bad file", async () => {
   );
   assert.equal(textOf(tree).includes("知道了"), false);
 });
+
+async function editAndSave(tree: Awaited<ReturnType<typeof renderApp>>) {
+  changeText(tree, "set-weight-0", "55");
+  changeText(tree, "set-reps-0", "7");
+  assert.equal(byTestId(tree, "set-weight-0").props.value, "55");
+  assert.equal(byTestId(tree, "set-reps-0").props.value, "7");
+  press(tree, "save-log");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("已儲存"), true);
+  const saved = await storedSnapshot();
+  const row = saved.visits[0]?.slots[0]?.rows[0];
+  if (!row) throw new Error("row");
+  assert.equal(row.weight, "55");
+  assert.equal(row.reps, "7");
+}
+
+async function storedSnapshot() {
+  const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!raw) throw new Error("snapshot");
+  return parseSnapshot(JSON.parse(raw), program);
+}
 
 function storedZip(name: string, data: Uint8Array): Uint8Array {
   const nameBytes = Buffer.from(name);

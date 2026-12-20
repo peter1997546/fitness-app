@@ -203,6 +203,44 @@ void test("removeGym keeps movements and visits", () => {
   assert.deepEqual(removed.state.visits, opened.state.visits);
 });
 
+void test("removeGym drops that gym from a member and leaves a non-member", () => {
+  const first = addGym(initialState(program), { name: "北館" });
+  if (!first.ok) throw new Error(first.reason);
+  const second = addGym(first.state, { name: "南館" });
+  if (!second.ok) throw new Error(second.reason);
+  const memberMove = second.state.movements[0];
+  const otherMove = second.state.movements[1];
+  if (!memberMove || !otherMove) throw new Error("movement");
+  const member = stateOf(
+    setMembership(second.state, {
+      movementId: memberMove.id,
+      gymId: first.gymId,
+      member: true,
+    }),
+  );
+  const other = stateOf(
+    setMembership(member, {
+      movementId: otherMove.id,
+      gymId: second.gymId,
+      member: true,
+    }),
+  );
+  const removed = removeGym(other, { gymId: first.gymId });
+  if (!removed.ok) throw new Error(removed.reason);
+  assert.deepEqual(
+    removed.state.movements.find((item) => item.id === memberMove.id)?.gymIds,
+    [],
+  );
+  assert.deepEqual(
+    removed.state.movements.find((item) => item.id === otherMove.id)?.gymIds,
+    [second.gymId],
+  );
+  assert.deepEqual(
+    removed.state.gyms.map((item) => item.id),
+    [second.gymId],
+  );
+});
+
 void test("a rank is created by a move, not by at_edge, and a new member appends", () => {
   const added = mustOk(addGym(initialState(program), { name: "健身房" }));
   const category = present(program.categories[0], "category");

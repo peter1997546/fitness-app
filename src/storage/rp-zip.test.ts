@@ -284,3 +284,116 @@ void test("a truncated tail returns null", () => {
   assert.equal(readRpManifest(tracked(chopped).reader), null);
   assert.equal(readRpManifest(tracked(new Uint8Array(10)).reader), null);
 });
+
+void test("a short directory, a bad local header, and a size mismatch return null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const shortRead: ByteReader = {
+    size: built.bytes.length,
+    read(offset, length) {
+      return built.bytes.subarray(offset, offset + Math.max(0, length - 1));
+    },
+  };
+  assert.equal(readRpManifest(shortRead), null);
+
+  const badLocal = Uint8Array.from(built.bytes);
+  badLocal[0] = 0;
+  assert.equal(readRpManifest(tracked(badLocal).reader), null);
+
+  const truncatedLocal = built.bytes.subarray(0, 20);
+  const fake: ByteReader = {
+    size: built.bytes.length,
+    read(offset, length) {
+      if (offset === 0) return truncatedLocal.subarray(0, length);
+      return built.bytes.subarray(offset, offset + length);
+    },
+  };
+  assert.equal(readRpManifest(fake), null);
+
+  const deflated = archive([
+    { name: "manifest.json", data: text("manifest-bytes"), method: 8 },
+  ]);
+  const broken = Uint8Array.from(deflated.bytes);
+  const payload = deflated.payloads[0];
+  if (!payload) throw new Error("payload");
+  broken[payload.start] = (broken[payload.start] ?? 0) ^ 0xff;
+  assert.equal(readRpManifest(tracked(broken).reader), null);
+});
+
+void test("a comment that does not end at the file size is ignored", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const padded = new Uint8Array(built.bytes.length + 4);
+  padded.set(built.bytes);
+  assert.equal(readRpManifest(tracked(padded).reader), null);
+});
+
+void test("a central directory that ends inside a header returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const cut = Uint8Array.from(built.bytes);
+  const eocd = cut.length - 22;
+  cut[eocd + 12] = 20;
+  cut[eocd + 13] = 0;
+  cut[eocd + 14] = 0;
+  cut[eocd + 15] = 0;
+  assert.equal(readRpManifest(tracked(cut).reader), null);
+});
+
+void test("a stored payload shorter than its declared size returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const reader: ByteReader = {
+    size: built.bytes.length,
+    read(offset, length) {
+      const slice = built.bytes.subarray(offset, offset + length);
+      if (offset > 0 && length > 4 && slice.length === length) {
+        return slice.subarray(0, length - 1);
+      }
+      return slice;
+    },
+  };
+  assert.equal(readRpManifest(reader), null);
+});
+
+void test("a zip64 size past the safe integer range returns null", () => {
+  const manifest = text("zip64");
+  const full = zip64Manifest(manifest);
+  const smashed = Uint8Array.from(full);
+  const header = smashed.length - 22 - 20 - 56;
+  smashed.fill(0xff, header + 32, header + 40);
+  assert.equal(readRpManifest(tracked(smashed).reader), null);
+});
+
+void test("a reader that returns a short tail cannot find the directory", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const reader: ByteReader = {
+    size: built.bytes.length,
+    read(offset, length) {
+      if (offset + length === built.bytes.length) {
+        return built.bytes.subarray(offset, offset + length - 1);
+      }
+      return built.bytes.subarray(offset, offset + length);
+    },
+  };
+  assert.equal(readRpManifest(reader), null);
+});
+
+void test("a zip64 locator that is missing or truncated returns null", () => {
+  const manifest = text("zip64");
+  const full = zip64Manifest(manifest);
+  assert.equal(
+    readRpManifest(tracked(full.subarray(0, full.length - 30)).reader),
+    null,
+  );
+  const smashed = Uint8Array.from(full);
+  const locator = smashed.length - 22 - 20;
+  smashed[locator] = 0;
+  assert.equal(readRpManifest(tracked(smashed).reader), null);
+});
