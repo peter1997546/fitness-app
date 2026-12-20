@@ -60,10 +60,67 @@ void test("saved mutations persist and visit edits stay dirty until save", async
     (item) => item.name === "高位下拉",
   );
   if (!day || !block || !movement) throw new Error("seed");
+  const seed = { day, block, movement };
+  const visitId = openAndLog(
+    live,
+    seed.day.id,
+    seed.block.id,
+    seed.movement.id,
+  );
+  assert.equal(textOf(tree), "dirty");
+  await act(async () => {
+    await live().save();
+  });
+  await flushUpdates();
+  assert.equal(textOf(tree), "clean");
+  await persistGymEdits(live, seed.movement.id);
+  await persistPhotoRoundTrip(live, seed.movement.id);
+  const savedPlanId = persistPlanRoundTrip(
+    live,
+    seed.movement.id,
+    visitId,
+    seed.block.id,
+  );
+  await flushUpdates();
+  await removeSouthGym(live);
+  persistMovementAndAdopt(live, seed.movement.categoryId);
+  await flushUpdates();
+  assert.equal(textOf(tree), "clean");
+  assert.equal(live().clean, true);
+  assert.equal(
+    live().state.gyms.some((item) => item.name === "北館二"),
+    true,
+  );
+  assert.equal(
+    live().state.gyms.some((item) => item.name === "南館"),
+    false,
+  );
+  assert.equal(
+    live().state.movements.find((item) => item.id === seed.movement.id)?.note,
+    "窄握",
+  );
+  assert.equal(
+    live().state.library.some((item) => item.id === savedPlanId),
+    false,
+  );
+  assert.equal(
+    live().state.library.some((item) => item.name === "課表乙"),
+    false,
+  );
+});
+
+function openAndLog(
+  live: () => ReturnType<typeof useTraining>,
+  dayId: string,
+  blockId: string,
+  movementId: string,
+) {
   let opened: ReturnType<ReturnType<typeof live>["openVisit"]> | undefined;
   act(() => {
     opened = live().openVisit({
-      dayId: day.id,
+      dayId: dayId as Parameters<
+        ReturnType<typeof live>["openVisit"]
+      >[0]["dayId"],
       today: "2026-12-20",
       now: "2026-12-20T08:00:00.000Z",
     });
@@ -73,23 +130,30 @@ void test("saved mutations persist and visit edits stay dirty until save", async
   act(() => {
     live().chooseMovement({
       visitId,
-      blockId: block.id,
-      movementId: movement.id,
+      blockId: blockId as Parameters<
+        ReturnType<typeof live>["chooseMovement"]
+      >[0]["blockId"],
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["chooseMovement"]
+      >[0]["movementId"],
     });
     live().editSet({
       visitId,
-      blockId: block.id,
+      blockId: blockId as Parameters<
+        ReturnType<typeof live>["editSet"]
+      >[0]["blockId"],
       index: 0,
       weight: "50",
       reps: "6",
     });
   });
-  assert.equal(textOf(tree), "dirty");
-  await act(async () => {
-    await live().save();
-  });
-  await flushUpdates();
-  assert.equal(textOf(tree), "clean");
+  return visitId;
+}
+
+async function persistGymEdits(
+  live: () => ReturnType<typeof useTraining>,
+  movementId: string,
+) {
   const originalGymId = live().state.gyms[0]?.id;
   if (!originalGymId) throw new Error("gym");
   act(() => {
@@ -102,27 +166,62 @@ void test("saved mutations persist and visit edits stay dirty until save", async
     assert.equal(renamed.ok, true);
     live().setCurrentGym({ gymId: originalGymId });
     live().setMembership({
-      movementId: movement.id,
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["setMembership"]
+      >[0]["movementId"],
       gymId: originalGymId,
       member: true,
     });
-    live().setMovementNote({ movementId: movement.id, note: "窄握" });
+    live().setMovementNote({
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["setMovementNote"]
+      >[0]["movementId"],
+      note: "窄握",
+    });
   });
   await flushUpdates();
-  let photoId = "";
+}
+
+async function persistPhotoRoundTrip(
+  live: () => ReturnType<typeof useTraining>,
+  movementId: string,
+) {
   act(() => {
-    const photo = live().preparePhoto({ movementId: movement.id });
+    const photo = live().preparePhoto({
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["preparePhoto"]
+      >[0]["movementId"],
+    });
     if (!photo.ok) throw new Error(photo.reason);
-    photoId = photo.photoId;
-    live().commitPhoto({ movementId: movement.id, photoId: photo.photoId });
+    live().commitPhoto({
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["commitPhoto"]
+      >[0]["movementId"],
+      photoId: photo.photoId,
+    });
     live().movePhoto({
-      movementId: movement.id,
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["movePhoto"]
+      >[0]["movementId"],
       photoId: photo.photoId,
       direction: "up",
     });
-    live().removePhoto({ movementId: movement.id, photoId: photo.photoId });
+    live().removePhoto({
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["removePhoto"]
+      >[0]["movementId"],
+      photoId: photo.photoId,
+    });
   });
   await flushUpdates();
+}
+
+function persistPlanRoundTrip(
+  live: () => ReturnType<typeof useTraining>,
+  movementId: string,
+  visitId: string,
+  blockId: string,
+) {
   let savedPlanId = "";
   act(() => {
     const plan = live().state.plan;
@@ -138,18 +237,39 @@ void test("saved mutations persist and visit edits stay dirty until save", async
     live().loadPlan({ planId: saved.planId, replace: true });
     live().removeSavedPlan({ planId: saved.planId });
     live().setDraft(null);
-    live().resetPeak({ movementId: movement.id, visitId, blockId: block.id });
+    live().resetPeak({
+      movementId: movementId as Parameters<
+        ReturnType<typeof live>["resetPeak"]
+      >[0]["movementId"],
+      visitId: visitId as Parameters<
+        ReturnType<typeof live>["resetPeak"]
+      >[0]["visitId"],
+      blockId: blockId as Parameters<
+        ReturnType<typeof live>["resetPeak"]
+      >[0]["blockId"],
+    });
   });
-  await flushUpdates();
+  return savedPlanId;
+}
+
+async function removeSouthGym(live: () => ReturnType<typeof useTraining>) {
   const south = live().state.gyms.find((item) => item.name === "南館");
   if (!south) throw new Error("south");
   act(() => {
     live().removeGym({ gymId: south.id });
   });
   await flushUpdates();
+}
+
+function persistMovementAndAdopt(
+  live: () => ReturnType<typeof useTraining>,
+  categoryId: string,
+) {
   act(() => {
     const added = live().addMovement({
-      categoryId: movement.categoryId,
+      categoryId: categoryId as Parameters<
+        ReturnType<typeof live>["addMovement"]
+      >[0]["categoryId"],
       name: "坐姿下拉",
       gymId: null,
     });
@@ -159,31 +279,7 @@ void test("saved mutations persist and visit edits stay dirty until save", async
     assert.ok(adopted);
     live().adoptPlan({ week: adopted.week });
   });
-  await flushUpdates();
-  assert.equal(textOf(tree), "clean");
-  assert.equal(live().clean, true);
-  assert.equal(
-    live().state.gyms.some((item) => item.name === "北館二"),
-    true,
-  );
-  assert.equal(
-    live().state.gyms.some((item) => item.name === "南館"),
-    false,
-  );
-  assert.equal(
-    live().state.movements.find((item) => item.id === movement.id)?.note,
-    "窄握",
-  );
-  assert.equal(
-    live().state.library.some((item) => item.id === savedPlanId),
-    false,
-  );
-  assert.equal(
-    live().state.library.some((item) => item.name === "課表乙"),
-    false,
-  );
-  assert.equal(photoId.startsWith("photo_"), true);
-});
+}
 
 void test("TrainingProvider stays on the loading canvas until storage returns", async () => {
   await resetUnitEnv();

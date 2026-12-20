@@ -187,13 +187,55 @@ export function linkPlatformAlias(sdkRoot, alias) {
   return true;
 }
 
-export async function ensureSdk(repoRoot, pins, sdkPlan, snapshot, jdkHome) {
+function selectedSdkRoot(snapshot, sdkPlan) {
   const selected = (snapshot.sdkRoots || []).find(
     (item) => item.id === sdkPlan.rootId,
   );
   if (!selected) throw new Error("The Android SDK plan has no directory.");
+  return selected.path;
+}
+
+async function fetchCmdlineTools(repoRoot, pins, sdkRoot) {
+  const toolchain = path.join(repoRoot, pins.toolchainDir);
+  const zipPath = path.join(toolchain, "downloads", "commandlinetools.zip");
+  const extract = path.join(toolchain, "downloads", "commandlinetools-extract");
+  console.log("Downloading Android command-line tools.");
+  await downloadFile(pins.android.cmdlineToolsWinZipUrl, zipPath);
+  extractZip(zipPath, extract);
+  placeCmdlineTools(extract, sdkRoot);
+  fs.rmSync(extract, { recursive: true, force: true });
+  fs.rmSync(zipPath, { force: true });
+}
+
+function installSdkPackages(sdkRoot, sdkPlan, jdkHome) {
+  const sdkmanager = findSdkmanager(sdkRoot);
+  if (!sdkmanager) {
+    throw new Error(`sdkmanager was not found under ${sdkRoot}.`);
+  }
+  console.log("Accepting Android SDK licenses.");
+  runSdkmanager(sdkmanager, ["--licenses"], jdkHome, sdkRoot);
+  if (sdkPlan.install.length === 0) return;
+  console.log(`Installing Android packages: ${sdkPlan.install.join(", ")}.`);
+  runSdkmanager(
+    sdkmanager,
+    ["--install", ...sdkPlan.install],
+    jdkHome,
+    sdkRoot,
+  );
+}
+
+function ensurePlatformAlias(sdkRoot, pins, sdkPlan) {
+  if (!sdkPlan.ensurePlatformAlias) return;
+  const linked = linkPlatformAlias(sdkRoot, pins.android.platformAlias);
+  if (!linked) return;
+  console.log(
+    `Linking platforms/${pins.android.platformAlias.name} to ${pins.android.platformAlias.target}.`,
+  );
+}
+
+export async function ensureSdk(repoRoot, pins, sdkPlan, snapshot, jdkHome) {
   if (sdkPlan.error) throw new Error(sdkPlan.error);
-  const sdkRoot = selected.path;
+  const sdkRoot = selectedSdkRoot(snapshot, sdkPlan);
   fs.mkdirSync(sdkRoot, { recursive: true });
   if (sdkPlan.install.length === 0 && !sdkPlan.fetchCmdlineTools) {
     console.log(
@@ -201,44 +243,10 @@ export async function ensureSdk(repoRoot, pins, sdkPlan, snapshot, jdkHome) {
     );
   } else {
     if (sdkPlan.fetchCmdlineTools) {
-      const toolchain = path.join(repoRoot, pins.toolchainDir);
-      const zipPath = path.join(toolchain, "downloads", "commandlinetools.zip");
-      const extract = path.join(
-        toolchain,
-        "downloads",
-        "commandlinetools-extract",
-      );
-      console.log("Downloading Android command-line tools.");
-      await downloadFile(pins.android.cmdlineToolsWinZipUrl, zipPath);
-      extractZip(zipPath, extract);
-      placeCmdlineTools(extract, sdkRoot);
-      fs.rmSync(extract, { recursive: true, force: true });
-      fs.rmSync(zipPath, { force: true });
+      await fetchCmdlineTools(repoRoot, pins, sdkRoot);
     }
-    const sdkmanager = findSdkmanager(sdkRoot);
-    if (!sdkmanager)
-      throw new Error(`sdkmanager was not found under ${sdkRoot}.`);
-    console.log("Accepting Android SDK licenses.");
-    runSdkmanager(sdkmanager, ["--licenses"], jdkHome, sdkRoot);
-    if (sdkPlan.install.length > 0) {
-      console.log(
-        `Installing Android packages: ${sdkPlan.install.join(", ")}.`,
-      );
-      runSdkmanager(
-        sdkmanager,
-        ["--install", ...sdkPlan.install],
-        jdkHome,
-        sdkRoot,
-      );
-    }
+    installSdkPackages(sdkRoot, sdkPlan, jdkHome);
   }
-  if (sdkPlan.ensurePlatformAlias) {
-    const linked = linkPlatformAlias(sdkRoot, pins.android.platformAlias);
-    if (linked) {
-      console.log(
-        `Linking platforms/${pins.android.platformAlias.name} to ${pins.android.platformAlias.target}.`,
-      );
-    }
-  }
+  ensurePlatformAlias(sdkRoot, pins, sdkPlan);
   return sdkRoot;
 }

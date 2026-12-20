@@ -13,6 +13,10 @@ import {
   categoryLabel,
   isBlockId,
   isDayId,
+  type BlockId,
+  type CategoryId,
+  type DayId,
+  type Range,
   type VisitId,
 } from "../../../domain/program";
 import { movementsForLog } from "../../../domain/gym";
@@ -43,30 +47,15 @@ export default function LogScreen() {
   const rawBlock = one(params.blockId);
   const dayId = isDayId(rawDay) ? rawDay : null;
   const blockId = isBlockId(rawBlock) ? rawBlock : null;
-  const {
-    program,
-    state,
-    openVisit,
-    chooseMovement,
-    editSet,
-    resetPeak,
-    save,
-    clean,
-    setCurrentGym,
-  } = useTraining();
-  const dayPlan =
-    dayId && state.plan
-      ? (state.plan.week.days.find((item) => item.id === dayId) ?? null)
-      : null;
-  const block =
-    dayPlan && blockId
-      ? (dayPlan.blocks.find((item) => item.id === blockId) ?? null)
-      : null;
+  const training = useTraining();
+  const { program, state, openVisit } = training;
+  const dayPlan = dayPlanFor(dayId, state.plan);
+  const block = blockFor(dayPlan, blockId);
   const found = block
     ? category(program, { categoryId: block.categoryId })
     : null;
   const today = localToday(new Date());
-  const routeKey = `${state.plan?.id ?? ""}:${rawDay}:${rawBlock}:${today}`;
+  const routeKey = logRouteKey(state.plan, rawDay, rawBlock, today);
   const [route, setRoute] = useState(routeKey);
   const [activeVisit, setActiveVisit] = useState<VisitId | null>(null);
   const [picking, setPicking] = useState(true);
@@ -85,6 +74,142 @@ export default function LogScreen() {
     setActiveVisit(result.visitId);
   }, [block, dayId, dayPlan, openVisit, today]);
 
+  return (
+    <LogBody
+      dayPlan={dayPlan}
+      dayId={dayId}
+      block={block}
+      found={found}
+      state={state}
+      activeVisit={activeVisit}
+      picking={picking}
+      onPicked={() => {
+        setPicking(false);
+      }}
+      onPickAgain={() => {
+        setPicking(true);
+      }}
+    />
+  );
+}
+
+function LogBody({
+  dayPlan,
+  dayId,
+  block,
+  found,
+  state,
+  activeVisit,
+  picking,
+  onPicked,
+  onPickAgain,
+}: {
+  dayPlan: ReturnType<typeof dayPlanFor>;
+  dayId: DayId | null;
+  block: ReturnType<typeof blockFor>;
+  found: ReturnType<typeof category>;
+  state: ReturnType<typeof useTraining>["state"];
+  activeVisit: VisitId | null;
+  picking: boolean;
+  onPicked: () => void;
+  onPickAgain: () => void;
+}) {
+  const missing = missingLogScreen(dayPlan, dayId, block, found);
+  if (missing) return missing;
+  if (!block || !found) return missing;
+  return (
+    <LogReady
+      state={state}
+      activeVisit={activeVisit}
+      block={block}
+      found={found}
+      picking={picking}
+      onPicked={onPicked}
+      onPickAgain={onPickAgain}
+    />
+  );
+}
+
+function LogReady({
+  state,
+  activeVisit,
+  block,
+  found,
+  picking,
+  onPicked,
+  onPickAgain,
+}: {
+  state: ReturnType<typeof useTraining>["state"];
+  activeVisit: VisitId | null;
+  block: NonNullable<ReturnType<typeof blockFor>>;
+  found: NonNullable<ReturnType<typeof category>>;
+  picking: boolean;
+  onPicked: () => void;
+  onPickAgain: () => void;
+}) {
+  const visit = visitById(state, activeVisit);
+  const log = visit?.slots.find((item) => item.blockId === block.id) ?? null;
+  if (!visit || !log) return <Screen back avoidKeyboard />;
+  const movement = movementById(state, log.movementId);
+  if (picking || !movement) {
+    return (
+      <LogPicker
+        foundId={found.id}
+        visitId={visit.id}
+        blockId={block.id}
+        onPicked={onPicked}
+      />
+    );
+  }
+  return (
+    <LogEditor
+      visitId={visit.id}
+      blockId={block.id}
+      movementId={movement.id}
+      movementName={movement.name}
+      categoryId={movement.categoryId}
+      reps={block.reps}
+      rir={found.rir}
+      restSec={found.restSec}
+      rows={log.rows}
+      onPickAgain={onPickAgain}
+    />
+  );
+}
+
+function visitById(
+  state: ReturnType<typeof useTraining>["state"],
+  activeVisit: VisitId | null,
+) {
+  if (!activeVisit) return null;
+  return state.visits.find((item) => item.id === activeVisit) ?? null;
+}
+
+function movementById(
+  state: ReturnType<typeof useTraining>["state"],
+  movementId:
+    ReturnType<typeof useTraining>["state"]["movements"][number]["id"] | null,
+) {
+  if (!movementId) return null;
+  return state.movements.find((item) => item.id === movementId) ?? null;
+}
+
+function logRouteKey(
+  plan: ReturnType<typeof useTraining>["state"]["plan"],
+  rawDay: string,
+  rawBlock: string,
+  today: string,
+) {
+  const planId = plan ? plan.id : "";
+  return `${planId}:${rawDay}:${rawBlock}:${today}`;
+}
+
+function missingLogScreen(
+  dayPlan: ReturnType<typeof dayPlanFor>,
+  dayId: DayId | null,
+  block: ReturnType<typeof blockFor>,
+  found: ReturnType<typeof category>,
+) {
   if (!dayPlan || !dayId) {
     return (
       <Screen back>
@@ -99,108 +224,161 @@ export default function LogScreen() {
       </Screen>
     );
   }
+  return null;
+}
 
-  const visit = activeVisit
-    ? (state.visits.find((item) => item.id === activeVisit) ?? null)
-    : null;
-  const log = visit?.slots.find((item) => item.blockId === block.id) ?? null;
-  if (!visit || !log) return <Screen back avoidKeyboard />;
+function dayPlanFor(
+  dayId: DayId | null,
+  plan: ReturnType<typeof useTraining>["state"]["plan"],
+) {
+  if (!dayId || !plan) return null;
+  return plan.week.days.find((item) => item.id === dayId) ?? null;
+}
 
-  const movement = log.movementId
-    ? (state.movements.find((item) => item.id === log.movementId) ?? null)
-    : null;
-  const showList = picking || !movement;
+function blockFor(
+  dayPlan: ReturnType<typeof dayPlanFor>,
+  blockId: BlockId | null,
+) {
+  if (!dayPlan || !blockId) return null;
+  return dayPlan.blocks.find((item) => item.id === blockId) ?? null;
+}
 
-  if (showList) {
-    const lastUsed = lastMovementForCategory(state, {
-      categoryId: found.id,
-      excludingVisitId: visit.id,
-    });
-    const choices = movementsForLog(state, {
-      categoryId: found.id,
-      gymId: state.currentGymId,
-      lastUsedId: lastUsed,
-    });
-    return (
-      <Screen back avoidKeyboard>
-        <Text role="largeTitle">選動作</Text>
-        <Text role="body" tone="secondary">
-          {categoryLabel(program, { categoryId: found.id })}
+function LogPicker({
+  foundId,
+  visitId,
+  blockId,
+  onPicked,
+}: {
+  foundId: CategoryId;
+  visitId: VisitId;
+  blockId: BlockId;
+  onPicked: () => void;
+}) {
+  const { program, state, chooseMovement } = useTraining();
+  const lastUsed = lastMovementForCategory(state, {
+    categoryId: foundId,
+    excludingVisitId: visitId,
+  });
+  const choices = movementsForLog(state, {
+    categoryId: foundId,
+    gymId: state.currentGymId,
+    lastUsedId: lastUsed,
+  });
+  return (
+    <Screen back avoidKeyboard>
+      <Text role="largeTitle">選動作</Text>
+      <Text role="body" tone="secondary">
+        {categoryLabel(program, { categoryId: foundId })}
+      </Text>
+      <GymChoices />
+      {choices.length === 0 ? (
+        <Text role="body">
+          {state.currentGymId ? "這間沒有這個種類的動作" : "這種類還沒有動作"}
         </Text>
-        {state.gyms.length > 0 ? (
-          <PeerRow>
-            {state.gyms.map((gym) => (
-              <PeerCell key={gym.id}>
-                <Choice
-                  label={gym.name}
-                  selected={state.currentGymId === gym.id}
-                  onPress={() => setCurrentGym({ gymId: gym.id })}
-                  accessibilityLabel={gym.name}
-                />
-              </PeerCell>
-            ))}
-          </PeerRow>
-        ) : null}
-        {state.currentGymId ? (
-          <BorderButton
-            label="不限健身房"
-            onPress={() => setCurrentGym({ gymId: null })}
-          />
-        ) : null}
-        {choices.length === 0 ? (
-          <Text role="body">
-            {state.currentGymId ? "這間沒有這個種類的動作" : "這種類還沒有動作"}
-          </Text>
-        ) : null}
-        {choices.length > 0 ? (
-          <PeerRow>
-            {choices.map((item) => (
-              <PeerCell key={item.id}>
-                <Surface
-                  testID={`movement-${item.id}`}
-                  onPress={() => {
-                    chooseMovement({
-                      visitId: visit.id,
-                      blockId: block.id,
-                      movementId: item.id,
-                    });
-                    setPicking(false);
-                  }}
-                >
-                  <Text role="title">{item.name}</Text>
-                  <MovementPhotos photoIds={item.photoIds} />
-                  {item.bias === "shifted" ? (
-                    <Text role="caption" tone="secondary">
-                      偏差
-                    </Text>
-                  ) : null}
-                  {item.id === lastUsed ? (
-                    <Text role="caption" tone="accent">
-                      上次使用
-                    </Text>
-                  ) : null}
-                </Surface>
-              </PeerCell>
-            ))}
-          </PeerRow>
-        ) : null}
-        <AddMovement categoryId={found.id} gymId={state.currentGymId} />
-      </Screen>
-    );
-  }
+      ) : (
+        <PeerRow>
+          {choices.map((item) => (
+            <PeerCell key={item.id}>
+              <Surface
+                testID={`movement-${item.id}`}
+                onPress={() => {
+                  chooseMovement({
+                    visitId,
+                    blockId,
+                    movementId: item.id,
+                  });
+                  onPicked();
+                }}
+              >
+                <Text role="title">{item.name}</Text>
+                <MovementPhotos photoIds={item.photoIds} />
+                {item.bias === "shifted" ? (
+                  <Text role="caption" tone="secondary">
+                    偏差
+                  </Text>
+                ) : null}
+                {item.id === lastUsed ? (
+                  <Text role="caption" tone="accent">
+                    上次使用
+                  </Text>
+                ) : null}
+              </Surface>
+            </PeerCell>
+          ))}
+        </PeerRow>
+      )}
+      <AddMovement categoryId={foundId} gymId={state.currentGymId} />
+    </Screen>
+  );
+}
 
+function GymChoices() {
+  const { state, setCurrentGym } = useTraining();
+  if (state.gyms.length === 0) return null;
+  return (
+    <>
+      <PeerRow>
+        {state.gyms.map((gym) => (
+          <PeerCell key={gym.id}>
+            <Choice
+              label={gym.name}
+              selected={state.currentGymId === gym.id}
+              onPress={() => setCurrentGym({ gymId: gym.id })}
+              accessibilityLabel={gym.name}
+            />
+          </PeerCell>
+        ))}
+      </PeerRow>
+      {state.currentGymId ? (
+        <BorderButton
+          label="不限健身房"
+          onPress={() => setCurrentGym({ gymId: null })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function LogEditor({
+  visitId,
+  blockId,
+  movementId,
+  movementName,
+  categoryId,
+  reps,
+  rir,
+  restSec,
+  rows,
+  onPickAgain,
+}: {
+  visitId: VisitId;
+  blockId: BlockId;
+  movementId: ReturnType<
+    typeof useTraining
+  >["state"]["movements"][number]["id"];
+  movementName: string;
+  categoryId: CategoryId;
+  reps: Range;
+  rir: Range;
+  restSec: Range;
+  rows: readonly { weight: string; reps: string }[];
+  onPickAgain: () => void;
+}) {
+  const { program, state, editSet, resetPeak, save, clean } = useTraining();
   const peak = peakBefore(state, {
-    movementId: movement.id,
-    excludingVisitId: visit.id,
+    movementId,
+    excludingVisitId: visitId,
   });
-  const sessions = recentSessions(state, {
-    planId: visit.planId,
-    dayId: visit.dayId,
-    blockId: block.id,
-    movementId: movement.id,
-    excludingVisitId: visit.id,
-  });
-
+  const visit = state.visits.find((item) => item.id === visitId);
+  const sessions = visit
+    ? recentSessions(state, {
+        planId: visit.planId,
+        dayId: visit.dayId,
+        blockId,
+        movementId,
+        excludingVisitId: visitId,
+      })
+    : [];
   return (
     <Screen
       back
@@ -213,114 +391,144 @@ export default function LogScreen() {
         />
       }
     >
-      <Text role="largeTitle">{movement.name}</Text>
+      <Text role="largeTitle">{movementName}</Text>
       <Text role="body" tone="secondary">
-        {categoryLabel(program, { categoryId: movement.categoryId })}
+        {categoryLabel(program, { categoryId })}
       </Text>
-      <MovementNote movementId={movement.id} />
+      <MovementNote movementId={movementId} />
       <Text role="body">
-        {formatReps(block.reps)} {formatRir(found.rir)}{" "}
-        {formatRest(found.restSec)}
+        {formatReps(reps)} {formatRir(rir)} {formatRest(restSec)}
       </Text>
-      <BorderButton
-        label="換動作"
-        onPress={() => {
-          setPicking(true);
-        }}
-      />
+      <BorderButton label="換動作" onPress={onPickAgain} />
       {peak.length > 0 ? (
         <BorderButton
           testID="reset-peak"
           label="重設最佳"
           onPress={() => {
-            resetPeak({
-              movementId: movement.id,
-              visitId: visit.id,
-              blockId: block.id,
-            });
+            resetPeak({ movementId, visitId, blockId });
           }}
         />
       ) : null}
-      {log.rows.map((row, index) => (
-        <Surface key={index}>
-          <Text role="title">第{index + 1}組</Text>
-          <Text
-            testID={`set-history-${String(index)}`}
-            role="caption"
-            tone="secondary"
-          >
-            {historyLine(peak, index)}
-          </Text>
-          <Stack direction="row" gap="sm">
-            <Stack gap="xs" grow>
-              <Text role="caption">重量</Text>
-              <Field
-                accessibilityLabel={`第${String(index + 1)}組 重量`}
-                testID={`set-weight-${String(index)}`}
-                value={row.weight}
-                onChangeText={(weight) => {
-                  editSet({
-                    visitId: visit.id,
-                    blockId: block.id,
-                    index,
-                    weight,
-                    reps: row.reps,
-                  });
-                }}
-                keyboardType="decimal-pad"
-                inputMode="decimal"
-              />
-            </Stack>
-            <Stack gap="xs" grow>
-              <Text role="caption">次數</Text>
-              <Field
-                accessibilityLabel={`第${String(index + 1)}組 次數`}
-                testID={`set-reps-${String(index)}`}
-                value={row.reps}
-                onChangeText={(reps) => {
-                  editSet({
-                    visitId: visit.id,
-                    blockId: block.id,
-                    index,
-                    weight: row.weight,
-                    reps,
-                  });
-                }}
-                keyboardType="number-pad"
-                inputMode="numeric"
-              />
-            </Stack>
-          </Stack>
-        </Surface>
+      {rows.map((row, index) => (
+        <SetCard
+          key={index}
+          index={index}
+          row={row}
+          peak={peak}
+          visitId={visitId}
+          blockId={blockId}
+          editSet={editSet}
+        />
       ))}
-      <Stack gap="sm" testID="session-history">
-        <Text role="title">歷史紀錄</Text>
-        {sessions.length === 0 ? (
-          <Text role="body">還沒有紀錄</Text>
-        ) : (
-          sessions.map((session) => {
-            const name =
-              state.movements.find((item) => item.id === session.movementId)
-                ?.name ?? "";
-            return (
-              <Surface
-                key={session.visitId}
-                testID={`session-history-${session.visitId}`}
-              >
-                <Text role="body">
-                  {formatTrainingDate(session.trainingDate)}{" "}
-                  {localClock(session.updatedAt)}
-                </Text>
-                <Text role="body">{name}</Text>
-                <Text role="caption" tone="secondary">
-                  {formatPeak(session.sets)}
-                </Text>
-              </Surface>
-            );
-          })
-        )}
-      </Stack>
+      <SessionHistory sessions={sessions} movements={state.movements} />
     </Screen>
+  );
+}
+
+function SetCard({
+  index,
+  row,
+  peak,
+  visitId,
+  blockId,
+  editSet,
+}: {
+  index: number;
+  row: { weight: string; reps: string };
+  peak: readonly PositionalSet[];
+  visitId: VisitId;
+  blockId: BlockId;
+  editSet: ReturnType<typeof useTraining>["editSet"];
+}) {
+  return (
+    <Surface>
+      <Text role="title">第{index + 1}組</Text>
+      <Text
+        testID={`set-history-${String(index)}`}
+        role="caption"
+        tone="secondary"
+      >
+        {historyLine(peak, index)}
+      </Text>
+      <Stack direction="row" gap="sm">
+        <Stack gap="xs" grow>
+          <Text role="caption">重量</Text>
+          <Field
+            accessibilityLabel={`第${String(index + 1)}組 重量`}
+            testID={`set-weight-${String(index)}`}
+            value={row.weight}
+            onChangeText={(weight) => {
+              editSet({
+                visitId,
+                blockId,
+                index,
+                weight,
+                reps: row.reps,
+              });
+            }}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+          />
+        </Stack>
+        <Stack gap="xs" grow>
+          <Text role="caption">次數</Text>
+          <Field
+            accessibilityLabel={`第${String(index + 1)}組 次數`}
+            testID={`set-reps-${String(index)}`}
+            value={row.reps}
+            onChangeText={(reps) => {
+              editSet({
+                visitId,
+                blockId,
+                index,
+                weight: row.weight,
+                reps,
+              });
+            }}
+            keyboardType="number-pad"
+            inputMode="numeric"
+          />
+        </Stack>
+      </Stack>
+    </Surface>
+  );
+}
+
+function SessionHistory({
+  sessions,
+  movements,
+}: {
+  sessions: ReturnType<typeof recentSessions>;
+  movements: ReturnType<typeof useTraining>["state"]["movements"];
+}) {
+  return (
+    <Stack gap="sm" testID="session-history">
+      <Text role="title">歷史紀錄</Text>
+      {sessions.length === 0 ? (
+        <Text role="body">還沒有紀錄</Text>
+      ) : (
+        sessions.map((session) => {
+          const name =
+            movements.find((item) => item.id === session.movementId)?.name ??
+            "";
+          return (
+            <Surface
+              key={session.visitId}
+              testID={`session-history-${session.visitId}`}
+            >
+              <Text role="body">
+                {formatTrainingDate(session.trainingDate)}{" "}
+                {localClock(session.updatedAt)}
+              </Text>
+              <Text role="body">{name}</Text>
+              <Text role="caption" tone="secondary">
+                {formatPeak(session.sets)}
+              </Text>
+            </Surface>
+          );
+        })
+      )}
+    </Stack>
   );
 }
 

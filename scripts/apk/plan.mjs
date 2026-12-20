@@ -1,8 +1,51 @@
 import path from "node:path";
 
+function parsePins(raw) {
+  return typeof raw === "string" ? JSON.parse(raw) : raw;
+}
+
+function requirePinKeys(pins, keys, prefix = "") {
+  for (const key of keys) {
+    if (pins == null || pins[key] == null) {
+      throw new Error(`Toolchain pins are missing ${prefix}${key}.`);
+    }
+  }
+}
+
+function requireAndroidPins(android) {
+  requirePinKeys(
+    android,
+    [
+      "cmdlineToolsWinZipUrl",
+      "platform",
+      "platformDir",
+      "buildTools",
+      "buildToolsDir",
+      "platformTools",
+      "cmake",
+      "cmakeDir",
+      "cmakeObjectPathMax",
+      "platformAlias",
+    ],
+    "android.",
+  );
+  if (android.platform === "platforms;android-37") {
+    throw new Error("The platform package id must be platforms;android-37.0.");
+  }
+  if (android.platformAlias.name === android.platformAlias.target) {
+    throw new Error("The platform alias must point at a different directory.");
+  }
+  const objectPathMax = android.cmakeObjectPathMax;
+  if (!Number.isInteger(objectPathMax) || objectPathMax < 128) {
+    throw new Error(
+      "android.cmakeObjectPathMax must be an integer of at least 128.",
+    );
+  }
+}
+
 export function loadPins(raw) {
-  const pins = typeof raw === "string" ? JSON.parse(raw) : raw;
-  const required = [
+  const pins = parsePins(raw);
+  requirePinKeys(pins, [
     "nodeMajorMin",
     "jdkMajor",
     "node",
@@ -12,44 +55,11 @@ export function loadPins(raw) {
     "abiChoices",
     "apkRelativePath",
     "toolchainDir",
-  ];
-  for (const key of required) {
-    if (pins == null || pins[key] == null) {
-      throw new Error(`Toolchain pins are missing ${key}.`);
-    }
-  }
+  ]);
   if (!pins.abiChoices.includes(pins.abiDefault)) {
     throw new Error("The default ABI is not in the ABI choices.");
   }
-  const androidKeys = [
-    "cmdlineToolsWinZipUrl",
-    "platform",
-    "platformDir",
-    "buildTools",
-    "buildToolsDir",
-    "platformTools",
-    "cmake",
-    "cmakeDir",
-    "cmakeObjectPathMax",
-    "platformAlias",
-  ];
-  for (const key of androidKeys) {
-    if (pins.android[key] == null) {
-      throw new Error(`Toolchain pins are missing android.${key}.`);
-    }
-  }
-  if (pins.android.platform === "platforms;android-37") {
-    throw new Error("The platform package id must be platforms;android-37.0.");
-  }
-  if (pins.android.platformAlias.name === pins.android.platformAlias.target) {
-    throw new Error("The platform alias must point at a different directory.");
-  }
-  const objectPathMax = pins.android.cmakeObjectPathMax;
-  if (!Number.isInteger(objectPathMax) || objectPathMax < 128) {
-    throw new Error(
-      "android.cmakeObjectPathMax must be an integer of at least 128.",
-    );
-  }
+  requireAndroidPins(pins.android);
   return pins;
 }
 
@@ -151,19 +161,33 @@ export function declaredNdkVersion({ androidFiles, versionCatalog }) {
   };
 }
 
+function inventoryList(value) {
+  return value || [];
+}
+
+function pushMatching(packages, names, dir, packageName) {
+  for (const name of inventoryList(names)) {
+    if (name === dir) packages.push(packageName);
+  }
+}
+
 export function packagesFromInventory(inventory, android) {
   const packages = [];
-  for (const name of inventory.platforms || []) {
-    if (name === android.platformDir) packages.push(android.platform);
-  }
-  for (const name of inventory.buildTools || []) {
-    if (name === android.buildToolsDir) packages.push(android.buildTools);
-  }
+  pushMatching(
+    packages,
+    inventory.platforms,
+    android.platformDir,
+    android.platform,
+  );
+  pushMatching(
+    packages,
+    inventory.buildTools,
+    android.buildToolsDir,
+    android.buildTools,
+  );
   if (inventory.platformTools) packages.push(android.platformTools);
-  for (const name of inventory.cmakes || []) {
-    if (name === android.cmakeDir) packages.push(android.cmake);
-  }
-  for (const version of inventory.ndks || []) {
+  pushMatching(packages, inventory.cmakes, android.cmakeDir, android.cmake);
+  for (const version of inventoryList(inventory.ndks)) {
     packages.push(`ndk;${version}`);
   }
   return packages;
@@ -215,36 +239,57 @@ export function planNpmCi({
   return { run: false, reason: "node_modules is current", error: null };
 }
 
-export function planGitUpdate(facts) {
+function dirtyText(facts) {
+  if (typeof facts.dirtyPorcelain !== "string") return "";
+  return facts.dirtyPorcelain.replace(/\s+$/, "");
+}
+
+function diverged(facts) {
+  return (
+    facts.upstream &&
+    Number.isInteger(facts.ahead) &&
+    Number.isInteger(facts.behind) &&
+    facts.ahead > 0 &&
+    facts.behind > 0
+  );
+}
+
+function repoBlocks(facts) {
   const blocks = [];
-  if (!facts.isRepo) {
-    blocks.push(facts.detail || "not a git repository");
-  } else {
-    if (facts.detached) {
-      blocks.push(`detached HEAD at ${facts.head}`);
-    }
-    const dirty =
-      typeof facts.dirtyPorcelain === "string"
-        ? facts.dirtyPorcelain.replace(/\s+$/, "")
-        : "";
-    if (dirty.trim()) {
-      blocks.push(`working tree is dirty:\n${dirty}`);
-    }
-    if (!facts.detached && !facts.upstream) {
-      blocks.push(`branch ${facts.branch} has no upstream`);
-    }
-    if (
-      facts.upstream &&
-      Number.isInteger(facts.ahead) &&
-      Number.isInteger(facts.behind) &&
-      facts.ahead > 0 &&
-      facts.behind > 0
-    ) {
-      blocks.push(
-        `diverged from ${facts.upstream}: ahead ${facts.ahead}, behind ${facts.behind}`,
-      );
-    }
+  if (facts.detached) blocks.push(`detached HEAD at ${facts.head}`);
+  const dirty = dirtyText(facts);
+  if (dirty.trim()) blocks.push(`working tree is dirty:\n${dirty}`);
+  if (!facts.detached && !facts.upstream) {
+    blocks.push(`branch ${facts.branch} has no upstream`);
   }
+  if (diverged(facts)) {
+    blocks.push(
+      `diverged from ${facts.upstream}: ahead ${facts.ahead}, behind ${facts.behind}`,
+    );
+  }
+  return blocks;
+}
+
+function gitUpdateBlocks(facts) {
+  if (!facts.isRepo) return [facts.detail || "not a git repository"];
+  return repoBlocks(facts);
+}
+
+function upToDatePlan(facts) {
+  const aheadNote =
+    facts.ahead > 0
+      ? `${facts.branch} is ahead of ${facts.upstream} by ${facts.ahead} and not behind.`
+      : `${facts.branch} is up to date with ${facts.upstream}.`;
+  return {
+    mayPull: false,
+    action: "up-to-date",
+    commands: [],
+    message: `${aheadNote} Nothing to fast-forward.`,
+  };
+}
+
+export function planGitUpdate(facts) {
+  const blocks = gitUpdateBlocks(facts);
   if (blocks.length > 0) {
     return {
       mayPull: false,
@@ -253,18 +298,7 @@ export function planGitUpdate(facts) {
       message: `Update stopped.\n${blocks.join("\n")}`,
     };
   }
-  if (facts.behind === 0) {
-    const aheadNote =
-      facts.ahead > 0
-        ? `${facts.branch} is ahead of ${facts.upstream} by ${facts.ahead} and not behind.`
-        : `${facts.branch} is up to date with ${facts.upstream}.`;
-    return {
-      mayPull: false,
-      action: "up-to-date",
-      commands: [],
-      message: `${aheadNote} Nothing to fast-forward.`,
-    };
-  }
+  if (facts.behind === 0) return upToDatePlan(facts);
   return {
     mayPull: true,
     action: "fast-forward",

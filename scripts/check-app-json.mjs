@@ -6,23 +6,39 @@ import { fileURLToPath } from "node:url";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const requiredExpoKeys = ["name", "slug"];
 
-export function appJsonProblems(text, label = "app.json") {
+function parseJsonObject(text, label) {
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return [`${label}: invalid JSON`];
+    return { error: [`${label}: invalid JSON`] };
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return [`${label}: root must be an object`];
+    return { error: [`${label}: root must be an object`] };
   }
+  return { value: parsed };
+}
+
+function expoObject(parsed, label) {
   const expo = parsed.expo;
   if (!expo || typeof expo !== "object" || Array.isArray(expo)) {
-    return [`${label}: missing expo`];
+    return { error: [`${label}: missing expo`] };
   }
+  return { value: expo };
+}
+
+function missingExpoKey(expo, key) {
+  return typeof expo[key] !== "string" || expo[key].trim() === "";
+}
+
+export function appJsonProblems(text, label = "app.json") {
+  const parsed = parseJsonObject(text, label);
+  if (parsed.error) return parsed.error;
+  const expo = expoObject(parsed.value, label);
+  if (expo.error) return expo.error;
   const problems = [];
   for (const key of requiredExpoKeys) {
-    if (typeof expo[key] !== "string" || expo[key].trim() === "") {
+    if (missingExpoKey(expo.value, key)) {
       problems.push(`${label}: missing expo.${key}`);
     }
   }

@@ -71,27 +71,54 @@ function locateDirectory(reader: ByteReader): Directory | null {
   return null;
 }
 
+function eocdFields(
+  tail: Uint8Array,
+  index: number,
+): { entries: number; size: number; offset: number } | null {
+  const entries = u16(tail, index + 10);
+  const size = u32(tail, index + 12);
+  const offset = u32(tail, index + 16);
+  if (entries === null || size === null || offset === null) return null;
+  return { entries, size, offset };
+}
+
+function classicDirectory(fields: {
+  entries: number;
+  size: number;
+  offset: number;
+}): boolean {
+  return (
+    fields.entries !== SENTINEL16 &&
+    fields.size !== SENTINEL32 &&
+    fields.offset !== SENTINEL32
+  );
+}
+
+function zip64Directory(
+  fields: { entries: number; size: number; offset: number },
+  zip64: Directory,
+): Directory {
+  return {
+    offset: fields.offset === SENTINEL32 ? zip64.offset : fields.offset,
+    size: fields.size === SENTINEL32 ? zip64.size : fields.size,
+    count: fields.entries === SENTINEL16 ? zip64.count : fields.entries,
+  };
+}
+
 function directoryFromEocd(
   reader: ByteReader,
   tail: Uint8Array,
   index: number,
   tailOffset: number,
 ): Directory | null {
-  const entries = u16(tail, index + 10);
-  const size = u32(tail, index + 12);
-  const offset = u32(tail, index + 16);
-  if (entries === null || size === null || offset === null) return null;
-  const eocdOffset = tailOffset + index;
-  if (entries !== SENTINEL16 && size !== SENTINEL32 && offset !== SENTINEL32) {
-    return { offset, size, count: entries };
+  const fields = eocdFields(tail, index);
+  if (!fields) return null;
+  if (classicDirectory(fields)) {
+    return { offset: fields.offset, size: fields.size, count: fields.entries };
   }
-  const zip64 = readZip64(reader, eocdOffset);
+  const zip64 = readZip64(reader, tailOffset + index);
   if (!zip64) return null;
-  return {
-    offset: offset === SENTINEL32 ? zip64.offset : offset,
-    size: size === SENTINEL32 ? zip64.size : size,
-    count: entries === SENTINEL16 ? zip64.count : entries,
-  };
+  return zip64Directory(fields, zip64);
 }
 
 function readZip64(reader: ByteReader, eocdOffset: number): Directory | null {
@@ -109,6 +136,95 @@ function readZip64(reader: ByteReader, eocdOffset: number): Directory | null {
   return { offset, size, count };
 }
 
+type CentralHeader = {
+  flags: number;
+  method: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  nameLength: number;
+  extraLength: number;
+  commentLength: number;
+  localOffset: number;
+};
+
+function readCentralHeader(
+  central: Uint8Array,
+  cursor: number,
+): CentralHeader | null {
+  if (u32(central, cursor) !== CENTRAL_SIG) return null;
+  const flags = u16(central, cursor + 8);
+  const method = u16(central, cursor + 10);
+  const compressedSize = u32(central, cursor + 20);
+  const uncompressedSize = u32(central, cursor + 24);
+  const nameLength = u16(central, cursor + 28);
+  const extraLength = u16(central, cursor + 30);
+  const commentLength = u16(central, cursor + 32);
+  const localOffset = u32(central, cursor + 42);
+  if (
+    flags === null ||
+    method === null ||
+    compressedSize === null ||
+    uncompressedSize === null ||
+    nameLength === null ||
+    extraLength === null ||
+    commentLength === null ||
+    localOffset === null
+  ) {
+    return null;
+  }
+  return {
+    flags,
+    method,
+    compressedSize,
+    uncompressedSize,
+    nameLength,
+    extraLength,
+    commentLength,
+    localOffset,
+  };
+}
+
+function headerNeedsZip64(header: CentralHeader): boolean {
+  return (
+    header.compressedSize === SENTINEL32 ||
+    header.uncompressedSize === SENTINEL32 ||
+    header.localOffset === SENTINEL32
+  );
+}
+
+function applyZip64(
+  central: Uint8Array,
+  extraStart: number,
+  header: CentralHeader,
+): CentralHeader | null {
+  if (!headerNeedsZip64(header)) return header;
+  const extra = zip64Sizes(
+    central.subarray(extraStart, extraStart + header.extraLength),
+    {
+      uncompressed: header.uncompressedSize === SENTINEL32,
+      compressed: header.compressedSize === SENTINEL32,
+      offset: header.localOffset === SENTINEL32,
+    },
+  );
+  if (!extra) return null;
+  return {
+    ...header,
+    uncompressedSize: extra.uncompressed ?? header.uncompressedSize,
+    compressedSize: extra.compressed ?? header.compressedSize,
+    localOffset: extra.offset ?? header.localOffset,
+  };
+}
+
+function entryFromHeader(header: CentralHeader): Entry {
+  return {
+    method: header.method,
+    flags: header.flags,
+    compressedSize: header.compressedSize,
+    uncompressedSize: header.uncompressedSize,
+    localOffset: header.localOffset,
+  };
+}
+
 function findEntry(
   reader: ByteReader,
   directory: Directory,
@@ -119,60 +235,61 @@ function findEntry(
   let cursor = 0;
   let seen = 0;
   while (seen < directory.count && cursor + 46 <= central.length) {
-    if (u32(central, cursor) !== CENTRAL_SIG) return null;
-    const flags = u16(central, cursor + 8);
-    const method = u16(central, cursor + 10);
-    let compressedSize = u32(central, cursor + 20);
-    let uncompressedSize = u32(central, cursor + 24);
-    const nameLength = u16(central, cursor + 28);
-    const extraLength = u16(central, cursor + 30);
-    const commentLength = u16(central, cursor + 32);
-    let localOffset = u32(central, cursor + 42);
-    if (
-      flags === null ||
-      method === null ||
-      compressedSize === null ||
-      uncompressedSize === null ||
-      nameLength === null ||
-      extraLength === null ||
-      commentLength === null ||
-      localOffset === null
-    ) {
-      return null;
-    }
+    const raw = readCentralHeader(central, cursor);
+    if (!raw) return null;
     const nameStart = cursor + 46;
-    const extraStart = nameStart + nameLength;
-    const next = extraStart + extraLength + commentLength;
+    const extraStart = nameStart + raw.nameLength;
+    const next = extraStart + raw.extraLength + raw.commentLength;
     if (next > central.length) return null;
-    const needsZip64 =
-      compressedSize === SENTINEL32 ||
-      uncompressedSize === SENTINEL32 ||
-      localOffset === SENTINEL32;
-    if (needsZip64) {
-      const extra = zip64Sizes(
-        central.subarray(extraStart, extraStart + extraLength),
-        {
-          uncompressed: uncompressedSize === SENTINEL32,
-          compressed: compressedSize === SENTINEL32,
-          offset: localOffset === SENTINEL32,
-        },
-      );
-      if (!extra) return null;
-      if (extra.uncompressed !== undefined)
-        uncompressedSize = extra.uncompressed;
-      if (extra.compressed !== undefined) compressedSize = extra.compressed;
-      if (extra.offset !== undefined) localOffset = extra.offset;
-    }
+    const header = applyZip64(central, extraStart, raw);
+    if (!header) return null;
     const entryName = text.decode(
-      central.subarray(nameStart, nameStart + nameLength),
+      central.subarray(nameStart, nameStart + header.nameLength),
     );
-    if (entryName === name) {
-      return { method, flags, compressedSize, uncompressedSize, localOffset };
-    }
+    if (entryName === name) return entryFromHeader(header);
     cursor = next;
     seen += 1;
   }
   return null;
+}
+
+function takeZip64Value(
+  extra: Uint8Array,
+  point: number,
+  needed: boolean,
+): { value?: number; point: number } | null {
+  if (!needed) return { point };
+  const value = u64(extra, point);
+  if (value === null) return null;
+  return { value, point: point + 8 };
+}
+
+function zip64ExtraSizes(
+  extra: Uint8Array,
+  start: number,
+  end: number,
+  need: { uncompressed: boolean; compressed: boolean; offset: boolean },
+): { uncompressed?: number; compressed?: number; offset?: number } | null {
+  let point = start;
+  const sizes: {
+    uncompressed?: number;
+    compressed?: number;
+    offset?: number;
+  } = {};
+  const uncompressed = takeZip64Value(extra, point, need.uncompressed);
+  if (!uncompressed) return null;
+  if (uncompressed.value !== undefined) sizes.uncompressed = uncompressed.value;
+  point = uncompressed.point;
+  const compressed = takeZip64Value(extra, point, need.compressed);
+  if (!compressed) return null;
+  if (compressed.value !== undefined) sizes.compressed = compressed.value;
+  point = compressed.point;
+  const offset = takeZip64Value(extra, point, need.offset);
+  if (!offset) return null;
+  if (offset.value !== undefined) sizes.offset = offset.value;
+  point = offset.point;
+  if (point > end) return null;
+  return sizes;
 }
 
 function zip64Sizes(
@@ -188,32 +305,7 @@ function zip64Sizes(
     const end = start + size;
     if (end > extra.length) return null;
     if (id === ZIP64_EXTRA_ID) {
-      let point = start;
-      const sizes: {
-        uncompressed?: number;
-        compressed?: number;
-        offset?: number;
-      } = {};
-      if (need.uncompressed) {
-        const value = u64(extra, point);
-        if (value === null) return null;
-        sizes.uncompressed = value;
-        point += 8;
-      }
-      if (need.compressed) {
-        const value = u64(extra, point);
-        if (value === null) return null;
-        sizes.compressed = value;
-        point += 8;
-      }
-      if (need.offset) {
-        const value = u64(extra, point);
-        if (value === null) return null;
-        sizes.offset = value;
-        point += 8;
-      }
-      if (point > end) return null;
-      return sizes;
+      return zip64ExtraSizes(extra, start, end, need);
     }
     cursor = end;
   }

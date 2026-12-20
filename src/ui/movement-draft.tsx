@@ -97,55 +97,66 @@ export function MovementDraft({
     setPhotos((current) => current.filter((item) => item.key !== photo.key));
   }
 
+  function ensureMovement(): MovementId | null {
+    if (createdId.current) return createdId.current;
+    const result = addMovement({
+      categoryId,
+      name,
+      gymId: gymIds[0] ?? null,
+    });
+    if (!result.ok) {
+      setMessage(result.reason === "empty_name" ? "請輸入動作名稱" : null);
+      return null;
+    }
+    createdId.current = result.movementId;
+    return result.movementId;
+  }
+
+  function applyGymMembership(movementId: MovementId) {
+    for (const gymId of gymIds) {
+      setMembership({ movementId, gymId, member: true });
+    }
+    for (const gym of state.gyms) {
+      if (gymIds.includes(gym.id)) continue;
+      setMembership({ movementId, gymId: gym.id, member: false });
+    }
+  }
+
+  async function saveStagedPhotos(movementId: MovementId): Promise<boolean> {
+    setPhotoError(false);
+    for (const photo of photos) {
+      if (photo.photoId) continue;
+      const drafted = preparePhoto({ movementId });
+      if (!drafted.ok) {
+        setPhotoError(true);
+        return false;
+      }
+      try {
+        await writePhoto(drafted.photoId, photo.uri);
+      } catch {
+        setPhotoError(true);
+        return false;
+      }
+      commitPhoto({ movementId, photoId: drafted.photoId });
+      const savedId = drafted.photoId;
+      setPhotos((current) =>
+        current.map((item) =>
+          item.key === photo.key ? { ...item, photoId: savedId } : item,
+        ),
+      );
+    }
+    return true;
+  }
+
   async function submit() {
     if (submitting.current) return;
     submitting.current = true;
     try {
-      let movementId = createdId.current;
-      if (!movementId) {
-        const result = addMovement({
-          categoryId,
-          name,
-          gymId: gymIds[0] ?? null,
-        });
-        if (!result.ok) {
-          if (result.reason === "empty_name") setMessage("請輸入動作名稱");
-          else setMessage(null);
-          return;
-        }
-        movementId = result.movementId;
-        createdId.current = movementId;
-      }
+      const movementId = ensureMovement();
+      if (!movementId) return;
       setMessage(null);
-      for (const gymId of gymIds) {
-        setMembership({ movementId, gymId, member: true });
-      }
-      for (const gym of state.gyms) {
-        if (gymIds.includes(gym.id)) continue;
-        setMembership({ movementId, gymId: gym.id, member: false });
-      }
-      setPhotoError(false);
-      for (const photo of photos) {
-        if (photo.photoId) continue;
-        const drafted = preparePhoto({ movementId });
-        if (!drafted.ok) {
-          setPhotoError(true);
-          return;
-        }
-        try {
-          await writePhoto(drafted.photoId, photo.uri);
-        } catch {
-          setPhotoError(true);
-          return;
-        }
-        commitPhoto({ movementId, photoId: drafted.photoId });
-        const savedId = drafted.photoId;
-        setPhotos((current) =>
-          current.map((item) =>
-            item.key === photo.key ? { ...item, photoId: savedId } : item,
-          ),
-        );
-      }
+      applyGymMembership(movementId);
+      if (!(await saveStagedPhotos(movementId))) return;
       onDone();
     } finally {
       submitting.current = false;

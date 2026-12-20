@@ -203,14 +203,7 @@ export function planRpImport(
   };
 }
 
-export function rpImportCounts(
-  before: AppState,
-  after: AppState,
-): {
-  readonly movementCount: number;
-  readonly gymCount: number;
-  readonly logCount: number;
-} {
+function newMovementCount(before: AppState, after: AppState): number {
   const linked = new Set<string>();
   for (const link of liveLinks(before)) linked.add(link.rpId);
   const afterMovements = new Set<string>();
@@ -220,12 +213,20 @@ export function rpImportCounts(
     if (!afterMovements.has(link.movementId) || linked.has(link.rpId)) continue;
     movementCount += 1;
   }
+  return movementCount;
+}
+
+function newGymCount(before: AppState, after: AppState): number {
   const gymIds = new Set<string>();
   for (const gym of before.gyms) gymIds.add(gym.id);
   let gymCount = 0;
   for (const gym of after.gyms) {
     if (!gymIds.has(gym.id)) gymCount += 1;
   }
+  return gymCount;
+}
+
+function newLogCount(before: AppState, after: AppState): number {
   const priorLogs = new Set<string>();
   for (const visit of before.visits) {
     if (visit.rpLogId !== undefined) priorLogs.add(visit.rpLogId);
@@ -235,7 +236,22 @@ export function rpImportCounts(
     if (visit.rpLogId === undefined || priorLogs.has(visit.rpLogId)) continue;
     logCount += 1;
   }
-  return { movementCount, gymCount, logCount };
+  return logCount;
+}
+
+export function rpImportCounts(
+  before: AppState,
+  after: AppState,
+): {
+  readonly movementCount: number;
+  readonly gymCount: number;
+  readonly logCount: number;
+} {
+  return {
+    movementCount: newMovementCount(before, after),
+    gymCount: newGymCount(before, after),
+    logCount: newLogCount(before, after),
+  };
 }
 
 function placeGyms(
@@ -393,6 +409,70 @@ function photoFileNames(photos: readonly RpPhotoRef[]): string[] {
     .map((photo) => photo.fileName);
 }
 
+function skippedKind(exercise: RpExercise): boolean {
+  for (const tag of exercise.tags) {
+    if (
+      tag.categoryId !== null &&
+      tagDestination(tag.muscleId, tag.categoryId) === "skip"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function addDestination(
+  destinations: CategoryId[],
+  categoryId: CategoryId,
+): void {
+  if (!destinations.includes(categoryId)) destinations.push(categoryId);
+}
+
+function taggedDestinations(
+  program: Program,
+  exercise: RpExercise,
+): CategoryId[] | null {
+  const destinations: CategoryId[] = [];
+  for (const tag of exercise.tags) {
+    if (tag.categoryId === null) continue;
+    const destination = tagDestination(tag.muscleId, tag.categoryId);
+    if (destination === "skip") continue;
+    if (destination === null) return null;
+    const categoryId = liveCategory(program, destination);
+    if (!categoryId) return null;
+    addDestination(destinations, categoryId);
+  }
+  return destinations;
+}
+
+function applyNullTagPreset(
+  program: Program,
+  exercise: RpExercise,
+  destinations: CategoryId[],
+): boolean {
+  if (!exercise.tags.some((tag) => tag.categoryId === null)) return true;
+  if (exercise.tags.length !== 1) return false;
+  const tag = exercise.tags[0];
+  if (!tag) return false;
+  const preset = presetCategory(tag.muscleId, exercise.credits);
+  if (!preset) return false;
+  const categoryId = liveCategory(program, preset);
+  if (!categoryId) return false;
+  addDestination(destinations, categoryId);
+  return true;
+}
+
+function resolveDestinations(
+  destinations: CategoryId[],
+):
+  | { ok: true; categoryId: CategoryId }
+  | { ok: false; reason: "skipped_kind" | "ambiguous" | "unmapped" } {
+  const only = destinations[0];
+  if (destinations.length === 1 && only) return { ok: true, categoryId: only };
+  if (destinations.length > 1) return { ok: false, reason: "ambiguous" };
+  return { ok: false, reason: "unmapped" };
+}
+
 function resolveExercise(
   program: Program,
   exercise: RpExercise,
@@ -400,38 +480,13 @@ function resolveExercise(
   | { ok: true; categoryId: CategoryId }
   | { ok: false; reason: "skipped_kind" | "ambiguous" | "unmapped" } {
   if (exercise.tags.length === 0) return { ok: false, reason: "unmapped" };
-  for (const tag of exercise.tags) {
-    if (
-      tag.categoryId !== null &&
-      tagDestination(tag.muscleId, tag.categoryId) === "skip"
-    ) {
-      return { ok: false, reason: "skipped_kind" };
-    }
+  if (skippedKind(exercise)) return { ok: false, reason: "skipped_kind" };
+  const destinations = taggedDestinations(program, exercise);
+  if (!destinations) return { ok: false, reason: "unmapped" };
+  if (!applyNullTagPreset(program, exercise, destinations)) {
+    return { ok: false, reason: "unmapped" };
   }
-  const destinations: CategoryId[] = [];
-  for (const tag of exercise.tags) {
-    if (tag.categoryId === null) continue;
-    const destination = tagDestination(tag.muscleId, tag.categoryId);
-    if (destination === "skip") continue;
-    if (destination === null) return { ok: false, reason: "unmapped" };
-    const categoryId = liveCategory(program, destination);
-    if (!categoryId) return { ok: false, reason: "unmapped" };
-    if (!destinations.includes(categoryId)) destinations.push(categoryId);
-  }
-  if (exercise.tags.some((tag) => tag.categoryId === null)) {
-    if (exercise.tags.length !== 1) return { ok: false, reason: "unmapped" };
-    const tag = exercise.tags[0];
-    if (!tag) return { ok: false, reason: "unmapped" };
-    const preset = presetCategory(tag.muscleId, exercise.credits);
-    if (!preset) return { ok: false, reason: "unmapped" };
-    const categoryId = liveCategory(program, preset);
-    if (!categoryId) return { ok: false, reason: "unmapped" };
-    if (!destinations.includes(categoryId)) destinations.push(categoryId);
-  }
-  const only = destinations[0];
-  if (destinations.length === 1 && only) return { ok: true, categoryId: only };
-  if (destinations.length > 1) return { ok: false, reason: "ambiguous" };
-  return { ok: false, reason: "unmapped" };
+  return resolveDestinations(destinations);
 }
 
 function tagDestination(muscleId: string, categoryId: string): string | null {

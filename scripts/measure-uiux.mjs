@@ -233,36 +233,48 @@ function blockAfter(text, marker) {
   return "";
 }
 
-export function readSourceMetrics(root = repoRoot) {
-  const tokens = fs.readFileSync(path.join(root, "src/ui/tokens.ts"), "utf8");
-  const typeBlock = blockAfter(tokens, "export const typeRole");
-  const spaceBlock = blockAfter(tokens, "export const space");
-  const fontSizes = uniqueSorted(
-    [...typeBlock.matchAll(/fontSize:\s*(\d+(?:\.\d+)?)/g)].map((match) =>
-      Number(match[1]),
-    ),
+function tokenNumbers(block, pattern) {
+  return uniqueSorted(
+    [...block.matchAll(pattern)].map((match) => Number(match[1])),
   );
-  const spaces = uniqueSorted(
-    [...spaceBlock.matchAll(/:\s*(\d+(?:\.\d+)?)/g)].map((match) =>
-      Number(match[1]),
-    ),
-  );
+}
 
+function appRoutes(root) {
   const appDir = path.join(root, "src/app");
   const routeFiles = [];
   walkFiles(appDir, routeFiles);
-  const routes = routeFiles
+  return routeFiles
     .map((file) => path.relative(appDir, file).split(path.sep).join("/"))
     .filter((rel) => rel !== "_layout.tsx" && !rel.endsWith("/_layout.tsx"));
-  const depths = routes.map((rel) => {
-    const parts = rel
-      .replace(/\.tsx$/, "")
-      .split("/")
-      .filter((part) => part !== "index");
-    return parts.length;
-  });
-  const navDepth = depths.length === 0 ? 0 : Math.max(...depths);
+}
 
+function routeDepth(rel) {
+  return rel
+    .replace(/\.tsx$/, "")
+    .split("/")
+    .filter((part) => part !== "index").length;
+}
+
+function navDepthOf(routes) {
+  if (routes.length === 0) return 0;
+  return Math.max(...routes.map(routeDepth));
+}
+
+const ERROR_COPY_MARKERS = [
+  "請輸入",
+  "找不到",
+  "不能",
+  "無法",
+  "已有同名",
+  "還沒存",
+];
+const EMPTY_COPY_MARKERS = ["還沒有", "尚無", "還沒有紀錄", "這種類還沒有"];
+
+function copyHasMarker(copy, markers) {
+  return markers.some((marker) => copy.includes(marker));
+}
+
+function scanSrcCopy(root) {
   const srcFiles = [];
   walkFiles(path.join(root, "src"), srcFiles);
   const errorCopy = new Set();
@@ -276,35 +288,37 @@ export function readSourceMetrics(root = repoRoot) {
     }
     for (const match of text.matchAll(/["'`]([^"'`]+)["'`]/g)) {
       const copy = match[1];
-      if (
-        copy.includes("請輸入") ||
-        copy.includes("找不到") ||
-        copy.includes("不能") ||
-        copy.includes("無法") ||
-        copy.includes("已有同名") ||
-        copy.includes("還沒存")
-      ) {
-        errorCopy.add(copy);
-      }
-      if (
-        copy.includes("還沒有") ||
-        copy.includes("尚無") ||
-        copy.includes("還沒有紀錄") ||
-        copy.includes("這種類還沒有")
-      ) {
-        emptyCopy.add(copy);
-      }
+      if (copyHasMarker(copy, ERROR_COPY_MARKERS)) errorCopy.add(copy);
+      if (copyHasMarker(copy, EMPTY_COPY_MARKERS)) emptyCopy.add(copy);
     }
   }
-
   return {
-    fontSizes,
-    spaces,
-    navDepth,
-    routes,
     errorCopy: [...errorCopy].sort(),
     emptyCopy: [...emptyCopy].sort(),
     rawPressableInApp,
+  };
+}
+
+export function readSourceMetrics(root = repoRoot) {
+  const tokens = fs.readFileSync(path.join(root, "src/ui/tokens.ts"), "utf8");
+  const fontSizes = tokenNumbers(
+    blockAfter(tokens, "export const typeRole"),
+    /fontSize:\s*(\d+(?:\.\d+)?)/g,
+  );
+  const spaces = tokenNumbers(
+    blockAfter(tokens, "export const space"),
+    /:\s*(\d+(?:\.\d+)?)/g,
+  );
+  const routes = appRoutes(root);
+  const copy = scanSrcCopy(root);
+  return {
+    fontSizes,
+    spaces,
+    navDepth: navDepthOf(routes),
+    routes,
+    errorCopy: copy.errorCopy,
+    emptyCopy: copy.emptyCopy,
+    rawPressableInApp: copy.rawPressableInApp,
   };
 }
 
@@ -337,6 +351,366 @@ function maxNumber(values) {
   return Math.max(...present);
 }
 
+function statusOrUnmeasured(value, failing) {
+  if (value === null) return "unmeasured";
+  if (failing) return "fail";
+  return "pass";
+}
+
+function passIfPresent(value) {
+  return value === null ? "unmeasured" : "pass";
+}
+
+function assembleScreenStats(screens) {
+  const emptyGyms = screens.filter((screen) => screen.name === "gyms-empty");
+  const emptyPlans = screens.filter((screen) => screen.name === "plans-empty");
+  return {
+    failingText: screens.reduce(
+      (sum, screen) => sum + screen.failingTextCount,
+      0,
+    ),
+    minText: minNumber(screens.map((screen) => screen.minTextContrast)),
+    minDock: minNumber(screens.flatMap((screen) => screen.dockBottomGaps)),
+    occluded: screens.reduce(
+      (sum, screen) => sum + screen.occludedControlCount,
+      0,
+    ),
+    maxControls: maxNumber(screens.map((screen) => screen.controlCount)),
+    emptyGyms,
+    emptyPlans,
+    emptyCopySeen: emptyCopySeenOn(emptyGyms, emptyPlans),
+  };
+}
+
+function emptyCopySeenOn(emptyGyms, emptyPlans) {
+  if (emptyGyms.length === 0 || emptyPlans.length === 0) return false;
+  return (
+    emptyGyms.every((screen) => screen.emptyCopyVisible) &&
+    emptyPlans.every((screen) => screen.emptyCopyVisible)
+  );
+}
+
+function typeStepsOf(fontSizes) {
+  const typeSteps = [];
+  for (let index = 1; index < fontSizes.length; index += 1) {
+    typeSteps.push(fontSizes[index] / fontSizes[index - 1]);
+  }
+  return typeSteps;
+}
+
+function minTypeStepOf(typeSteps) {
+  return typeSteps.length ? Math.min(...typeSteps) : null;
+}
+
+function textContrastReading(minText, failingText) {
+  return reading(
+    "textContrast",
+    "ratio",
+    minText,
+    statusOrUnmeasured(minText, failingText > 0),
+    minText === null
+      ? "No text samples were collected."
+      : `Minimum text contrast ${minText}. ${failingText} text samples below the WCAG threshold. Normal text needs 4.5. Large text needs 3. Ratios are not rounded before the compare.`,
+    "(Lmax + 0.05) / (Lmin + 0.05)",
+    { failingText, thresholdNormal: 4.5, thresholdLarge: 3 },
+  );
+}
+
+function nonTextContrastReading(live) {
+  return reading(
+    "nonTextContrast",
+    "ratio",
+    live.minNonTextContrast,
+    statusOrUnmeasured(live.minNonTextContrast, live.failingNonTextCount > 0),
+    live.minNonTextContrast === null
+      ? "No control boundary samples were collected."
+      : `Minimum control boundary contrast ${live.minNonTextContrast}. ${live.failingNonTextCount} boundaries below 3.`,
+    "(Lmax + 0.05) / (Lmin + 0.05)",
+    { failingBoundaries: live.failingNonTextCount, threshold: 3 },
+  );
+}
+
+function smallestTouchNote(smallest) {
+  if (!smallest) return "";
+  return ` on ${smallest.scheme}-${smallest.screen} ${smallest.name || "(unnamed)"}`;
+}
+
+function touchSizeReading(live, undersized44) {
+  const smallest = live.smallestControl;
+  return reading(
+    "touchSize",
+    "px",
+    live.minTouchSide,
+    statusOrUnmeasured(live.minTouchSide, undersized44 > 0),
+    live.minTouchSide === null
+      ? "No controls were measured."
+      : `Smallest control side ${live.minTouchSide}px${smallestTouchNote(smallest)}. ${undersized44} controls under 44px. ${live.undersized24Count} controls under 24px.`,
+    "min(width, height)",
+    {
+      undersized44,
+      undersized24: live.undersized24Count,
+      smallestName: smallest?.name ?? null,
+      smallestScreen: smallest ? `${smallest.scheme}-${smallest.screen}` : null,
+    },
+  );
+}
+
+function dockClearanceReading(minDock) {
+  return reading(
+    "dockClearance",
+    "px",
+    minDock,
+    minDock === null ? "unmeasured" : minDock < DOCK_MIN ? "fail" : "pass",
+    minDock === null
+      ? "No dock buttons were measured."
+      : `Smallest dock gap to the viewport bottom ${minDock}px. Threshold ${DOCK_MIN}px.`,
+    "viewportHeight - (y + height)",
+    { threshold: DOCK_MIN },
+  );
+}
+
+function occlusionReading(occluded) {
+  return reading(
+    "occlusion",
+    "count",
+    occluded,
+    occluded > 0 ? "fail" : "pass",
+    `${occluded} visible non-dock controls intersect [data-testid=screen-dock].`,
+    "count(control box intersects dock box)",
+    { occluded },
+  );
+}
+
+function typeScaleReading(source, typeSteps, minTypeStep) {
+  return reading(
+    "typeScale",
+    "ratio",
+    minTypeStep,
+    passIfPresent(minTypeStep),
+    minTypeStep === null
+      ? "src/ui/tokens.ts has no typeRole font sizes."
+      : `Token font sizes: ${source.fontSizes.join(", ")}. Smallest adjacent step ${minTypeStep}.`,
+    "min(size[i] / size[i-1])",
+    { sizes: source.fontSizes.join(","), steps: typeSteps.length },
+  );
+}
+
+function spaceScaleReading(source) {
+  return reading(
+    "spaceScale",
+    "count",
+    source.spaces.length,
+    source.spaces.length === 0 ? "unmeasured" : "pass",
+    source.spaces.length === 0
+      ? "src/ui/tokens.ts has no space scale."
+      : `Token space values: ${source.spaces.join(", ")}.`,
+    "count(unique space tokens)",
+    { values: source.spaces.join(",") },
+  );
+}
+
+function densityReading(maxControls) {
+  return reading(
+    "density",
+    "controls",
+    maxControls,
+    passIfPresent(maxControls),
+    maxControls === null
+      ? "No screens were measured."
+      : `Highest control count on one measured screen: ${maxControls}.`,
+    "max(visible controls on one screen)",
+    { viewport: "390x844" },
+  );
+}
+
+function choiceLoadReading(live, entropy) {
+  return reading(
+    "choiceLoad",
+    "bits",
+    entropy,
+    passIfPresent(entropy),
+    entropy === null
+      ? "No choice counts were collected."
+      : `Highest visible choice count ${live.maxChoiceCount}. Hick entropy log2(${live.maxChoiceCount}) = ${entropy}.`,
+    "log2(n)",
+    { choices: live.maxChoiceCount },
+  );
+}
+
+function navDepthReading(source) {
+  return reading(
+    "navDepth",
+    "routes",
+    source.navDepth,
+    "pass",
+    `Deepest route under src/app is ${source.navDepth}. Routes: ${source.routes.join(", ")}.`,
+    "max(path segments under src/app)",
+    { routes: source.routes.length },
+  );
+}
+
+function taskStepsReading(logKlm, adoptKlm) {
+  return reading(
+    "taskSteps",
+    "steps",
+    6,
+    "pass",
+    `Known core paths: log first set 6, adopt one category 10, reload re-pick 1 extra. KLM model for log first set ${logKlm.toFixed(2)}s. KLM model for adopt ${adoptKlm.toFixed(2)}s.`,
+    "KLM = 1.1P + 1.35M + 0.2K",
+    {
+      logFirstSetSteps: 6,
+      adoptSteps: 10,
+      logKlmSeconds: Number(logKlm.toFixed(2)),
+      adoptKlmSeconds: Number(adoptKlm.toFixed(2)),
+    },
+  );
+}
+
+function backCostReading(live) {
+  return reading(
+    "backCost",
+    "steps",
+    live.maxBackCost,
+    passIfPresent(live.maxBackCost),
+    live.maxBackCost === null
+      ? "Back cost was not measured."
+      : `Most 返回 presses from a measured screen back to home: ${live.maxBackCost}.`,
+    "max(返回 presses to home)",
+    { maxBackCost: live.maxBackCost },
+  );
+}
+
+function errorRecoveryReading(source) {
+  return reading(
+    "errorRecovery",
+    "count",
+    source.errorCopy.length,
+    source.errorCopy.length === 0 ? "fail" : "pass",
+    source.errorCopy.length === 0
+      ? "No error copy was found in src."
+      : `Error copy strings: ${source.errorCopy.join(" | ")}.`,
+    "count(error copy strings)",
+    { strings: source.errorCopy.length },
+  );
+}
+
+function emptyScreensMissing(stats) {
+  return stats.emptyGyms.length === 0 || stats.emptyPlans.length === 0;
+}
+
+function emptyStateReading(source, stats) {
+  const missing = emptyScreensMissing(stats);
+  return reading(
+    "emptyState",
+    "count",
+    source.emptyCopy.length,
+    missing ? "unmeasured" : stats.emptyCopySeen ? "pass" : "fail",
+    missing
+      ? "Empty gyms or empty plans were not measured."
+      : `Empty copy strings in src: ${source.emptyCopy.join(" | ")}. Empty gyms and empty plans ${stats.emptyCopySeen ? "show" : "do not show"} empty copy.`,
+    "count(empty copy strings)",
+    { strings: source.emptyCopy.length, emptyCopySeen: stats.emptyCopySeen },
+  );
+}
+
+function stateVisibilityReading(live) {
+  return reading(
+    "stateVisibility",
+    "count",
+    live.choicesMissingSelected,
+    statusOrUnmeasured(
+      live.choicesMissingSelected,
+      live.choicesMissingSelected > 0,
+    ),
+    live.choicesMissingSelected === null
+      ? "Selected-state attributes were not measured."
+      : `${live.choicesMissingSelected} choice controls lack aria-selected.`,
+    "count(choice controls without aria-selected)",
+    { missing: live.choicesMissingSelected },
+  );
+}
+
+function consistencyReading(source) {
+  return reading(
+    "consistency",
+    "count",
+    source.rawPressableInApp,
+    source.rawPressableInApp > 0 ? "fail" : "pass",
+    `${source.rawPressableInApp} app route files use Pressable outside the shared UI primitives.`,
+    "count(src/app files that use Pressable)",
+    { files: source.rawPressableInApp },
+  );
+}
+
+function a11yNameReading(live) {
+  return reading(
+    "a11yName",
+    "count",
+    live.unnamedControlCount,
+    statusOrUnmeasured(live.unnamedControlCount, live.unnamedControlCount > 0),
+    live.unnamedControlCount === null
+      ? "Accessible names were not measured."
+      : `${live.unnamedControlCount} visible controls have an empty accessible name.`,
+    "count(visible controls with empty accessible name)",
+    { unnamed: live.unnamedControlCount },
+  );
+}
+
+function taskOutcomeReading() {
+  return reading(
+    "taskOutcome",
+    "ratio",
+    null,
+    "unmeasured",
+    "Task completion was not driven in this measure run. verify-fitness-app records journey proof.",
+    "completed tasks / attempted tasks",
+    { measured: false },
+  );
+}
+
+function buildDimensions({ screens, live, source }) {
+  const stats = assembleScreenStats(screens);
+  const typeSteps = typeStepsOf(source.fontSizes);
+  const minTypeStep = minTypeStepOf(typeSteps);
+  const entropy = choiceEntropy(live.maxChoiceCount);
+  const logKlm = klmSeconds(6, 6, 4);
+  const adoptKlm = klmSeconds(10, 10, 0);
+  return [
+    textContrastReading(stats.minText, stats.failingText),
+    nonTextContrastReading(live),
+    touchSizeReading(live, live.undersized44Count),
+    dockClearanceReading(stats.minDock),
+    occlusionReading(stats.occluded),
+    typeScaleReading(source, typeSteps, minTypeStep),
+    spaceScaleReading(source),
+    densityReading(stats.maxControls),
+    choiceLoadReading(live, entropy),
+    navDepthReading(source),
+    taskStepsReading(logKlm, adoptKlm),
+    backCostReading(live),
+    errorRecoveryReading(source),
+    emptyStateReading(source, stats),
+    stateVisibilityReading(live),
+    consistencyReading(source),
+    a11yNameReading(live),
+    taskOutcomeReading(),
+  ];
+}
+
+function screenRows(screens) {
+  return screens.map((screen) => ({
+    name: screen.name,
+    scheme: screen.scheme,
+    url: screen.url,
+    minTextContrast: screen.minTextContrast,
+    failingTextCount: screen.failingTextCount,
+    controlCount: screen.controlCount,
+    undersized44Count: screen.undersized44Count,
+    occludedControlCount: screen.occludedControlCount,
+    dockBottomGaps: screen.dockBottomGaps,
+  }));
+}
+
 export function assembleReport({
   measuredAt,
   screens,
@@ -344,275 +718,12 @@ export function assembleReport({
   source,
   tasks = knownTasks(),
 }) {
-  const failingText = screens.reduce(
-    (sum, screen) => sum + screen.failingTextCount,
-    0,
-  );
-  const minText = minNumber(screens.map((screen) => screen.minTextContrast));
-  const undersized44 = live.undersized44Count;
-  const dockGaps = screens.flatMap((screen) => screen.dockBottomGaps);
-  const minDock = minNumber(dockGaps);
-  const occluded = screens.reduce(
-    (sum, screen) => sum + screen.occludedControlCount,
-    0,
-  );
-  const maxControls = maxNumber(screens.map((screen) => screen.controlCount));
-  const emptyGyms = screens.filter((screen) => screen.name === "gyms-empty");
-  const emptyPlans = screens.filter((screen) => screen.name === "plans-empty");
-  const emptyCopySeen =
-    emptyGyms.every((screen) => screen.emptyCopyVisible) &&
-    emptyPlans.every((screen) => screen.emptyCopyVisible) &&
-    emptyGyms.length > 0 &&
-    emptyPlans.length > 0;
-
-  const typeSteps = [];
-  for (let index = 1; index < source.fontSizes.length; index += 1) {
-    typeSteps.push(source.fontSizes[index] / source.fontSizes[index - 1]);
-  }
-  const minTypeStep = typeSteps.length ? Math.min(...typeSteps) : null;
-  const entropy = choiceEntropy(live.maxChoiceCount);
-  const logKlm = klmSeconds(6, 6, 4);
-  const adoptKlm = klmSeconds(10, 10, 0);
-  const smallest = live.smallestControl;
-
-  const dimensions = [
-    reading(
-      "textContrast",
-      "ratio",
-      minText,
-      minText === null ? "unmeasured" : failingText > 0 ? "fail" : "pass",
-      minText === null
-        ? "No text samples were collected."
-        : `Minimum text contrast ${minText}. ${failingText} text samples below the WCAG threshold. Normal text needs 4.5. Large text needs 3. Ratios are not rounded before the compare.`,
-      "(Lmax + 0.05) / (Lmin + 0.05)",
-      { failingText, thresholdNormal: 4.5, thresholdLarge: 3 },
-    ),
-    reading(
-      "nonTextContrast",
-      "ratio",
-      live.minNonTextContrast,
-      live.minNonTextContrast === null
-        ? "unmeasured"
-        : live.failingNonTextCount > 0
-          ? "fail"
-          : "pass",
-      live.minNonTextContrast === null
-        ? "No control boundary samples were collected."
-        : `Minimum control boundary contrast ${live.minNonTextContrast}. ${live.failingNonTextCount} boundaries below 3.`,
-      "(Lmax + 0.05) / (Lmin + 0.05)",
-      { failingBoundaries: live.failingNonTextCount, threshold: 3 },
-    ),
-    reading(
-      "touchSize",
-      "px",
-      live.minTouchSide,
-      live.minTouchSide === null
-        ? "unmeasured"
-        : undersized44 > 0
-          ? "fail"
-          : "pass",
-      live.minTouchSide === null
-        ? "No controls were measured."
-        : `Smallest control side ${live.minTouchSide}px${smallest ? ` on ${smallest.scheme}-${smallest.screen} ${smallest.name || "(unnamed)"}` : ""}. ${undersized44} controls under 44px. ${live.undersized24Count} controls under 24px.`,
-      "min(width, height)",
-      {
-        undersized44,
-        undersized24: live.undersized24Count,
-        smallestName: smallest?.name ?? null,
-        smallestScreen: smallest
-          ? `${smallest.scheme}-${smallest.screen}`
-          : null,
-      },
-    ),
-    reading(
-      "dockClearance",
-      "px",
-      minDock,
-      minDock === null ? "unmeasured" : minDock < DOCK_MIN ? "fail" : "pass",
-      minDock === null
-        ? "No dock buttons were measured."
-        : `Smallest dock gap to the viewport bottom ${minDock}px. Threshold ${DOCK_MIN}px.`,
-      "viewportHeight - (y + height)",
-      { threshold: DOCK_MIN },
-    ),
-    reading(
-      "occlusion",
-      "count",
-      occluded,
-      occluded > 0 ? "fail" : "pass",
-      `${occluded} visible non-dock controls intersect [data-testid=screen-dock].`,
-      "count(control box intersects dock box)",
-      { occluded },
-    ),
-    reading(
-      "typeScale",
-      "ratio",
-      minTypeStep,
-      minTypeStep === null ? "unmeasured" : "pass",
-      minTypeStep === null
-        ? "src/ui/tokens.ts has no typeRole font sizes."
-        : `Token font sizes: ${source.fontSizes.join(", ")}. Smallest adjacent step ${minTypeStep}.`,
-      "min(size[i] / size[i-1])",
-      { sizes: source.fontSizes.join(","), steps: typeSteps.length },
-    ),
-    reading(
-      "spaceScale",
-      "count",
-      source.spaces.length,
-      source.spaces.length === 0 ? "unmeasured" : "pass",
-      source.spaces.length === 0
-        ? "src/ui/tokens.ts has no space scale."
-        : `Token space values: ${source.spaces.join(", ")}.`,
-      "count(unique space tokens)",
-      { values: source.spaces.join(",") },
-    ),
-    reading(
-      "density",
-      "controls",
-      maxControls,
-      maxControls === null ? "unmeasured" : "pass",
-      maxControls === null
-        ? "No screens were measured."
-        : `Highest control count on one measured screen: ${maxControls}.`,
-      "max(visible controls on one screen)",
-      { viewport: "390x844" },
-    ),
-    reading(
-      "choiceLoad",
-      "bits",
-      entropy,
-      entropy === null ? "unmeasured" : "pass",
-      entropy === null
-        ? "No choice counts were collected."
-        : `Highest visible choice count ${live.maxChoiceCount}. Hick entropy log2(${live.maxChoiceCount}) = ${entropy}.`,
-      "log2(n)",
-      { choices: live.maxChoiceCount },
-    ),
-    reading(
-      "navDepth",
-      "routes",
-      source.navDepth,
-      "pass",
-      `Deepest route under src/app is ${source.navDepth}. Routes: ${source.routes.join(", ")}.`,
-      "max(path segments under src/app)",
-      { routes: source.routes.length },
-    ),
-    reading(
-      "taskSteps",
-      "steps",
-      6,
-      "pass",
-      `Known core paths: log first set 6, adopt one category 10, reload re-pick 1 extra. KLM model for log first set ${logKlm.toFixed(2)}s. KLM model for adopt ${adoptKlm.toFixed(2)}s.`,
-      "KLM = 1.1P + 1.35M + 0.2K",
-      {
-        logFirstSetSteps: 6,
-        adoptSteps: 10,
-        logKlmSeconds: Number(logKlm.toFixed(2)),
-        adoptKlmSeconds: Number(adoptKlm.toFixed(2)),
-      },
-    ),
-    reading(
-      "backCost",
-      "steps",
-      live.maxBackCost,
-      live.maxBackCost === null ? "unmeasured" : "pass",
-      live.maxBackCost === null
-        ? "Back cost was not measured."
-        : `Most 返回 presses from a measured screen back to home: ${live.maxBackCost}.`,
-      "max(返回 presses to home)",
-      { maxBackCost: live.maxBackCost },
-    ),
-    reading(
-      "errorRecovery",
-      "count",
-      source.errorCopy.length,
-      source.errorCopy.length === 0 ? "fail" : "pass",
-      source.errorCopy.length === 0
-        ? "No error copy was found in src."
-        : `Error copy strings: ${source.errorCopy.join(" | ")}.`,
-      "count(error copy strings)",
-      { strings: source.errorCopy.length },
-    ),
-    reading(
-      "emptyState",
-      "count",
-      source.emptyCopy.length,
-      emptyGyms.length === 0 || emptyPlans.length === 0
-        ? "unmeasured"
-        : emptyCopySeen
-          ? "pass"
-          : "fail",
-      emptyGyms.length === 0 || emptyPlans.length === 0
-        ? "Empty gyms or empty plans were not measured."
-        : `Empty copy strings in src: ${source.emptyCopy.join(" | ")}. Empty gyms and empty plans ${emptyCopySeen ? "show" : "do not show"} empty copy.`,
-      "count(empty copy strings)",
-      { strings: source.emptyCopy.length, emptyCopySeen },
-    ),
-    reading(
-      "stateVisibility",
-      "count",
-      live.choicesMissingSelected,
-      live.choicesMissingSelected === null
-        ? "unmeasured"
-        : live.choicesMissingSelected > 0
-          ? "fail"
-          : "pass",
-      live.choicesMissingSelected === null
-        ? "Selected-state attributes were not measured."
-        : `${live.choicesMissingSelected} choice controls lack aria-selected.`,
-      "count(choice controls without aria-selected)",
-      { missing: live.choicesMissingSelected },
-    ),
-    reading(
-      "consistency",
-      "count",
-      source.rawPressableInApp,
-      source.rawPressableInApp > 0 ? "fail" : "pass",
-      `${source.rawPressableInApp} app route files use Pressable outside the shared UI primitives.`,
-      "count(src/app files that use Pressable)",
-      { files: source.rawPressableInApp },
-    ),
-    reading(
-      "a11yName",
-      "count",
-      live.unnamedControlCount,
-      live.unnamedControlCount === null
-        ? "unmeasured"
-        : live.unnamedControlCount > 0
-          ? "fail"
-          : "pass",
-      live.unnamedControlCount === null
-        ? "Accessible names were not measured."
-        : `${live.unnamedControlCount} visible controls have an empty accessible name.`,
-      "count(visible controls with empty accessible name)",
-      { unnamed: live.unnamedControlCount },
-    ),
-    reading(
-      "taskOutcome",
-      "ratio",
-      null,
-      "unmeasured",
-      "Task completion was not driven in this measure run. verify-fitness-app records journey proof.",
-      "completed tasks / attempted tasks",
-      { measured: false },
-    ),
-  ];
-
+  const dimensions = buildDimensions({ screens, live, source });
   const byId = new Map(dimensions.map((item) => [item.id, item]));
   return {
     measuredAt,
     viewport: { ...VIEWPORT },
-    screens: screens.map((screen) => ({
-      name: screen.name,
-      scheme: screen.scheme,
-      url: screen.url,
-      minTextContrast: screen.minTextContrast,
-      failingTextCount: screen.failingTextCount,
-      controlCount: screen.controlCount,
-      undersized44Count: screen.undersized44Count,
-      occludedControlCount: screen.occludedControlCount,
-      dockBottomGaps: screen.dockBottomGaps,
-    })),
+    screens: screenRows(screens),
     dimensions: DIMENSION_IDS.map((id) => byId.get(id)),
     tasks,
   };
@@ -623,39 +734,54 @@ export function reportHasScoreField(report) {
   return keys.some((key) => /score|total|overall/i.test(key));
 }
 
-export function validateReport(report) {
+function dimensionProblems(dimensions) {
+  if (!Array.isArray(dimensions)) return ["dimensions is missing"];
   const problems = [];
+  const ids = dimensions.map((item) => item.id);
+  for (const id of DIMENSION_IDS) {
+    if (ids.filter((item) => item === id).length !== 1) {
+      problems.push(`dimension ${id} is missing or repeated`);
+    }
+  }
+  if (ids.length !== DIMENSION_IDS.length) {
+    problems.push("dimensions length is not 18");
+  }
+  for (const dimension of dimensions) {
+    if (!dimension.formula) {
+      problems.push(`dimension ${dimension.id} has no formula`);
+    }
+  }
+  return problems;
+}
+
+function screenProblems(screens) {
+  if (!Array.isArray(screens)) return ["screens is missing"];
+  const problems = [];
+  for (const scheme of ["light", "dark"]) {
+    for (const name of REQUIRED_SCREEN_NAMES) {
+      const found = screens.some(
+        (screen) => screen.scheme === scheme && screen.name === name,
+      );
+      if (!found) problems.push(`missing screen ${scheme} ${name}`);
+    }
+  }
+  return problems;
+}
+
+function viewportProblems(viewport) {
+  if (viewport?.width !== 390 || viewport?.height !== 844) {
+    return ["viewport is not 390x844"];
+  }
+  return [];
+}
+
+export function validateReport(report) {
   if (!report || typeof report !== "object") return ["report is missing"];
+  const problems = [];
   if (reportHasScoreField(report)) problems.push("report has a score field");
-  if (!Array.isArray(report.dimensions)) problems.push("dimensions is missing");
-  else {
-    const ids = report.dimensions.map((item) => item.id);
-    for (const id of DIMENSION_IDS) {
-      if (ids.filter((item) => item === id).length !== 1) {
-        problems.push(`dimension ${id} is missing or repeated`);
-      }
-    }
-    if (ids.length !== DIMENSION_IDS.length)
-      problems.push("dimensions length is not 18");
-    for (const dimension of report.dimensions) {
-      if (!dimension.formula)
-        problems.push(`dimension ${dimension.id} has no formula`);
-    }
-  }
-  if (!Array.isArray(report.screens)) problems.push("screens is missing");
-  else {
-    for (const scheme of ["light", "dark"]) {
-      for (const name of REQUIRED_SCREEN_NAMES) {
-        const found = report.screens.some(
-          (screen) => screen.scheme === scheme && screen.name === name,
-        );
-        if (!found) problems.push(`missing screen ${scheme} ${name}`);
-      }
-    }
-  }
-  if (report.viewport?.width !== 390 || report.viewport?.height !== 844) {
-    problems.push("viewport is not 390x844");
-  }
+  problems.push(...dimensionProblems(report.dimensions));
+  problems.push(...screenProblems(report.screens));
+  problems.push(...viewportProblems(report.viewport));
   return problems;
 }
 
@@ -667,31 +793,56 @@ function valuesEqual(left, right) {
   return false;
 }
 
-export function compareDimension(before, after) {
-  if (!before || !after) return "incomparable";
-  if (before.status === "unmeasured" || after.status === "unmeasured")
-    return "incomparable";
-  if (valuesEqual(before.value, after.value) && before.status === after.status)
-    return "same";
-  if (typeof before.value === "number" && typeof after.value === "number") {
-    if (before.value === after.value) {
-      if (before.status === after.status) return "same";
-      if (after.status === "pass" && before.status === "fail") return "better";
-      if (after.status === "fail" && before.status === "pass") return "worse";
-      return "incomparable";
-    }
-    if (HIGHER_IS_BETTER.has(after.id)) {
-      return after.value > before.value ? "better" : "worse";
-    }
-    if (LOWER_IS_BETTER.has(after.id)) {
-      return after.value < before.value ? "better" : "worse";
-    }
+function statusShift(before, after) {
+  if (after.status === "pass" && before.status === "fail") return "better";
+  if (after.status === "fail" && before.status === "pass") return "worse";
+  return null;
+}
+
+function numericDirection(id, before, after) {
+  if (HIGHER_IS_BETTER.has(id)) {
+    return after > before ? "better" : "worse";
   }
+  if (LOWER_IS_BETTER.has(id)) {
+    return after < before ? "better" : "worse";
+  }
+  return null;
+}
+
+function compareNumeric(before, after) {
+  if (typeof before.value !== "number" || typeof after.value !== "number") {
+    return null;
+  }
+  if (before.value === after.value) {
+    if (before.status === after.status) return "same";
+    return statusShift(before, after) ?? "incomparable";
+  }
+  return numericDirection(after.id, before.value, after.value);
+}
+
+function pairComparable(before, after) {
+  if (!before || !after) return false;
+  return before.status !== "unmeasured" && after.status !== "unmeasured";
+}
+
+function sameMeasured(before, after) {
+  return (
+    valuesEqual(before.value, after.value) && before.status === after.status
+  );
+}
+
+function fallbackCompare(before, after) {
   if (before.status !== after.status) {
-    if (after.status === "pass" && before.status === "fail") return "better";
-    if (after.status === "fail" && before.status === "pass") return "worse";
+    const shift = statusShift(before, after);
+    if (shift) return shift;
   }
   return valuesEqual(before.value, after.value) ? "same" : "incomparable";
+}
+
+export function compareDimension(before, after) {
+  if (!pairComparable(before, after)) return "incomparable";
+  if (sameMeasured(before, after)) return "same";
+  return compareNumeric(before, after) ?? fallbackCompare(before, after);
 }
 
 export function compareReports(before, after) {
@@ -726,7 +877,7 @@ export function compareReports(before, after) {
 }
 
 function collectPageSample() {
-  const parse = (value) => {
+  function parsePageColor(value) {
     if (!value) return null;
     const text = String(value).trim().toLowerCase();
     if (!text || text === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
@@ -740,42 +891,45 @@ function collectPageSample() {
       b: Number(rgb[3]),
       a: rgb[4] === undefined ? 1 : Number(rgb[4]),
     };
-  };
+  }
 
-  const backgroundOf = (element) => {
+  function backgroundOf(element) {
     let node = element;
     while (node && node.nodeType === 1) {
-      const parsed = parse(getComputedStyle(node).backgroundColor);
+      const parsed = parsePageColor(getComputedStyle(node).backgroundColor);
       if (parsed && parsed.a >= 0.99) return parsed;
       node = node.parentElement;
     }
     return { r: 255, g: 255, b: 255, a: 1 };
-  };
+  }
 
-  const visibleBox = (element) => {
+  function hiddenByStyle(style) {
+    return (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      Number(style.opacity) === 0
+    );
+  }
+
+  function visibleBox(element) {
     if (typeof element.checkVisibility === "function") {
       if (
         !element.checkVisibility({
           checkOpacity: true,
           checkVisibilityCSS: true,
         })
-      )
+      ) {
         return null;
+      }
     }
     const style = getComputedStyle(element);
-    if (
-      style.display === "none" ||
-      style.visibility === "hidden" ||
-      Number(style.opacity) === 0
-    ) {
-      return null;
-    }
+    if (hiddenByStyle(style)) return null;
     const box = element.getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) return null;
     return box;
-  };
+  }
 
-  const accessibleName = (element) => {
+  function accessibleName(element) {
     const labelled = element.getAttribute("aria-label");
     if (labelled && labelled.trim()) return labelled.trim();
     const placeholder = element.getAttribute("placeholder");
@@ -783,84 +937,102 @@ function collectPageSample() {
     return (element.innerText || element.textContent || "")
       .replace(/\s+/g, " ")
       .trim();
-  };
+  }
 
-  const texts = [];
-  for (const element of document.querySelectorAll("body *")) {
-    if (!(element instanceof HTMLElement)) continue;
-    if (element.closest('[aria-hidden="true"]')) continue;
+  function ownText(element) {
     let own = "";
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE) own += node.textContent ?? "";
     }
-    own = own.replace(/\s+/g, " ").trim();
-    if (!own) continue;
-    if (!visibleBox(element)) continue;
-    const style = getComputedStyle(element);
-    const color = parse(style.color);
-    if (!color || color.a < 0.99) continue;
-    texts.push({
-      text: own,
-      color,
-      background: backgroundOf(element),
-      fontSize: Number.parseFloat(style.fontSize),
-      fontWeight: style.fontWeight,
-    });
+    return own.replace(/\s+/g, " ").trim();
   }
 
-  for (const field of document.querySelectorAll("input, textarea")) {
-    if (
-      !(field instanceof HTMLInputElement) &&
-      !(field instanceof HTMLTextAreaElement)
-    )
-      continue;
-    if (field.value) continue;
-    const placeholder = field.getAttribute("placeholder");
-    if (!placeholder) continue;
-    if (!visibleBox(field)) continue;
-    const style = getComputedStyle(field, "::placeholder");
-    const color = parse(style.color) || parse(getComputedStyle(field).color);
-    if (!color) continue;
-    texts.push({
-      text: placeholder,
-      color,
-      background: backgroundOf(field),
-      fontSize: Number.parseFloat(getComputedStyle(field).fontSize),
-      fontWeight: getComputedStyle(field).fontWeight,
-    });
+  function collectTextSamples() {
+    const texts = [];
+    for (const element of document.querySelectorAll("body *")) {
+      if (!(element instanceof HTMLElement)) continue;
+      if (element.closest('[aria-hidden="true"]')) continue;
+      const own = ownText(element);
+      if (!own) continue;
+      if (!visibleBox(element)) continue;
+      const style = getComputedStyle(element);
+      const color = parsePageColor(style.color);
+      if (!color || color.a < 0.99) continue;
+      texts.push({
+        text: own,
+        color,
+        background: backgroundOf(element),
+        fontSize: Number.parseFloat(style.fontSize),
+        fontWeight: style.fontWeight,
+      });
+    }
+    return texts;
   }
 
-  const dock = document.querySelector('[data-testid="screen-dock"]');
-  const dockBox = dock ? dock.getBoundingClientRect() : null;
-  const controls = [];
-  const selector =
-    'button, [role="button"], input, textarea, select, [role="textbox"]';
-  for (const element of document.querySelectorAll(selector)) {
-    if (!(element instanceof HTMLElement)) continue;
-    const box = visibleBox(element);
-    if (!box) continue;
-    const inDock = Boolean(dock && dock.contains(element));
-    const style = getComputedStyle(element);
-    const parent = element.parentElement;
-    controls.push({
-      name: accessibleName(element),
-      role: element.getAttribute("role") || element.tagName.toLowerCase(),
-      tag: element.tagName.toLowerCase(),
-      width: box.width,
-      height: box.height,
-      x: box.x,
-      y: box.y,
-      inDock,
-      ariaSelected: element.getAttribute("aria-selected"),
-      borderWidth: Number.parseFloat(style.borderTopWidth) || 0,
-      borderColor: parse(style.borderTopColor),
-      background: parse(style.backgroundColor),
-      parentBackground: parent ? backgroundOf(parent) : backgroundOf(element),
-    });
+  function isField(field) {
+    return (
+      field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement
+    );
   }
 
-  const dockButtons = [];
-  if (dock) {
+  function collectPlaceholderSamples(texts) {
+    for (const field of document.querySelectorAll("input, textarea")) {
+      if (!isField(field)) continue;
+      if (field.value) continue;
+      const placeholder = field.getAttribute("placeholder");
+      if (!placeholder) continue;
+      if (!visibleBox(field)) continue;
+      const style = getComputedStyle(field, "::placeholder");
+      const color =
+        parsePageColor(style.color) ||
+        parsePageColor(getComputedStyle(field).color);
+      if (!color) continue;
+      texts.push({
+        text: placeholder,
+        color,
+        background: backgroundOf(field),
+        fontSize: Number.parseFloat(getComputedStyle(field).fontSize),
+        fontWeight: getComputedStyle(field).fontWeight,
+      });
+    }
+  }
+
+  function controlRole(element) {
+    return element.getAttribute("role") || element.tagName.toLowerCase();
+  }
+
+  function collectControls(dock) {
+    const controls = [];
+    const selector =
+      'button, [role="button"], input, textarea, select, [role="textbox"]';
+    for (const element of document.querySelectorAll(selector)) {
+      if (!(element instanceof HTMLElement)) continue;
+      const box = visibleBox(element);
+      if (!box) continue;
+      const style = getComputedStyle(element);
+      const parent = element.parentElement;
+      controls.push({
+        name: accessibleName(element),
+        role: controlRole(element),
+        tag: element.tagName.toLowerCase(),
+        width: box.width,
+        height: box.height,
+        x: box.x,
+        y: box.y,
+        inDock: Boolean(dock && dock.contains(element)),
+        ariaSelected: element.getAttribute("aria-selected"),
+        borderWidth: Number.parseFloat(style.borderTopWidth) || 0,
+        borderColor: parsePageColor(style.borderTopColor),
+        background: parsePageColor(style.backgroundColor),
+        parentBackground: parent ? backgroundOf(parent) : backgroundOf(element),
+      });
+    }
+    return controls;
+  }
+
+  function collectDockButtons(dock) {
+    const dockButtons = [];
+    if (!dock) return dockButtons;
     for (const element of dock.querySelectorAll('button, [role="button"]')) {
       if (!(element instanceof HTMLElement)) continue;
       const box = visibleBox(element);
@@ -870,26 +1042,39 @@ function collectPageSample() {
         bottomGap: window.innerHeight - (box.y + box.height),
       });
     }
+    return dockButtons;
   }
 
+  function dockBoxOf(dock) {
+    if (!dock) return null;
+    const dockBox = dock.getBoundingClientRect();
+    return {
+      x: dockBox.x,
+      y: dockBox.y,
+      width: dockBox.width,
+      height: dockBox.height,
+    };
+  }
+
+  function buttonChoiceCount(controls) {
+    return controls.filter(
+      (control) => control.role === "button" || control.tag === "button",
+    ).length;
+  }
+
+  const texts = collectTextSamples();
+  collectPlaceholderSamples(texts);
+  const dock = document.querySelector('[data-testid="screen-dock"]');
+  const controls = collectControls(dock);
   const bodyText = document.body?.innerText ?? "";
   return {
     url: location.href,
     texts,
     controls,
-    dockBox: dockBox
-      ? {
-          x: dockBox.x,
-          y: dockBox.y,
-          width: dockBox.width,
-          height: dockBox.height,
-        }
-      : null,
-    dockButtons,
+    dockBox: dockBoxOf(dock),
+    dockButtons: collectDockButtons(dock),
     emptyCopyVisible: bodyText.includes("還沒有"),
-    choiceCount: controls.filter(
-      (control) => control.role === "button" || control.tag === "button",
-    ).length,
+    choiceCount: buttonChoiceCount(controls),
   };
 }
 
@@ -908,7 +1093,7 @@ function colorFromSample(value) {
   return value;
 }
 
-export function measureSample(sample) {
+function measureTextSample(sample) {
   const failingText = [];
   const ratios = [];
   for (const item of sample.texts) {
@@ -926,71 +1111,114 @@ export function measureSample(sample) {
       });
     }
   }
+  return { failingText, ratios };
+}
 
-  const undersized44 = [];
-  const undersized24 = [];
-  const unnamed = [];
-  const nonText = [];
-  let minTouchSide = null;
-  let smallestControl = null;
-  let choicesMissingSelected = 0;
-  let choiceCount = 0;
+function emptyControlStats() {
+  return {
+    undersized44: [],
+    undersized24: [],
+    unnamed: [],
+    nonText: [],
+    minTouchSide: null,
+    smallestControl: null,
+    choicesMissingSelected: 0,
+    choiceCount: 0,
+  };
+}
 
+function noteTouchSide(stats, control) {
+  const side = Math.min(control.width, control.height);
+  if (stats.minTouchSide !== null && side >= stats.minTouchSide) return;
+  stats.minTouchSide = side;
+  stats.smallestControl = {
+    name: control.name,
+    width: control.width,
+    height: control.height,
+    side,
+  };
+}
+
+function noteTouchFloors(stats, control) {
+  if (control.width < TOUCH_MIN || control.height < TOUCH_MIN) {
+    stats.undersized44.push(control);
+  }
+  if (control.width < TOUCH_MIN_SMALL || control.height < TOUCH_MIN_SMALL) {
+    stats.undersized24.push(control);
+  }
+}
+
+function isChoiceControl(control) {
+  return control.role === "button" || control.tag === "button";
+}
+
+function missingSelected(control) {
+  if (control.ariaSelected === null) return false;
+  return control.ariaSelected !== "true" && control.ariaSelected !== "false";
+}
+
+function opaqueColor(color) {
+  return Boolean(color && color.a >= 0.99);
+}
+
+function noteBorderContrast(stats, control, border, fill, parentBackground) {
+  if (opaqueColor(fill)) stats.nonText.push(contrastRatio(border, fill));
+  if (parentBackground) {
+    stats.nonText.push(contrastRatio(border, parentBackground));
+  }
+}
+
+function noteFillContrast(stats, fill, parentBackground) {
+  if (!opaqueColor(fill) || !parentBackground) return;
+  const fillRatio = contrastRatio(fill, parentBackground);
+  if (fillRatio > 1) stats.nonText.push(fillRatio);
+}
+
+function noteNonText(stats, control) {
+  const parentBackground = colorFromSample(control.parentBackground);
+  const fill = colorFromSample(control.background);
+  const border = colorFromSample(control.borderColor);
+  if (control.borderWidth > 0 && opaqueColor(border)) {
+    noteBorderContrast(stats, control, border, fill, parentBackground);
+    return;
+  }
+  noteFillContrast(stats, fill, parentBackground);
+}
+
+function measureControls(sample) {
+  const stats = emptyControlStats();
   for (const control of sample.controls) {
-    const side = Math.min(control.width, control.height);
-    if (minTouchSide === null || side < minTouchSide) {
-      minTouchSide = side;
-      smallestControl = {
-        name: control.name,
-        width: control.width,
-        height: control.height,
-        side,
-      };
-    }
-    if (control.width < TOUCH_MIN || control.height < TOUCH_MIN) {
-      undersized44.push(control);
-    }
-    if (control.width < TOUCH_MIN_SMALL || control.height < TOUCH_MIN_SMALL) {
-      undersized24.push(control);
-    }
-    if (!control.name) unnamed.push(control);
-    if (control.role === "button" || control.tag === "button") choiceCount += 1;
-    if (
-      control.ariaSelected !== null &&
-      control.ariaSelected !== "true" &&
-      control.ariaSelected !== "false"
-    ) {
-      choicesMissingSelected += 1;
-    }
-
-    const parentBackground = colorFromSample(control.parentBackground);
-    const fill = colorFromSample(control.background);
-    const border = colorFromSample(control.borderColor);
-    if (control.borderWidth > 0 && border && border.a >= 0.99) {
-      if (fill && fill.a >= 0.99) nonText.push(contrastRatio(border, fill));
-      if (parentBackground)
-        nonText.push(contrastRatio(border, parentBackground));
-    } else if (fill && fill.a >= 0.99 && parentBackground) {
-      const fillRatio = contrastRatio(fill, parentBackground);
-      if (fillRatio > 1) nonText.push(fillRatio);
-    }
+    noteTouchSide(stats, control);
+    noteTouchFloors(stats, control);
+    if (!control.name) stats.unnamed.push(control);
+    if (isChoiceControl(control)) stats.choiceCount += 1;
+    if (missingSelected(control)) stats.choicesMissingSelected += 1;
+    noteNonText(stats, control);
   }
+  return stats;
+}
 
+function occludedControls(sample) {
   const occluded = [];
-  if (sample.dockBox) {
-    for (const control of sample.controls) {
-      if (control.inDock) continue;
-      const box = {
-        x: control.x,
-        y: control.y,
-        width: control.width,
-        height: control.height,
-      };
-      if (boxesIntersect(box, sample.dockBox)) occluded.push(control);
-    }
+  if (!sample.dockBox) return occluded;
+  for (const control of sample.controls) {
+    if (control.inDock) continue;
+    const box = {
+      x: control.x,
+      y: control.y,
+      width: control.width,
+      height: control.height,
+    };
+    if (boxesIntersect(box, sample.dockBox)) occluded.push(control);
   }
+  return occluded;
+}
 
-  const failingNonText = nonText.filter(
+export function measureSample(sample) {
+  const { failingText, ratios } = measureTextSample(sample);
+  const stats = measureControls(sample);
+  const occluded = occludedControls(sample);
+  const failingNonText = stats.nonText.filter(
     (ratio) => ratio < NON_TEXT_CONTRAST_MIN,
   );
   return {
@@ -998,20 +1226,21 @@ export function measureSample(sample) {
     failingTextCount: failingText.length,
     failingText,
     controlCount: sample.controls.length,
-    undersized44Count: undersized44.length,
-    undersized24Count: undersized24.length,
-    undersized44,
-    minTouchSide,
-    smallestControl,
+    undersized44Count: stats.undersized44.length,
+    undersized24Count: stats.undersized24.length,
+    undersized44: stats.undersized44,
+    minTouchSide: stats.minTouchSide,
+    smallestControl: stats.smallestControl,
     occludedControlCount: occluded.length,
     occluded,
     dockBottomGaps: sample.dockButtons.map((button) => button.bottomGap),
-    minNonTextContrast: nonText.length === 0 ? null : Math.min(...nonText),
+    minNonTextContrast:
+      stats.nonText.length === 0 ? null : Math.min(...stats.nonText),
     failingNonTextCount: failingNonText.length,
-    unnamedControlCount: unnamed.length,
-    unnamed,
-    choiceCount: sample.choiceCount ?? choiceCount,
-    choicesMissingSelected,
+    unnamedControlCount: stats.unnamed.length,
+    unnamed: stats.unnamed,
+    choiceCount: sample.choiceCount ?? stats.choiceCount,
+    choicesMissingSelected: stats.choicesMissingSelected,
     emptyCopyVisible: sample.emptyCopyVisible,
   };
 }

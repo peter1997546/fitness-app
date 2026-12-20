@@ -30,38 +30,54 @@ export function dropAmount(direction, before, after) {
   return 0;
 }
 
+function boundFailure(id, gate, value) {
+  if (gate.direction === "higher" && value < gate.bound) {
+    return `${id} ${value} is under the repo floor ${gate.bound}`;
+  }
+  if (gate.direction === "lower" && value > gate.bound) {
+    return `${id} ${value} is over the repo ceiling ${gate.bound}`;
+  }
+  return null;
+}
+
+function dropFailure(id, gate, previous, current) {
+  const before = dimensionById(previous, id);
+  const drop = dropAmount(gate.direction, before?.value, current.value);
+  if (drop === null) {
+    return `${id} cannot compare with the previous report`;
+  }
+  if (drop > gate.maxDrop) {
+    return `${id} dropped ${drop} from ${before.value} to ${current.value}, maxDrop ${gate.maxDrop}`;
+  }
+  return null;
+}
+
+function evaluateDimension({ id, gate, report, previous }) {
+  if (!gate || gate.direction === "skip") return [];
+  const current = dimensionById(report, id);
+  if (!current || typeof current.value !== "number") {
+    return [`${id} is unmeasured`];
+  }
+  const failures = [];
+  const bound = boundFailure(id, gate, current.value);
+  if (bound) failures.push(bound);
+  if (!previous) return failures;
+  const drop = dropFailure(id, gate, previous, current);
+  if (drop) failures.push(drop);
+  return failures;
+}
+
 export function evaluateGates({ report, previous = null, gates }) {
   const failures = [];
   for (const id of DIMENSION_IDS) {
-    const gate = gates.dimensions[id];
-    if (!gate || gate.direction === "skip") continue;
-    const current = dimensionById(report, id);
-    if (!current || typeof current.value !== "number") {
-      failures.push(`${id} is unmeasured`);
-      continue;
-    }
-    if (gate.direction === "higher" && current.value < gate.bound) {
-      failures.push(
-        `${id} ${current.value} is under the repo floor ${gate.bound}`,
-      );
-    }
-    if (gate.direction === "lower" && current.value > gate.bound) {
-      failures.push(
-        `${id} ${current.value} is over the repo ceiling ${gate.bound}`,
-      );
-    }
-    if (!previous) continue;
-    const before = dimensionById(previous, id);
-    const drop = dropAmount(gate.direction, before?.value, current.value);
-    if (drop === null) {
-      failures.push(`${id} cannot compare with the previous report`);
-      continue;
-    }
-    if (drop > gate.maxDrop) {
-      failures.push(
-        `${id} dropped ${drop} from ${before.value} to ${current.value}, maxDrop ${gate.maxDrop}`,
-      );
-    }
+    failures.push(
+      ...evaluateDimension({
+        id,
+        gate: gates.dimensions[id],
+        report,
+        previous,
+      }),
+    );
   }
   return failures;
 }

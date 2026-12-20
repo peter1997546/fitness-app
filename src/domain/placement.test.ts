@@ -29,6 +29,49 @@ import {
 
 const program = loadProgram(programSource);
 
+function present<T>(value: T | null | undefined, label: string): T {
+  if (value == null) throw new Error(label);
+  return value;
+}
+
+function assertRepeatedReps(
+  board: ManualBoard,
+  first: readonly [number, number],
+  second: readonly [number, number],
+) {
+  const blocks = dayBlocks(board);
+  assert.deepEqual(present(blocks[0], "first").reps, first);
+  assert.deepEqual(present(blocks[1], "second").reps, second);
+}
+
+function assertRepeatedSets(board: ManualBoard, first: number, second: number) {
+  const blocks = dayBlocks(board);
+  const lead = present(blocks[0], "lead");
+  assert.equal(lead.sets, first);
+  assert.deepEqual(lead.reps, [6, 10]);
+  assert.equal(present(blocks[1], "trail").sets, second);
+}
+
+function dayBlocks(board: ManualBoard) {
+  return present(board.days[0], "day").blocks;
+}
+
+function assertShiftedPair(
+  board: ManualBoard,
+  firstId: BlockId,
+  secondId: BlockId,
+) {
+  const blocks = dayBlocks(board);
+  const lead = present(blocks[0], "lead");
+  const trail = present(blocks[1], "trail");
+  assert.equal(lead.id, secondId);
+  assert.deepEqual(lead.reps, [8, 12]);
+  assert.equal(lead.sets, 4);
+  assert.equal(trail.id, firstId);
+  assert.deepEqual(trail.reps, [6, 10]);
+  assert.equal(trail.sets, 3);
+}
+
 function categoryNamed(id: string): CategoryId {
   const idValue = brand(id);
   const found = program.categories.find((item) => item.id === idValue);
@@ -311,9 +354,8 @@ void test("editing one repeated block leaves the other block's reps and sets", (
     categoryId: flat,
   });
   board = addCategory(program, board, { dayIndex: 0, categoryId: flat });
-  const first = board.days[0]?.blocks[0];
-  const second = board.days[0]?.blocks[1];
-  if (!first || !second) throw new Error("blocks");
+  const first = present(board.days[0]?.blocks[0], "blocks");
+  const second = present(board.days[0]?.blocks[1], "blocks");
   assert.equal(
     setBlockReps(board, { dayIndex: 0, blockId: second.id, reps: [6, 10] }),
     board,
@@ -323,8 +365,7 @@ void test("editing one repeated block leaves the other block's reps and sets", (
     blockId: second.id,
     reps: [8, 12],
   });
-  assert.deepEqual(widened.days[0]?.blocks[0]?.reps, [6, 10]);
-  assert.deepEqual(widened.days[0].blocks[1]?.reps, [8, 12]);
+  assertRepeatedReps(widened, [6, 10], [8, 12]);
   assert.equal(
     setBlockReps(widened, {
       dayIndex: 0,
@@ -338,20 +379,13 @@ void test("editing one repeated block leaves the other block's reps and sets", (
     blockId: second.id,
     direction: 1,
   });
-  assert.equal(stepped.days[0]?.blocks[0]?.sets, 3);
-  assert.deepEqual(stepped.days[0].blocks[0].reps, [6, 10]);
-  assert.equal(stepped.days[0].blocks[1]?.sets, 4);
+  assertRepeatedSets(stepped, 3, 4);
   const shifted = shiftCategory(stepped, {
     dayIndex: 0,
     blockId: second.id,
     direction: -1,
   });
-  assert.equal(shifted.days[0]?.blocks[0]?.id, second.id);
-  assert.deepEqual(shifted.days[0].blocks[0].reps, [8, 12]);
-  assert.equal(shifted.days[0].blocks[0].sets, 4);
-  assert.equal(shifted.days[0].blocks[1]?.id, first.id);
-  assert.deepEqual(shifted.days[0].blocks[1].reps, [6, 10]);
-  assert.equal(shifted.days[0].blocks[1].sets, 3);
+  assertShiftedPair(shifted, first.id, second.id);
   const removed = removeCategory(shifted, { dayIndex: 0, blockId: second.id });
   assert.deepEqual(
     removed.days[0]?.blocks.map((block) => ({

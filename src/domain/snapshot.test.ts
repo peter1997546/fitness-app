@@ -33,6 +33,30 @@ import { parseSnapshot, toSnapshot } from "./snapshot";
 
 const program = loadProgram(programSource);
 
+function present<T>(value: T | null | undefined, label: string): T {
+  if (value == null) throw new Error(label);
+  return value;
+}
+
+function mustOk<T extends { ok: boolean }>(
+  result: T,
+): Extract<T, { ok: true }> {
+  if (!result.ok) {
+    throw new Error("reason" in result ? String(result.reason) : "failed");
+  }
+  return result as Extract<T, { ok: true }>;
+}
+
+function recordOf(value: unknown, label: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(label);
+  return value;
+}
+
+function listOf(value: unknown, label: string): unknown[] {
+  if (!isUnknownList(value)) throw new Error(label);
+  return value;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -341,13 +365,12 @@ void test("an invalid stored week drops the plan and keeps movements", () => {
 void test("a stored week is kept instead of designed again", () => {
   const state = adoptPlan(initialState(program), planFor(4));
   const raw = jsonOf(state);
-  const plan = raw.plan;
-  if (!isRecord(plan) || !isRecord(plan.week) || !isUnknownList(plan.week.days))
-    throw new Error("week");
-  const first = plan.week.days[0];
-  if (!isRecord(first) || !isUnknownList(first.blocks)) throw new Error("day");
-  const block = first.blocks[0];
-  if (!isRecord(block)) throw new Error("block");
+  const plan = recordOf(raw.plan, "week");
+  const week = recordOf(plan.week, "week");
+  const days = listOf(week.days, "week");
+  const first = recordOf(days[0], "day");
+  const blocks = listOf(first.blocks, "day");
+  const block = recordOf(blocks[0], "block");
   block.sets = 9;
   const parsed = parseSnapshot(raw, program);
   const designed = planFor(4);
@@ -477,48 +500,33 @@ void test("a week whose day count disagrees with its days drops the plan", () =>
 });
 
 void test("a bad library entry is skipped and a changed active week realigns the name", () => {
-  const saved = savePlan(initialState(program), {
-    name: "手排",
-    overwrite: false,
-    plan: planFor(3),
-  });
-  if (!saved.ok) throw new Error(saved.reason);
+  const saved = mustOk(
+    savePlan(initialState(program), {
+      name: "手排",
+      overwrite: false,
+      plan: planFor(3),
+    }),
+  );
   const raw = jsonOf(saved.state);
-  if (!isUnknownList(raw.library) || !isRecord(raw.library[0]))
-    throw new Error("library");
-  assert.deepEqual(Object.keys(raw.library[0]).sort(), ["id", "name", "week"]);
+  const library = listOf(raw.library, "library");
+  const libraryEntry = recordOf(library[0], "library");
+  assert.deepEqual(Object.keys(libraryEntry).sort(), ["id", "name", "week"]);
   const aligned = jsonOf(saved.state);
-  const active = aligned.plan;
-  if (
-    !isRecord(active) ||
-    !isRecord(active.week) ||
-    !isUnknownList(active.week.days)
-  )
-    throw new Error("plan");
-  const activeDay = active.week.days[0];
-  if (
-    !isRecord(activeDay) ||
-    !isUnknownList(activeDay.blocks) ||
-    !isRecord(activeDay.blocks[0])
-  )
-    throw new Error("block");
-  activeDay.blocks[0].sets = 4;
+  const active = recordOf(aligned.plan, "plan");
+  const activeWeek = recordOf(active.week, "plan");
+  const activeDays = listOf(activeWeek.days, "plan");
+  const activeDay = recordOf(activeDays[0], "block");
+  const activeBlocks = listOf(activeDay.blocks, "block");
+  recordOf(activeBlocks[0], "block").sets = 4;
   const parsed = parseSnapshot(aligned, program);
   assert.equal(parsed.library[0]?.name, "手排");
   assert.equal(parsed.library[0].week.days[0]?.blocks[0]?.sets, 4);
   assert.equal(parsed.plan?.week.days[0]?.blocks[0]?.sets, 4);
-  const libraryWeek = raw.library[0].week;
-  if (!isRecord(libraryWeek) || !isUnknownList(libraryWeek.days))
-    throw new Error("library week");
-  const libraryDay = libraryWeek.days[0];
-  if (
-    !isRecord(libraryDay) ||
-    !isUnknownList(libraryDay.blocks) ||
-    !isRecord(libraryDay.blocks[0])
-  ) {
-    throw new Error("library block");
-  }
-  libraryDay.blocks[0].sets = 1;
+  const libraryWeek = recordOf(libraryEntry.week, "library week");
+  const libraryDays = listOf(libraryWeek.days, "library week");
+  const libraryDay = recordOf(libraryDays[0], "library block");
+  const libraryBlocks = listOf(libraryDay.blocks, "library block");
+  recordOf(libraryBlocks[0], "library block").sets = 1;
   const dropped = parseSnapshot(raw, program);
   assert.equal(dropped.plan?.week.id, "three_day");
   assert.deepEqual(dropped.library, []);
@@ -606,22 +614,24 @@ void test("parseSnapshot keeps a trimmed name longer than 40 characters and drop
   const movementName = "動".repeat(41);
   const gymName = "館".repeat(41);
   const planName = "課".repeat(41);
-  const category = program.categories[0];
-  if (!category) throw new Error("category");
-  const withGym = addGym(initialState(program), { name: `  ${gymName}  ` });
-  if (!withGym.ok) throw new Error(withGym.reason);
-  const withMovement = addMovement(program, withGym.state, {
-    categoryId: category.id,
-    name: `  ${movementName}  `,
-    gymId: null,
-  });
-  if (!withMovement.ok) throw new Error(withMovement.reason);
-  const saved = savePlan(withMovement.state, {
-    name: `  ${planName}  `,
-    overwrite: false,
-    plan: planFor(3),
-  });
-  if (!saved.ok) throw new Error(saved.reason);
+  const category = present(program.categories[0], "category");
+  const withGym = mustOk(
+    addGym(initialState(program), { name: `  ${gymName}  ` }),
+  );
+  const withMovement = mustOk(
+    addMovement(program, withGym.state, {
+      categoryId: category.id,
+      name: `  ${movementName}  `,
+      gymId: null,
+    }),
+  );
+  const saved = mustOk(
+    savePlan(withMovement.state, {
+      name: `  ${planName}  `,
+      overwrite: false,
+      plan: planFor(3),
+    }),
+  );
   const parsed = parseSnapshot(toSnapshot(saved.state), program);
   assert.equal(
     parsed.movements.find((item) => item.id === withMovement.movementId)?.name,
@@ -637,17 +647,19 @@ void test("parseSnapshot keeps a trimmed name longer than 40 characters and drop
   );
 
   const raw = jsonOf(parsed);
-  const movements = raw.movements;
-  if (!isUnknownList(movements)) throw new Error("movements");
-  const movement = movements.find(
-    (item) => isRecord(item) && item.id === withMovement.movementId,
+  const movements = listOf(raw.movements, "movements");
+  const movement = recordOf(
+    movements.find(
+      (item) => isRecord(item) && item.id === withMovement.movementId,
+    ),
+    "movement",
   );
-  if (!isRecord(movement)) throw new Error("movement");
   movement.name = `  ${movementName}  `;
-  const gyms = raw.gyms;
-  if (!isUnknownList(gyms)) throw new Error("gyms");
-  const gym = gyms.find((item) => isRecord(item) && item.id === withGym.gymId);
-  if (!isRecord(gym)) throw new Error("gym");
+  const gyms = listOf(raw.gyms, "gyms");
+  const gym = recordOf(
+    gyms.find((item) => isRecord(item) && item.id === withGym.gymId),
+    "gym",
+  );
   gym.name = `  ${gymName}  `;
   const kept = parseSnapshot(raw, program);
   assert.equal(
@@ -660,12 +672,11 @@ void test("parseSnapshot keeps a trimmed name longer than 40 characters and drop
   );
 
   movement.name = "   ";
-  const library = raw.library;
-  if (!isUnknownList(library)) throw new Error("library");
-  const plan = library.find(
-    (item) => isRecord(item) && item.id === saved.planId,
+  const library = listOf(raw.library, "library");
+  const plan = recordOf(
+    library.find((item) => isRecord(item) && item.id === saved.planId),
+    "plan",
   );
-  if (!isRecord(plan)) throw new Error("plan");
   plan.name = " ";
   const dropped = parseSnapshot(raw, program);
   assert.equal(
@@ -822,10 +833,9 @@ function storedBlocks(raw: Record<string, unknown>): Record<string, unknown>[] {
 void test("a stored block without an id or reps loads a stable id and the category reps", () => {
   const raw = jsonOf(adoptPlan(initialState(program), planFor(3)));
   const blocks = storedBlocks(raw);
-  const first = blocks[0];
-  const kept = blocks[1];
-  const last = blocks[2];
-  if (!first || !kept || !last) throw new Error("blocks");
+  const first = present(blocks[0], "blocks");
+  const kept = present(blocks[1], "blocks");
+  const last = present(blocks[2], "blocks");
   delete first.id;
   delete first.reps;
   kept.id = "block_4";
