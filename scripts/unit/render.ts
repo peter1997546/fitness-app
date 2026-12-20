@@ -1,12 +1,18 @@
 import { createElement, type ReactNode } from "react";
-import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import TestRenderer, {
+  act,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { ThemeProvider } from "../../src/ui/theme";
 import { TrainingProvider } from "../../src/state/training";
 import { resetAsyncStorage } from "./mocks/async-storage.mjs";
 import { resetFileSystem } from "./mocks/expo-file-system.mjs";
 import { resetRouter } from "./mocks/expo-router.mjs";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mounted: ReactTestRenderer[] = [];
 
@@ -74,7 +80,11 @@ export function renderAppPending(node: ReactNode): ReactTestRenderer {
   let tree: ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      createElement(ThemeProvider, null, createElement(TrainingProvider, null, node)),
+      createElement(
+        ThemeProvider,
+        null,
+        createElement(TrainingProvider, null, node),
+      ),
     );
   });
   if (!tree) throw new Error("render");
@@ -92,11 +102,17 @@ export function textOf(tree: ReactTestRenderer): string {
   return collect(tree.toJSON());
 }
 
-export function byTestId(tree: ReactTestRenderer, testID: string): ReactTestInstance {
+export function byTestId(
+  tree: ReactTestRenderer,
+  testID: string,
+): ReactTestInstance {
   return tree.root.findByProps({ testID });
 }
 
-function asHandler(handler: unknown, label: string): (...args: unknown[]) => void {
+function asHandler(
+  handler: unknown,
+  label: string,
+): (...args: unknown[]) => void {
   if (typeof handler !== "function") throw new Error(label);
   return handler as (...args: unknown[]) => void;
 }
@@ -110,8 +126,13 @@ export function press(tree: ReactTestRenderer, testID: string) {
 }
 
 export function pressLabel(tree: ReactTestRenderer, label: string) {
-  const nodes = tree.root.findAll((node) => typeof node.props.onPress === "function");
-  const labeled = nodes.map((node) => ({ node, text: nodeText(node) || collect(node.props.children) }));
+  const nodes = tree.root.findAll(
+    (node) => typeof node.props.onPress === "function",
+  );
+  const labeled = nodes.map((node) => ({
+    node,
+    text: nodeText(node) || collect(node.props.children),
+  }));
   const match =
     labeled.find((item) => item.text === label)?.node ??
     labeled.find((item) => item.text.includes(label))?.node;
@@ -121,39 +142,67 @@ export function pressLabel(tree: ReactTestRenderer, label: string) {
   });
 }
 
-export function pressInside(tree: ReactTestRenderer, parentText: string, label: string) {
-  const parents = tree.root.findAll((node) => nodeText(node).includes(parentText) && nodeText(node).includes(label));
-  const parent = parents.sort((left, right) => nodeText(left).length - nodeText(right).length)[0];
+export function pressInside(
+  tree: ReactTestRenderer,
+  parentText: string,
+  label: string,
+) {
+  const parents = tree.root.findAll(
+    (node) =>
+      nodeText(node).includes(parentText) && nodeText(node).includes(label),
+  );
+  const parent = parents.sort(
+    (left, right) => nodeText(left).length - nodeText(right).length,
+  )[0];
   if (!parent) throw new Error(`no parent ${parentText}`);
-  const match = parent.findAll((node) => typeof node.props.onPress === "function").find((node) => {
-    const text = `${collect(node.props.children)}${nodeText(node)}`;
-    return text === label || text.includes(label);
-  });
+  const match = parent
+    .findAll((node) => typeof node.props.onPress === "function")
+    .find((node) => {
+      const text = `${collect(node.props.children)}${nodeText(node)}`;
+      return text === label || text.includes(label);
+    });
   if (!match) throw new Error(`no pressable ${label} in ${parentText}`);
   act(() => {
     asHandler(match.props.onPress, `no pressable ${label} in ${parentText}`)();
   });
 }
 
-export function changeText(tree: ReactTestRenderer, testID: string, value: string) {
+export function changeText(
+  tree: ReactTestRenderer,
+  testID: string,
+  value: string,
+) {
   const node = byTestId(tree, testID);
-  const onChangeText = asHandler(node.props.onChangeText, `no onChangeText ${testID}`);
+  const onChangeText = asHandler(
+    node.props.onChangeText,
+    `no onChangeText ${testID}`,
+  );
   act(() => {
     onChangeText(value);
   });
 }
 
-export function changePlaceholder(tree: ReactTestRenderer, placeholder: string, value: string) {
+export function changePlaceholder(
+  tree: ReactTestRenderer,
+  placeholder: string,
+  value: string,
+) {
   const node = tree.root.findByProps({ placeholder });
   act(() => {
     asHandler(node.props.onChangeText, `no onChangeText ${placeholder}`)(value);
   });
 }
 
-export function submitPlaceholder(tree: ReactTestRenderer, placeholder: string) {
+export function submitPlaceholder(
+  tree: ReactTestRenderer,
+  placeholder: string,
+) {
   const node = tree.root.findByProps({ placeholder });
   act(() => {
-    asHandler(node.props.onSubmitEditing, `no onSubmitEditing ${placeholder}`)();
+    asHandler(
+      node.props.onSubmitEditing,
+      `no onSubmitEditing ${placeholder}`,
+    )();
   });
 }
 
@@ -165,10 +214,10 @@ function collect(node: unknown): string {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(collect).join("");
-  if (typeof node === "object" && node !== null && "children" in node) {
-    return collect((node).children);
+  if (typeof node === "object" && "children" in node) {
+    return collect(node.children);
   }
-  if (typeof node === "object" && node !== null && "props" in node) {
+  if (typeof node === "object" && "props" in node) {
     return collect((node as { props: { children?: unknown } }).props.children);
   }
   return "";
@@ -179,7 +228,8 @@ declare global {
   var __canGoBack: boolean | undefined;
   var __colorScheme: "light" | "dark" | undefined;
   var __platformOS: string | undefined;
-  var __safeAreaInsets: { top: number; right: number; bottom: number; left: number } | undefined;
+  var __safeAreaInsets:
+    { top: number; right: number; bottom: number; left: number } | undefined;
   var __imageSize: { width: number; height: number } | "fail" | undefined;
   var __documentPicker: (() => unknown) | undefined;
   var __imagePicker: (() => unknown) | undefined;

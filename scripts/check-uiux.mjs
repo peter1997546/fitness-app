@@ -2,14 +2,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { compareReports, measureToFile, validateReport } from "./measure-uiux.mjs";
+import {
+  compareReports,
+  measureToFile,
+  validateReport,
+} from "./measure-uiux.mjs";
 import { evaluateGates, loadGates } from "./uiux-gates.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const baselinePath = path.join(scriptDir, "uiux-baseline.json");
 
 function printReport(report, baseline) {
-  const beforeById = new Map((baseline?.dimensions ?? []).map((item) => [item.id, item]));
+  const beforeById = new Map(
+    (baseline?.dimensions ?? []).map((item) => [item.id, item]),
+  );
   const deltas = baseline ? compareReports(baseline, report) : [];
   const deltaById = new Map(deltas.map((item) => [item.id, item]));
   console.log("id\tformula\tvalue\tunit\tbaseline\tdelta");
@@ -49,7 +55,9 @@ async function main(argv) {
     return;
   }
   if (!fs.existsSync(baselinePath)) {
-    throw new Error(`Missing ${baselinePath}. Run node scripts/check-uiux.mjs --write-baseline`);
+    throw new Error(
+      `Missing ${baselinePath}. Run node scripts/check-uiux.mjs --write-baseline`,
+    );
   }
   const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
   printReport(report, baseline);
@@ -66,7 +74,9 @@ async function main(argv) {
   console.log("check:uiux gates pass");
 }
 
-const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invoked =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
   main(process.argv.slice(2)).catch((error) => {
     console.error(error instanceof Error ? error.message : String(error));

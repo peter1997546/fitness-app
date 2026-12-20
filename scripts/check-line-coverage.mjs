@@ -65,7 +65,9 @@ function measureLineCoverage() {
     );
     const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
     if (result.status !== 0) {
-      throw new Error(output.trim() || `line coverage run exited ${result.status}`);
+      throw new Error(
+        output.trim() || `line coverage run exited ${result.status}`,
+      );
     }
     const summaryPath = path.join(reportsDir, "coverage-summary.json");
     if (!fs.existsSync(summaryPath)) {
@@ -78,11 +80,15 @@ function measureLineCoverage() {
 }
 
 function printReport(report, baseline) {
-  const before = baseline ? linePercent(baseline.covered, baseline.total) : null;
+  const before = baseline
+    ? linePercent(baseline.covered, baseline.total)
+    : null;
   const delta = before === null ? "baseline" : report.lines - before;
   console.log("covered\ttotal\tlines\tbaseline\tdelta");
   console.log(
-    [report.covered, report.total, report.lines, before ?? "-", delta].join("\t"),
+    [report.covered, report.total, report.lines, before ?? "-", delta].join(
+      "\t",
+    ),
   );
 }
 
@@ -110,7 +116,9 @@ function main(argv) {
   console.log("check:line-coverage gates pass");
 }
 
-const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invoked =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
   try {
     main(process.argv.slice(2));

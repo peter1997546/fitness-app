@@ -101,8 +101,15 @@ export type OpenVisitResult =
   | { readonly ok: false; readonly reason: "unknown_day" };
 
 export type AddMovementResult =
-  | { readonly ok: true; readonly state: AppState; readonly movementId: MovementId }
-  | { readonly ok: false; readonly reason: "empty_name" | "unknown_category" | "unknown_gym" };
+  | {
+      readonly ok: true;
+      readonly state: AppState;
+      readonly movementId: MovementId;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "empty_name" | "unknown_category" | "unknown_gym";
+    };
 
 export type RemoveMovementResult =
   | { readonly ok: true; readonly state: AppState }
@@ -137,11 +144,17 @@ export type AddPhotoResult =
 
 export type RemovePhotoResult =
   | { readonly ok: true; readonly state: AppState }
-  | { readonly ok: false; readonly reason: "unknown_movement" | "unknown_photo" };
+  | {
+      readonly ok: false;
+      readonly reason: "unknown_movement" | "unknown_photo";
+    };
 
 export type MovePhotoResult =
   | { readonly ok: true; readonly state: AppState }
-  | { readonly ok: false; readonly reason: "unknown_movement" | "unknown_photo" | "at_edge" };
+  | {
+      readonly ok: false;
+      readonly reason: "unknown_movement" | "unknown_photo" | "at_edge";
+    };
 
 type Recency = {
   readonly updatedAt: string;
@@ -174,7 +187,11 @@ export function initialState(program: Program): AppState {
 
 export function adoptPlan(state: AppState, plan: PlanBody): AppState {
   if (state.plan && samePlanBody(state.plan, plan)) return dropDraft(state);
-  return { ...state, plan: { id: nextPlanId(state), week: plan.week }, draft: null };
+  return {
+    ...state,
+    plan: { id: nextPlanId(state), week: plan.week },
+    draft: null,
+  };
 }
 
 export function setDraft(state: AppState, draft: ManualBoard | null): AppState {
@@ -192,12 +209,19 @@ export function withinSession(earlierIso: string, laterIso: string): boolean {
   return gap >= 0 && gap <= SESSION_WINDOW_MS;
 }
 
-export function findVisit(state: AppState, input: { dayId: DayId; today: string }): Visit | null {
+export function findVisit(
+  state: AppState,
+  input: { dayId: DayId; today: string },
+): Visit | null {
   const planId = state.plan?.id;
   if (!planId) return null;
   let found: Visit | null = null;
   for (const visit of state.visits) {
-    if (visit.planId === planId && visit.dayId === input.dayId && visit.trainingDate === input.today) {
+    if (
+      visit.planId === planId &&
+      visit.dayId === input.dayId &&
+      visit.trainingDate === input.today
+    ) {
       found = visit;
     }
   }
@@ -211,14 +235,19 @@ export function openVisit(
   const dayPlan = state.plan ? dayOnPlan(state.plan, input.dayId) : null;
   if (!dayPlan || !state.plan) return { ok: false, reason: "unknown_day" };
   const planId = state.plan.id;
-  const sameDay = (visit: Visit) => visit.planId === planId && visit.dayId === input.dayId;
+  const sameDay = (visit: Visit) =>
+    visit.planId === planId && visit.dayId === input.dayId;
   const continued = latestVisit(
     state.visits,
     (visit) => sameDay(visit) && withinSession(visit.updatedAt, input.now),
   );
   if (continued) return { ok: true, state, visitId: continued.visit.id };
   const latest = latestVisit(state.visits, sameDay);
-  if (latest && latest.visit.trainingDate === input.today && blankVisit(latest.visit)) {
+  if (
+    latest &&
+    latest.visit.trainingDate === input.today &&
+    blankVisit(latest.visit)
+  ) {
     const visits = state.visits.map((visit) =>
       visit.id === latest.visit.id ? { ...visit, updatedAt: input.now } : visit,
     );
@@ -258,7 +287,10 @@ export function chooseMovement(
     if (!block) return log;
     const found = category(program, { categoryId: block.categoryId });
     if (!found || found.id !== movement.categoryId) return log;
-    const peak = peakBefore(state, { movementId: input.movementId, excludingVisitId: visit.id });
+    const peak = peakBefore(state, {
+      movementId: input.movementId,
+      excludingVisitId: visit.id,
+    });
     return {
       blockId: log.blockId,
       categoryId: block.categoryId,
@@ -270,12 +302,27 @@ export function chooseMovement(
 
 export function editSet(
   state: AppState,
-  input: { visitId: VisitId; blockId: BlockId; index: number; weight: string; reps: string },
+  input: {
+    visitId: VisitId;
+    blockId: BlockId;
+    index: number;
+    weight: string;
+    reps: string;
+  },
 ): AppState {
   return replaceSlot(state, input.visitId, input.blockId, (_visit, log) => {
-    if (!Number.isInteger(input.index) || input.index < 0 || input.index >= log.rows.length) return log;
+    if (
+      !Number.isInteger(input.index) ||
+      input.index < 0 ||
+      input.index >= log.rows.length
+    )
+      return log;
     const current = log.rows[input.index];
-    if (!current || (current.weight === input.weight && current.reps === input.reps)) return log;
+    if (
+      !current ||
+      (current.weight === input.weight && current.reps === input.reps)
+    )
+      return log;
     const rows = log.rows.map((row, index) =>
       index === input.index ? { weight: input.weight, reps: input.reps } : row,
     );
@@ -293,7 +340,10 @@ export function addMovement(
   if (!program.categories.some((item) => item.id === input.categoryId)) {
     return { ok: false, reason: "unknown_category" };
   }
-  if (input.gymId !== null && !state.gyms.some((item) => item.id === input.gymId)) {
+  if (
+    input.gymId !== null &&
+    !state.gyms.some((item) => item.id === input.gymId)
+  ) {
     return { ok: false, reason: "unknown_gym" };
   }
   const movement: Movement = {
@@ -332,14 +382,22 @@ export function setMovementNote(
     ok: true,
     state: {
       ...state,
-      movements: state.movements.map((item) => (item.id === movement.id ? { ...item, note: input.note } : item)),
+      movements: state.movements.map((item) =>
+        item.id === movement.id ? { ...item, note: input.note } : item,
+      ),
     },
   };
 }
 
-export function removeMovement(state: AppState, input: { movementId: MovementId }): RemoveMovementResult {
-  if (!state.movements.some((item) => item.id === input.movementId)) return { ok: false, reason: "unknown" };
-  const logged = state.visits.some((visit) => visit.slots.some((log) => log.movementId === input.movementId));
+export function removeMovement(
+  state: AppState,
+  input: { movementId: MovementId },
+): RemoveMovementResult {
+  if (!state.movements.some((item) => item.id === input.movementId))
+    return { ok: false, reason: "unknown" };
+  const logged = state.visits.some((visit) =>
+    visit.slots.some((log) => log.movementId === input.movementId),
+  );
   if (logged) return { ok: false, reason: "logged" };
   return {
     ok: true,
@@ -347,14 +405,21 @@ export function removeMovement(state: AppState, input: { movementId: MovementId 
       ...state,
       movements: state.movements.filter((item) => item.id !== input.movementId),
       ranks: ranksDroppingMovement(state.ranks, input.movementId),
-      rpLinks: state.rpLinks.filter((link) => link.movementId !== input.movementId),
+      rpLinks: state.rpLinks.filter(
+        (link) => link.movementId !== input.movementId,
+      ),
     },
   };
 }
 
 export function resetPeak(
   state: AppState,
-  input: { movementId: MovementId; now: string; visitId: VisitId; blockId: BlockId },
+  input: {
+    movementId: MovementId;
+    now: string;
+    visitId: VisitId;
+    blockId: BlockId;
+  },
 ): AppState {
   const movement = state.movements.find((item) => item.id === input.movementId);
   if (!movement) return state;
@@ -364,11 +429,17 @@ export function resetPeak(
       item.id === movement.id ? { ...item, peakResetAt: input.now } : item,
     ),
   };
-  return replaceSlot(withCutoff, input.visitId, input.blockId, (_visit, log) => {
-    if (log.movementId !== input.movementId) return log;
-    if (log.rows.every((row) => row.weight === "" && row.reps === "")) return log;
-    return { ...log, rows: log.rows.map(() => ({ weight: "", reps: "" })) };
-  });
+  return replaceSlot(
+    withCutoff,
+    input.visitId,
+    input.blockId,
+    (_visit, log) => {
+      if (log.movementId !== input.movementId) return log;
+      if (log.rows.every((row) => row.weight === "" && row.reps === ""))
+        return log;
+      return { ...log, rows: log.rows.map(() => ({ weight: "", reps: "" })) };
+    },
+  );
 }
 
 export function peakBefore(
@@ -376,7 +447,10 @@ export function peakBefore(
   input: { movementId: MovementId; excludingVisitId: VisitId },
 ): readonly PositionalSet[] {
   const peakResetAt = peakResetAtOf(state, input.movementId);
-  const bestByIndex = new Map<number, Recency & { readonly set: PositionalSet }>();
+  const bestByIndex = new Map<
+    number,
+    Recency & { readonly set: PositionalSet }
+  >();
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
     const visit = state.visits[visitIndex];
     if (!visit || visit.id === input.excludingVisitId) continue;
@@ -385,13 +459,21 @@ export function peakBefore(
       const log = visit.slots[slotIndex];
       if (!log || log.movementId !== input.movementId) continue;
       for (const set of completedSets(log.rows)) {
-        const candidate = { updatedAt: visit.updatedAt, visitIndex, slotIndex, set };
+        const candidate = {
+          updatedAt: visit.updatedAt,
+          visitIndex,
+          slotIndex,
+          set,
+        };
         const current = bestByIndex.get(set.index);
-        if (!current || betterSet(candidate, current)) bestByIndex.set(set.index, candidate);
+        if (!current || betterSet(candidate, current))
+          bestByIndex.set(set.index, candidate);
       }
     }
   }
-  return [...bestByIndex.values()].map((item) => item.set).sort((left, right) => left.index - right.index);
+  return [...bestByIndex.values()]
+    .map((item) => item.set)
+    .sort((left, right) => left.index - right.index);
 }
 
 export type SlotSession = {
@@ -421,7 +503,12 @@ export function recentSessions(
     if (visit.planId !== input.planId || visit.dayId !== input.dayId) continue;
     for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
       const log = visit.slots[slotIndex];
-      if (!log || log.blockId !== input.blockId || log.movementId !== input.movementId) continue;
+      if (
+        !log ||
+        log.blockId !== input.blockId ||
+        log.movementId !== input.movementId
+      )
+        continue;
       const sets = completedSets(log.rows);
       if (sets.length === 0) continue;
       found.push({
@@ -449,11 +536,17 @@ export function recentSessions(
   }));
 }
 
-export function latestPeak(state: AppState, movementId: MovementId): readonly PositionalSet[] {
+export function latestPeak(
+  state: AppState,
+  movementId: MovementId,
+): readonly PositionalSet[] {
   return movementProgress(state, movementId)?.sets ?? [];
 }
 
-export function storedVisits(saved: AppState, next: AppState): readonly Visit[] {
+export function storedVisits(
+  saved: AppState,
+  next: AppState,
+): readonly Visit[] {
   const savedById = new Map(saved.visits.map((visit) => [visit.id, visit]));
   return next.visits.flatMap((visit) => {
     const prior = savedById.get(visit.id);
@@ -461,12 +554,17 @@ export function storedVisits(saved: AppState, next: AppState): readonly Visit[] 
       if (visit.rpLogId === undefined) return [];
       return [visit];
     }
-    if (JSON.stringify(prior.slots) !== JSON.stringify(visit.slots)) return [prior];
+    if (JSON.stringify(prior.slots) !== JSON.stringify(visit.slots))
+      return [prior];
     return [visit];
   });
 }
 
-export function markSavedVisits(before: AppState, after: AppState, now: string): AppState {
+export function markSavedVisits(
+  before: AppState,
+  after: AppState,
+  now: string,
+): AppState {
   const previous = new Map(before.visits.map((visit) => [visit.id, visit]));
   const archives: Visit[] = [];
   let changed = false;
@@ -479,7 +577,10 @@ export function markSavedVisits(before: AppState, after: AppState, now: string):
     }
     changed = true;
     if (prior && !withinSession(prior.updatedAt, now)) {
-      const copy: Visit = { ...prior, id: nextVisitId([...after.visits, ...archives]) };
+      const copy: Visit = {
+        ...prior,
+        id: nextVisitId([...after.visits, ...archives]),
+      };
       archives.push(copy);
       visits.push(copy);
     }
@@ -492,7 +593,10 @@ export function markSavedVisits(before: AppState, after: AppState, now: string):
 export function movementProgress(
   state: AppState,
   movementId: MovementId,
-): { readonly trainingDate: string; readonly sets: readonly PositionalSet[] } | null {
+): {
+  readonly trainingDate: string;
+  readonly sets: readonly PositionalSet[];
+} | null {
   return winningPeak(state, movementId, null);
 }
 
@@ -506,7 +610,12 @@ export function lastMovementForCategory(
     if (!visit || visit.id === input.excludingVisitId) continue;
     for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
       const log = visit.slots[slotIndex];
-      if (!log || log.categoryId !== input.categoryId || log.movementId === null) continue;
+      if (
+        !log ||
+        log.categoryId !== input.categoryId ||
+        log.movementId === null
+      )
+        continue;
       const candidate = {
         updatedAt: visit.updatedAt,
         visitIndex,
@@ -523,12 +632,21 @@ function winningPeak(
   state: AppState,
   movementId: MovementId,
   excludingVisitId: VisitId | null,
-): { readonly trainingDate: string; readonly sets: readonly PositionalSet[] } | null {
+): {
+  readonly trainingDate: string;
+  readonly sets: readonly PositionalSet[];
+} | null {
   const peakResetAt = peakResetAtOf(state, movementId);
-  let best: (Recency & { readonly trainingDate: string; readonly sets: PositionalSet[] }) | null = null;
+  let best:
+    | (Recency & {
+        readonly trainingDate: string;
+        readonly sets: PositionalSet[];
+      })
+    | null = null;
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
     const visit = state.visits[visitIndex];
-    if (!visit || (excludingVisitId !== null && visit.id === excludingVisitId)) continue;
+    if (!visit || (excludingVisitId !== null && visit.id === excludingVisitId))
+      continue;
     if (!visitCountsTowardPeak(visit, peakResetAt)) continue;
     for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
       const log = visit.slots[slotIndex];
@@ -553,8 +671,10 @@ function betterSet(
   candidate: Recency & { readonly set: PositionalSet },
   best: Recency & { readonly set: PositionalSet },
 ): boolean {
-  if (candidate.set.weight !== best.set.weight) return candidate.set.weight > best.set.weight;
-  if (candidate.set.reps !== best.set.reps) return candidate.set.reps > best.set.reps;
+  if (candidate.set.weight !== best.set.weight)
+    return candidate.set.weight > best.set.weight;
+  if (candidate.set.reps !== best.set.reps)
+    return candidate.set.reps > best.set.reps;
   return laterThan(candidate, best);
 }
 
@@ -569,7 +689,9 @@ function completedSets(rows: readonly SetRow[]): PositionalSet[] {
 
 function blankVisit(visit: Visit): boolean {
   return visit.slots.every(
-    (slot) => slot.movementId === null && slot.rows.every((row) => row.weight === "" && row.reps === ""),
+    (slot) =>
+      slot.movementId === null &&
+      slot.rows.every((row) => row.weight === "" && row.reps === ""),
   );
 }
 
@@ -585,7 +707,11 @@ function latestVisit(
       !best ||
       laterThan(
         { updatedAt: visit.updatedAt, visitIndex: index, slotIndex: 0 },
-        { updatedAt: best.visit.updatedAt, visitIndex: best.index, slotIndex: 0 },
+        {
+          updatedAt: best.visit.updatedAt,
+          visitIndex: best.index,
+          slotIndex: 0,
+        },
       )
     ) {
       best = { visit, index };
@@ -595,14 +721,20 @@ function latestVisit(
 }
 
 function peakResetAtOf(state: AppState, movementId: MovementId): string | null {
-  return state.movements.find((item) => item.id === movementId)?.peakResetAt ?? null;
+  return (
+    state.movements.find((item) => item.id === movementId)?.peakResetAt ?? null
+  );
 }
 
-function visitCountsTowardPeak(visit: Visit, peakResetAt: string | null): boolean {
+function visitCountsTowardPeak(
+  visit: Visit,
+  peakResetAt: string | null,
+): boolean {
   if (peakResetAt === null) return true;
   const visitMs = Date.parse(visit.updatedAt);
   const resetMs = Date.parse(peakResetAt);
-  if (Number.isFinite(visitMs) && Number.isFinite(resetMs)) return visitMs > resetMs;
+  if (Number.isFinite(visitMs) && Number.isFinite(resetMs))
+    return visitMs > resetMs;
   return visit.updatedAt > peakResetAt;
 }
 
@@ -611,8 +743,10 @@ function laterThan(candidate: Recency, best: Recency): boolean {
   const bestMs = Date.parse(best.updatedAt);
   const bothTimes = Number.isFinite(candidateMs) && Number.isFinite(bestMs);
   if (bothTimes && candidateMs !== bestMs) return candidateMs > bestMs;
-  if (!bothTimes && candidate.updatedAt !== best.updatedAt) return candidate.updatedAt > best.updatedAt;
-  if (candidate.visitIndex !== best.visitIndex) return candidate.visitIndex > best.visitIndex;
+  if (!bothTimes && candidate.updatedAt !== best.updatedAt)
+    return candidate.updatedAt > best.updatedAt;
+  if (candidate.visitIndex !== best.visitIndex)
+    return candidate.visitIndex > best.visitIndex;
   return candidate.slotIndex > best.slotIndex;
 }
 
@@ -641,29 +775,29 @@ function replaceSlot(
   blockId: BlockId,
   update: (visit: Visit, log: VisitSlot) => VisitSlot,
 ): AppState {
-  let changed = false;
-  const visits = state.visits.map((visit) => {
-    if (visit.id !== visitId) return visit;
-    let slotChanged = false;
-    const slots = visit.slots.map((log) => {
-      if (log.blockId !== blockId) return log;
-      const next = update(visit, log);
-      if (next !== log) slotChanged = true;
-      return next;
-    });
-    if (!slotChanged) return visit;
-    changed = true;
-    return { ...visit, slots };
-  });
-  if (!changed) return state;
-  return { ...state, visits };
+  const visit = state.visits.find((item) => item.id === visitId);
+  if (!visit) return state;
+  const slots = visit.slots.map((log) =>
+    log.blockId !== blockId ? log : update(visit, log),
+  );
+  if (slots.every((slot, index) => slot === visit.slots[index])) return state;
+  return {
+    ...state,
+    visits: state.visits.map((item) =>
+      item.id === visitId ? { ...item, slots } : item,
+    ),
+  };
 }
 
 function dayOnPlan(plan: Plan, dayId: DayId): Day | null {
   return plan.week.days.find((item) => item.id === dayId) ?? null;
 }
 
-function blockOnActivePlan(state: AppState, visit: Visit, blockId: BlockId): Block | null {
+function blockOnActivePlan(
+  state: AppState,
+  visit: Visit,
+  blockId: BlockId,
+): Block | null {
   const plan = state.plan;
   if (!plan || plan.id !== visit.planId) return null;
   const dayPlan = dayOnPlan(plan, visit.dayId);
@@ -676,7 +810,8 @@ export function samePlanBody(left: PlanBody, right: PlanBody): boolean {
 }
 
 function sameWeek(left: Week, right: Week): boolean {
-  if (left.id !== right.id || left.days.length !== right.days.length) return false;
+  if (left.id !== right.id || left.days.length !== right.days.length)
+    return false;
   return left.days.every((dayPlan, index) => {
     const other = right.days[index];
     return other !== undefined && sameDay(dayPlan, other);
@@ -688,10 +823,17 @@ function dropDraft(state: AppState): AppState {
   return { ...state, draft: null };
 }
 
-function sameDraft(left: ManualBoard | null, right: ManualBoard | null): boolean {
+function sameDraft(
+  left: ManualBoard | null,
+  right: ManualBoard | null,
+): boolean {
   if (left === right) return true;
   if (!left || !right) return false;
-  if (left.dayCount !== right.dayCount || left.days.length !== right.days.length) return false;
+  if (
+    left.dayCount !== right.dayCount ||
+    left.days.length !== right.days.length
+  )
+    return false;
   return left.days.every((dayPlan, index) => {
     const other = right.days[index];
     return other !== undefined && sameDay(dayPlan, other);
@@ -699,7 +841,12 @@ function sameDraft(left: ManualBoard | null, right: ManualBoard | null): boolean
 }
 
 function sameDay(left: Day, right: Day): boolean {
-  if (left.id !== right.id || left.label !== right.label || left.blocks.length !== right.blocks.length) return false;
+  if (
+    left.id !== right.id ||
+    left.label !== right.label ||
+    left.blocks.length !== right.blocks.length
+  )
+    return false;
   return left.blocks.every((block, index) => {
     const other = right.blocks[index];
     return (
@@ -730,26 +877,39 @@ function saveNamedPlan(
   if (!cleaned.ok) return { ok: false, reason: cleaned.reason };
   const name = cleaned.name;
   const namedIndex = state.library.findIndex((item) => item.name === name);
-  if (namedIndex >= 0 && !input.overwrite) return { ok: false, reason: "needs_overwrite" };
+  if (namedIndex >= 0 && !input.overwrite)
+    return { ok: false, reason: "needs_overwrite" };
 
   const adopted: Plan =
     state.plan && samePlanBody(state.plan, input.plan)
       ? state.plan
       : { id: nextPlanId(state), week: input.plan.week };
   const planned = state.plan === adopted ? state : { ...state, plan: adopted };
-  const adoptedIndex = planned.library.findIndex((item) => item.id === adopted.id);
+  const adoptedIndex = planned.library.findIndex(
+    (item) => item.id === adopted.id,
+  );
 
   if (namedIndex < 0) {
     if (adoptedIndex < 0) {
       const entry: SavedPlan = { id: adopted.id, week: adopted.week, name };
-      return { ok: true, state: { ...planned, library: [...planned.library, entry] }, planId: adopted.id };
+      return {
+        ok: true,
+        state: { ...planned, library: [...planned.library, entry] },
+        planId: adopted.id,
+      };
     }
     const copyId = nextPlanId(planned);
     const entry: SavedPlan = { id: copyId, week: adopted.week, name };
-    return { ok: true, state: { ...planned, library: [...planned.library, entry] }, planId: copyId };
+    return {
+      ok: true,
+      state: { ...planned, library: [...planned.library, entry] },
+      planId: copyId,
+    };
   }
 
-  const otherHasId = planned.library.some((item, index) => index !== namedIndex && item.id === adopted.id);
+  const otherHasId = planned.library.some(
+    (item, index) => index !== namedIndex && item.id === adopted.id,
+  );
   if (!otherHasId) {
     const entry: SavedPlan = { id: adopted.id, week: adopted.week, name };
     const current = planned.library[namedIndex];
@@ -762,21 +922,30 @@ function saveNamedPlan(
     ) {
       return { ok: true, state, planId: adopted.id };
     }
-    const library = planned.library.map((item, index) => (index === namedIndex ? entry : item));
+    const library = planned.library.map((item, index) =>
+      index === namedIndex ? entry : item,
+    );
     return { ok: true, state: { ...planned, library }, planId: adopted.id };
   }
 
   const copyId = nextPlanId(planned);
   const entry: SavedPlan = { id: copyId, week: adopted.week, name };
-  const library = planned.library.map((item, index) => (index === namedIndex ? entry : item));
+  const library = planned.library.map((item, index) =>
+    index === namedIndex ? entry : item,
+  );
   return { ok: true, state: { ...planned, library }, planId: copyId };
 }
 
-export function loadPlan(state: AppState, input: { planId: PlanId; replace: boolean }): LoadPlanResult {
+export function loadPlan(
+  state: AppState,
+  input: { planId: PlanId; replace: boolean },
+): LoadPlanResult {
   const entry = state.library.find((item) => item.id === input.planId);
   if (!entry) return { ok: false, reason: "unknown_plan" };
   if (state.plan?.id === entry.id) return { ok: true, state };
-  const unsaved = state.plan !== null && !state.library.some((item) => item.id === state.plan?.id);
+  const unsaved =
+    state.plan !== null &&
+    !state.library.some((item) => item.id === state.plan?.id);
   if (unsaved && !input.replace) return { ok: false, reason: "unsaved_active" };
   return {
     ok: true,
@@ -794,22 +963,33 @@ export function renameSavedPlan(
   const cleaned = cleanName(input.name);
   if (!cleaned.ok) return { ok: false, reason: cleaned.reason };
   if (entry.name === cleaned.name) return { ok: true, state };
-  if (state.library.some((item) => item.name === cleaned.name)) return { ok: false, reason: "needs_overwrite" };
+  if (state.library.some((item) => item.name === cleaned.name))
+    return { ok: false, reason: "needs_overwrite" };
   const library = state.library.map((item, itemIndex) =>
     itemIndex === index ? { ...item, name: cleaned.name } : item,
   );
   return { ok: true, state: { ...state, library } };
 }
 
-export function removeSavedPlan(state: AppState, input: { planId: PlanId }): RemoveSavedPlanResult {
-  if (!state.library.some((item) => item.id === input.planId)) return { ok: false, reason: "unknown_plan" };
+export function removeSavedPlan(
+  state: AppState,
+  input: { planId: PlanId },
+): RemoveSavedPlanResult {
+  if (!state.library.some((item) => item.id === input.planId))
+    return { ok: false, reason: "unknown_plan" };
   return {
     ok: true,
-    state: { ...state, library: state.library.filter((item) => item.id !== input.planId) },
+    state: {
+      ...state,
+      library: state.library.filter((item) => item.id !== input.planId),
+    },
   };
 }
 
-export function addPhoto(state: AppState, input: { movementId: MovementId }): AddPhotoResult {
+export function addPhoto(
+  state: AppState,
+  input: { movementId: MovementId },
+): AddPhotoResult {
   const movement = state.movements.find((item) => item.id === input.movementId);
   if (!movement) return { ok: false, reason: "unknown_movement" };
   const photoId = nextPhotoId(state);
@@ -819,7 +999,9 @@ export function addPhoto(state: AppState, input: { movementId: MovementId }): Ad
     state: {
       ...state,
       movements: state.movements.map((item) =>
-        item.id === movement.id ? { ...item, photoIds: [...item.photoIds, photoId] } : item,
+        item.id === movement.id
+          ? { ...item, photoIds: [...item.photoIds, photoId] }
+          : item,
       ),
     },
   };
@@ -831,14 +1013,18 @@ export function removePhoto(
 ): RemovePhotoResult {
   const movement = state.movements.find((item) => item.id === input.movementId);
   if (!movement) return { ok: false, reason: "unknown_movement" };
-  if (!movement.photoIds.includes(input.photoId)) return { ok: false, reason: "unknown_photo" };
+  if (!movement.photoIds.includes(input.photoId))
+    return { ok: false, reason: "unknown_photo" };
   return {
     ok: true,
     state: {
       ...state,
       movements: state.movements.map((item) =>
         item.id === movement.id
-          ? { ...item, photoIds: item.photoIds.filter((id) => id !== input.photoId) }
+          ? {
+              ...item,
+              photoIds: item.photoIds.filter((id) => id !== input.photoId),
+            }
           : item,
       ),
     },
@@ -854,18 +1040,22 @@ export function movePhoto(
   const index = movement.photoIds.indexOf(input.photoId);
   if (index < 0) return { ok: false, reason: "unknown_photo" };
   const nextIndex = input.direction === "up" ? index - 1 : index + 1;
-  if (nextIndex < 0 || nextIndex >= movement.photoIds.length) return { ok: false, reason: "at_edge" };
+  if (nextIndex < 0 || nextIndex >= movement.photoIds.length)
+    return { ok: false, reason: "at_edge" };
   const photoIds = movement.photoIds.slice();
   const current = photoIds[index];
   const neighbor = photoIds[nextIndex];
-  if (current === undefined || neighbor === undefined) return { ok: false, reason: "unknown_photo" };
+  if (current === undefined || neighbor === undefined)
+    return { ok: false, reason: "unknown_photo" };
   photoIds[index] = neighbor;
   photoIds[nextIndex] = current;
   return {
     ok: true,
     state: {
       ...state,
-      movements: state.movements.map((item) => (item.id === movement.id ? { ...item, photoIds } : item)),
+      movements: state.movements.map((item) =>
+        item.id === movement.id ? { ...item, photoIds } : item,
+      ),
     },
   };
 }
@@ -878,7 +1068,7 @@ export function nextVisitId(visits: readonly Visit[]): VisitId {
     const value = Number(match[1]);
     if (value > max) max = value;
   }
-  const next = `visit_${max + 1}`;
+  const next = `visit_${String(max + 1)}`;
   if (!isVisitId(next)) throw new Error("visit");
   return next;
 }
@@ -907,7 +1097,7 @@ export function nextUserMovementId(movements: readonly Movement[]): MovementId {
     const value = Number(match[1]);
     if (value > max) max = value;
   }
-  const next = `user_${max + 1}`;
+  const next = `user_${String(max + 1)}`;
   if (!isMovementId(next)) throw new Error("movement");
   return next;
 }

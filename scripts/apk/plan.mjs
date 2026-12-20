@@ -46,7 +46,9 @@ export function loadPins(raw) {
   }
   const objectPathMax = pins.android.cmakeObjectPathMax;
   if (!Number.isInteger(objectPathMax) || objectPathMax < 128) {
-    throw new Error("android.cmakeObjectPathMax must be an integer of at least 128.");
+    throw new Error(
+      "android.cmakeObjectPathMax must be an integer of at least 128.",
+    );
   }
   return pins;
 }
@@ -69,8 +71,9 @@ export function nodeMeetsMinimum(text, minMajor) {
 
 export function parseJdkMajor(text) {
   const source = String(text);
-  const quoted = source.match(/(?:openjdk|java)?\s*version\s*"([^"]+)"/i)
-    || source.match(/JAVA_VERSION="([^"]+)"/);
+  const quoted =
+    source.match(/(?:openjdk|java)?\s*version\s*"([^"]+)"/i) ||
+    source.match(/JAVA_VERSION="([^"]+)"/);
   if (!quoted) return null;
   const parts = quoted[1].split(/[._+-]/).filter(Boolean);
   if (parts.length === 0 || !/^\d+$/.test(parts[0])) return null;
@@ -81,7 +84,9 @@ export function parseJdkMajor(text) {
 }
 
 export function parseAheadBehind(text) {
-  const match = String(text).trim().match(/^(\d+)\s+(\d+)$/);
+  const match = String(text)
+    .trim()
+    .match(/^(\d+)\s+(\d+)$/);
   if (!match) return null;
   return { ahead: Number(match[1]), behind: Number(match[2]) };
 }
@@ -91,7 +96,11 @@ function codeLines(text) {
     .split(/\r?\n/)
     .filter((line) => {
       const trimmed = line.trim();
-      return !trimmed.startsWith("//") && !trimmed.startsWith("#") && !trimmed.startsWith("*");
+      return (
+        !trimmed.startsWith("//") &&
+        !trimmed.startsWith("#") &&
+        !trimmed.startsWith("*")
+      );
     })
     .join("\n");
 }
@@ -113,7 +122,9 @@ export function ndkVersionsInAndroidFile(text) {
 
 export function ndkVersionInCatalog(text) {
   if (!text) return null;
-  const match = codeLines(text).match(/^\s*ndkVersion\s*=\s*"(\d+(?:\.\d+)+)"/m);
+  const match = codeLines(text).match(
+    /^\s*ndkVersion\s*=\s*"(\d+(?:\.\d+)+)"/m,
+  );
   return match ? match[1] : null;
 }
 
@@ -184,7 +195,10 @@ export function planAbi(args, { abiChoices, abiDefault }) {
   };
 }
 
-export function planNpmCi({ nodeModulesMtimeMs = null, lockfileMtimeMs = null } = {}) {
+export function planNpmCi({
+  nodeModulesMtimeMs = null,
+  lockfileMtimeMs = null,
+} = {}) {
   if (lockfileMtimeMs == null) {
     return { run: false, reason: null, error: "package-lock.json is missing." };
   }
@@ -209,9 +223,10 @@ export function planGitUpdate(facts) {
     if (facts.detached) {
       blocks.push(`detached HEAD at ${facts.head}`);
     }
-    const dirty = typeof facts.dirtyPorcelain === "string"
-      ? facts.dirtyPorcelain.replace(/\s+$/, "")
-      : "";
+    const dirty =
+      typeof facts.dirtyPorcelain === "string"
+        ? facts.dirtyPorcelain.replace(/\s+$/, "")
+        : "";
     if (dirty.trim()) {
       blocks.push(`working tree is dirty:\n${dirty}`);
     }
@@ -219,11 +234,11 @@ export function planGitUpdate(facts) {
       blocks.push(`branch ${facts.branch} has no upstream`);
     }
     if (
-      facts.upstream
-      && Number.isInteger(facts.ahead)
-      && Number.isInteger(facts.behind)
-      && facts.ahead > 0
-      && facts.behind > 0
+      facts.upstream &&
+      Number.isInteger(facts.ahead) &&
+      Number.isInteger(facts.behind) &&
+      facts.ahead > 0 &&
+      facts.behind > 0
     ) {
       blocks.push(
         `diverged from ${facts.upstream}: ahead ${facts.ahead}, behind ${facts.behind}`,
@@ -239,9 +254,10 @@ export function planGitUpdate(facts) {
     };
   }
   if (facts.behind === 0) {
-    const aheadNote = facts.ahead > 0
-      ? `${facts.branch} is ahead of ${facts.upstream} by ${facts.ahead} and not behind.`
-      : `${facts.branch} is up to date with ${facts.upstream}.`;
+    const aheadNote =
+      facts.ahead > 0
+        ? `${facts.branch} is ahead of ${facts.upstream} by ${facts.ahead} and not behind.`
+        : `${facts.branch} is up to date with ${facts.upstream}.`;
     return {
       mayPull: false,
       action: "up-to-date",
@@ -266,15 +282,30 @@ export function gitFetchArgs(upstream) {
   return ["fetch", upstream.slice(0, upstream.indexOf("/"))];
 }
 
-const BANNED_GIT_ARGS = ["reset", "clean", "checkout", "restore", "stash", "rebase", "commit"];
+const BANNED_GIT_ARGS = [
+  "reset",
+  "clean",
+  "checkout",
+  "restore",
+  "stash",
+  "rebase",
+  "commit",
+];
 
 export function assertSafeGitCommands(commands) {
   if (!Array.isArray(commands)) {
     throw new Error("Git update commands must be a list.");
   }
   for (const cmd of commands) {
-    if (!Array.isArray(cmd) || cmd.length === 0 || cmd[0] !== "merge" || !cmd.includes("--ff-only")) {
-      throw new Error(`Refusing git command: ${Array.isArray(cmd) ? cmd.join(" ") : cmd}`);
+    if (
+      !Array.isArray(cmd) ||
+      cmd.length === 0 ||
+      cmd[0] !== "merge" ||
+      !cmd.includes("--ff-only")
+    ) {
+      throw new Error(
+        `Refusing git command: ${Array.isArray(cmd) ? cmd.join(" ") : cmd}`,
+      );
     }
     for (const part of cmd) {
       if (BANNED_GIT_ARGS.includes(part)) {
@@ -305,7 +336,10 @@ function needsAlias(root, alias) {
 
 export function chooseSdk(roots, required, alias) {
   for (const root of roots) {
-    if (missingPackages(root, required).length === 0 && !needsAlias(root, alias)) {
+    if (
+      missingPackages(root, required).length === 0 &&
+      !needsAlias(root, alias)
+    ) {
       return {
         rootId: root.id,
         install: [],
@@ -326,7 +360,10 @@ export function chooseSdk(roots, required, alias) {
     };
   }
   const ranked = [...writable].sort((left, right) => {
-    return missingPackages(left, required).length - missingPackages(right, required).length;
+    return (
+      missingPackages(left, required).length -
+      missingPackages(right, required).length
+    );
   });
   const target = ranked[0];
   const install = missingPackages(target, required);
@@ -350,8 +387,15 @@ export function planToolchain(snapshot, requirements) {
     snapshot.jdk?.bundled,
     (tool) => tool.major === requirements.jdkMajor,
   );
-  const required = requiredSdkPackages(requirements.android, snapshot.ndkVersion);
-  const sdk = chooseSdk(snapshot.sdkRoots || [], required, requirements.android.platformAlias);
+  const required = requiredSdkPackages(
+    requirements.android,
+    snapshot.ndkVersion,
+  );
+  const sdk = chooseSdk(
+    snapshot.sdkRoots || [],
+    required,
+    requirements.android.platformAlias,
+  );
   const npm = planNpmCi(snapshot.npm || {});
   return { node, jdk, sdk, npm, requiredSdkPackages: required };
 }
@@ -397,7 +441,9 @@ export function quoteCmd(value) {
 }
 
 export function windowsBatchCommand(command, args) {
-  const line = [quoteCmd(command), ...args.map((arg) => quoteCmd(arg))].join(" ");
+  const line = [quoteCmd(command), ...args.map((arg) => quoteCmd(arg))].join(
+    " ",
+  );
   return `"${line}"`;
 }
 
@@ -413,7 +459,12 @@ function pathFor(file) {
   return String(file).includes("\\") ? path.win32 : path.posix;
 }
 
-export function sdkmanagerInvocation({ sdkmanager, javaExe, sdkRoot, extraArgs }) {
+export function sdkmanagerInvocation({
+  sdkmanager,
+  javaExe,
+  sdkRoot,
+  extraArgs,
+}) {
   const api = pathFor(sdkmanager);
   const appHome = api.dirname(api.dirname(sdkmanager));
   const classpath = api.join(appHome, "lib", "sdkmanager-classpath.jar");
@@ -546,7 +597,14 @@ export function nativeFixtures() {
 
 export function nativeObjectPaths(root, abi, fixture) {
   const checkout = normalizeWin(root);
-  const cxxParts = [checkout, ...fixture.cxx, ".cxx", CXX_VARIANT, CXX_HASH, abi];
+  const cxxParts = [
+    checkout,
+    ...fixture.cxx,
+    ".cxx",
+    CXX_VARIANT,
+    CXX_HASH,
+    abi,
+  ];
   if (fixture.autolink) cxxParts.push(`${fixture.autolink}_autolinked_build`);
   const cxx = winJoin(...cxxParts);
   const source = winJoin(checkout, ...fixture.source);
@@ -563,10 +621,19 @@ export function emittedNativeObject(plain, hashed, objectPathMax) {
   return plain;
 }
 
-export function nativeBuildReport(root, abi, objectPathMax, fixtures = NATIVE_FIXTURES) {
+export function nativeBuildReport(
+  root,
+  abi,
+  objectPathMax,
+  fixtures = NATIVE_FIXTURES,
+) {
   const rows = fixtures.map((fixture) => {
     const paths = nativeObjectPaths(root, abi, fixture);
-    const emitted = emittedNativeObject(paths.plain, paths.hashed, objectPathMax);
+    const emitted = emittedNativeObject(
+      paths.plain,
+      paths.hashed,
+      objectPathMax,
+    );
     return {
       id: paths.id,
       plain: paths.plain,
@@ -575,7 +642,9 @@ export function nativeBuildReport(root, abi, objectPathMax, fixtures = NATIVE_FI
       depLength: emitted.length + 2,
     };
   });
-  const longest = rows.reduce((best, row) => (row.depLength > best.depLength ? row : best));
+  const longest = rows.reduce((best, row) =>
+    row.depLength > best.depLength ? row : best,
+  );
   return {
     fits: rows.every((row) => row.depLength <= WINDOWS_PATH_LIMIT),
     longest,
@@ -589,16 +658,26 @@ export function shortBuildRoots(checkout) {
   return ["fa", "fb", "fc", "fd"].map((name) => `${root}\\${name}`);
 }
 
-export function fittingNativeRoots({ checkout, abi, objectPathMax, candidates, fixtures }) {
+export function fittingNativeRoots({
+  checkout,
+  abi,
+  objectPathMax,
+  candidates,
+  fixtures,
+}) {
   const extras = candidates || shortBuildRoots(checkout);
   const roots = [normalizeWin(checkout)];
   for (const candidate of extras) {
     const normalized = normalizeWin(candidate);
-    if (!roots.some((root) => root.toLowerCase() === normalized.toLowerCase())) {
+    if (
+      !roots.some((root) => root.toLowerCase() === normalized.toLowerCase())
+    ) {
       roots.push(normalized);
     }
   }
-  return roots.filter((root) => nativeBuildReport(root, abi, objectPathMax, fixtures).fits);
+  return roots.filter(
+    (root) => nativeBuildReport(root, abi, objectPathMax, fixtures).fits,
+  );
 }
 
 export function claimBuildRoot(checkout, roots, inspect) {
@@ -620,7 +699,12 @@ export function withDiskFilenames(fixtures, filesByPackage) {
       const parts = String(rel).split(/[\\/]/).filter(Boolean);
       const base = parts[parts.length - 1];
       if (!base || base.length <= best) continue;
-      if (!base.endsWith(".cpp") && !base.endsWith(".cc") && !base.endsWith(".cxx")) continue;
+      if (
+        !base.endsWith(".cpp") &&
+        !base.endsWith(".cc") &&
+        !base.endsWith(".cxx")
+      )
+        continue;
       best = base.length;
       source = ["node_modules", fixture.packageName, ...parts];
     }

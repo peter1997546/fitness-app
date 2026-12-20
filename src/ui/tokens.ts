@@ -83,7 +83,10 @@ export const typeRole = {
   caption: { fontSize: 13, fontWeight: "400", letterSpacing: 0 },
   control: { fontSize: 17, fontWeight: "600", letterSpacing: -0.4 },
   input: { fontSize: 22, fontWeight: "600", letterSpacing: -0.3 },
-} satisfies Record<"largeTitle" | "title" | "body" | "caption" | "control" | "input", TypeRoleStyle>;
+} satisfies Record<
+  "largeTitle" | "title" | "body" | "caption" | "control" | "input",
+  TypeRoleStyle
+>;
 
 export type TypeRoleName = keyof typeof typeRole;
 
@@ -96,7 +99,12 @@ export const layout = {
   line: 1,
   peerFlexBasis: "47%",
   flexMin: 0,
-} satisfies { minTouch: number; line: number; peerFlexBasis: "47%"; flexMin: number };
+} satisfies {
+  minTouch: number;
+  line: number;
+  peerFlexBasis: "47%";
+  flexMin: number;
+};
 
 export const shadow = {
   offsetX: 0,

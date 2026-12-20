@@ -14,7 +14,8 @@ export default function DayScreen() {
   const dayId = isDayId(rawDay) ? rawDay : null;
   const { program, state } = useTraining();
   const days = state.plan?.week.days ?? null;
-  const dayIndex = dayId && days ? days.findIndex((item) => item.id === dayId) : -1;
+  const dayIndex =
+    dayId && days ? days.findIndex((item) => item.id === dayId) : -1;
   const dayPlan = days && dayIndex >= 0 ? days[dayIndex] : null;
 
   if (!dayPlan || !dayId) {
@@ -36,7 +37,7 @@ export default function DayScreen() {
 
   return (
     <Screen back>
-      <Text role="largeTitle">{`第${dayIndex + 1}天\n${dayPlan.label}`}</Text>
+      <Text role="largeTitle">{`第${String(dayIndex + 1)}天\n${dayPlan.label}`}</Text>
       {gymName ? (
         <Text role="body" tone="secondary">
           這次在 {gymName}
@@ -49,16 +50,17 @@ export default function DayScreen() {
             <PeerCell key={block.id}>
               <Surface
                 testID={`category-${controlKey}`}
-                onPress={() =>
+                onPress={() => {
                   router.push({
                     pathname: "/log/[dayId]/[blockId]",
                     params: { dayId, blockId: block.id },
-                  })
-                }
+                  });
+                }}
               >
-                <Text role="title">{`第${index + 1}個\n${categoryLabel(program, { categoryId: found.id })}`}</Text>
+                <Text role="title">{`第${String(index + 1)}個\n${categoryLabel(program, { categoryId: found.id })}`}</Text>
                 <Text role="caption" tone="secondary">
-                  {block.sets} 組 · {formatReps(block.reps)} · {formatRir(found.rir)}
+                  {block.sets} 組 · {formatReps(block.reps)} ·{" "}
+                  {formatRir(found.rir)}
                 </Text>
                 <Text role="control" tone="accent">
                   選動作

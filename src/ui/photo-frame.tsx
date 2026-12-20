@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { Image } from "react-native";
 import { photoAspectRatio } from "./photo-aspect";
 
-export function PhotoFrame({ uri, onError }: { uri: string; onError?: () => void }) {
+export function PhotoFrame({
+  uri,
+  onError,
+}: {
+  uri: string;
+  onError?: () => void;
+}) {
   const [aspectRatio, setAspectRatio] = useState(1);
   useEffect(() => {
     let current = true;

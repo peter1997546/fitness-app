@@ -82,7 +82,9 @@ void test("movement detail can add and the library can rank gym members", async 
   await resetUnitEnv();
   const state = withLoggedSet();
   await seedState(state);
-  const movement = state.movements.find((item) => item.name === "高位下拉" && item.gymIds.length > 0);
+  const movement = state.movements.find(
+    (item) => item.name === "高位下拉" && item.gymIds.length > 0,
+  );
   if (!movement) throw new Error("movement");
   globalThis.__routeParams = { movementId: movement.id };
   const detail = await renderApp(createElement(MovementScreen));
@@ -93,7 +95,10 @@ void test("movement detail can add and the library can rank gym members", async 
   await seedState(state);
   globalThis.__routeParams = { movementId: movement.id };
   putFile("file://cache/pick.jpg", new Uint8Array([1, 2, 3]));
-  globalThis.__imagePicker = () => ({ canceled: false, assets: [{ uri: "file://cache/pick.jpg" }] });
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/pick.jpg" }],
+  });
   const withPhotoTree = await renderApp(createElement(MovementScreen));
   pressLabel(withPhotoTree, "加入照片");
   await flushUpdates();
@@ -108,7 +113,10 @@ void test("movement detail can add and the library can rank gym members", async 
   await flushUpdates();
   assert.deepEqual(routerCalls().at(-1), [
     "push",
-    { pathname: "/movements/[movementId]", params: { movementId: movement.id } },
+    {
+      pathname: "/movements/[movementId]",
+      params: { movementId: movement.id },
+    },
   ]);
 });
 
@@ -134,16 +142,27 @@ void test("ranked gym members can move and photos can be reordered or deleted", 
   const first = ranked.movements.find((item) => item.name === "高位下拉");
   const second = ranked.movements.find((item) => item.name === "窄握下拉");
   if (!first || !second) throw new Error("ranked");
-  const beforeFirst = textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
-  const down = library.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("rank-down-"))[0];
+  const beforeFirst =
+    textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
+  const down = library.root.findAll(
+    (node) =>
+      typeof node.props.testID === "string" &&
+      node.props.testID.startsWith("rank-down-"),
+  )[0];
   if (!down) throw new Error("rank down");
   press(library, String(down.props.testID));
-  const afterDownFirst = textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
+  const afterDownFirst =
+    textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
   assert.equal(afterDownFirst, !beforeFirst);
-  const up = library.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("rank-up-"))[0];
+  const up = library.root.findAll(
+    (node) =>
+      typeof node.props.testID === "string" &&
+      node.props.testID.startsWith("rank-up-"),
+  )[0];
   if (!up) throw new Error("rank up");
   press(library, String(up.props.testID));
-  const afterUpFirst = textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
+  const afterUpFirst =
+    textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
   assert.equal(afterUpFirst, beforeFirst);
 
   await resetUnitEnv();
@@ -160,7 +179,10 @@ void test("ranked gym members can move and photos can be reordered or deleted", 
   if (photosBefore < 2) throw new Error("photos");
   pressLabel(detail, "刪除");
   await flushUpdates();
-  assert.equal(detail.root.findAllByType("Image" as never).length, photosBefore - 1);
+  assert.equal(
+    detail.root.findAllByType("Image" as never).length,
+    photosBefore - 1,
+  );
   pressLabel(detail, "刪除");
   await flushUpdates();
   assert.equal(detail.root.findAllByType("Image" as never).length, 0);
@@ -287,15 +309,25 @@ void test("manual board edits days, reps, sets, order, and loads the six-day she
   assert.equal(textOf(tree).includes("推 A"), true);
   press(tree, "manual-day-pull_a");
   assert.equal(textOf(tree).includes("垂直拉"), true);
-  const low = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("rep-low-"))[0];
-  const high = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("rep-high-"))[0];
+  const low = tree.root.findAll(
+    (node) =>
+      typeof node.props.testID === "string" &&
+      node.props.testID.startsWith("rep-low-"),
+  )[0];
+  const high = tree.root.findAll(
+    (node) =>
+      typeof node.props.testID === "string" &&
+      node.props.testID.startsWith("rep-high-"),
+  )[0];
   if (!low || !high) throw new Error("reps");
   const blockId = String(low.props.testID).slice("rep-low-".length);
   changeText(tree, `rep-low-${blockId}`, "5");
   changeText(tree, `rep-high-${blockId}`, "8");
   assert.equal(byTestId(tree, `rep-low-${blockId}`).props.value, "5");
   assert.equal(byTestId(tree, `rep-high-${blockId}`).props.value, "8");
-  const sets = tree.root.findAll((node) => isManualSetsId(node.props.testID))[0];
+  const sets = tree.root.findAll((node) =>
+    isManualSetsId(node.props.testID),
+  )[0];
   if (!sets) throw new Error("sets");
   const setsId = String(sets.props.testID);
   assert.equal(byTestId(tree, setsId).props.children, "3 組");
@@ -304,16 +336,28 @@ void test("manual board edits days, reps, sets, order, and loads the six-day she
   pressLabel(tree, "少一組");
   assert.equal(byTestId(tree, setsId).props.children, "3 組");
   const orderBefore = manualSetOrder(tree);
-  const down = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-down-"))[0];
+  const down = tree.root.findAll(
+    (node) =>
+      typeof node.props.testID === "string" &&
+      node.props.testID.startsWith("manual-down-"),
+  )[0];
   if (!down) throw new Error("down");
   press(tree, String(down.props.testID));
   const orderAfterDown = manualSetOrder(tree);
   assert.notDeepEqual(orderAfterDown, orderBefore);
-  const up = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-up-"))[0];
+  const up = tree.root.findAll(
+    (node) =>
+      typeof node.props.testID === "string" &&
+      node.props.testID.startsWith("manual-up-"),
+  )[0];
   if (!up) throw new Error("up");
   press(tree, String(up.props.testID));
   assert.deepEqual(manualSetOrder(tree), orderBefore);
-  const remove = tree.root.findAll((node) => typeof node.props.testID === "string" && String(node.props.testID).startsWith("manual-remove-"))[0];
+  const remove = tree.root.findAll(
+    (node) =>
+      typeof node.props.testID === "string" &&
+      node.props.testID.startsWith("manual-remove-"),
+  )[0];
   if (!remove) throw new Error("remove");
   press(tree, String(remove.props.testID));
   assert.equal(manualSetOrder(tree).length, orderBefore.length - 1);
@@ -321,14 +365,22 @@ void test("manual board edits days, reps, sets, order, and loads the six-day she
   assert.equal(textOf(tree).includes("每週幾天"), true);
 });
 
-function isManualSetsId(testID: unknown): boolean {
-  return typeof testID === "string" && testID.startsWith("manual-sets-") && !testID.startsWith("manual-sets-down-") && !testID.startsWith("manual-sets-up-");
+function isManualSetsId(testID: unknown): testID is string {
+  return (
+    typeof testID === "string" &&
+    testID.startsWith("manual-sets-") &&
+    !testID.startsWith("manual-sets-down-") &&
+    !testID.startsWith("manual-sets-up-")
+  );
 }
 
 function manualSetOrder(tree: Awaited<ReturnType<typeof renderApp>>): string[] {
   const ids: string[] = [];
-  for (const node of tree.root.findAll((item) => isManualSetsId(item.props.testID))) {
-    const id = String(node.props.testID);
+  for (const node of tree.root.findAll((item) =>
+    isManualSetsId(item.props.testID),
+  )) {
+    if (!isManualSetsId(node.props.testID)) continue;
+    const id = node.props.testID;
     if (!ids.includes(id)) ids.push(id);
   }
   return ids;
@@ -359,15 +411,27 @@ void test("import reads a valid backup and reports a skipped photo", async () =>
     ranks: [],
     savedPrograms: [],
   };
-  putFile("file://cache/ok.zip", storedZip("manifest.json", new TextEncoder().encode(JSON.stringify(manifest))));
-  globalThis.__documentPicker = () => ({ canceled: false, assets: [{ uri: "file://cache/ok.zip" }] });
+  putFile(
+    "file://cache/ok.zip",
+    storedZip(
+      "manifest.json",
+      new TextEncoder().encode(JSON.stringify(manifest)),
+    ),
+  );
+  globalThis.__documentPicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/ok.zip" }],
+  });
   const tree = await renderApp(createElement(ImportRp));
   pressLabel(tree, "選擇備份");
   await flushUpdates();
   assert.equal(textOf(tree).includes("照片沒讀入：missing.jpg"), true);
   press(tree, "rp-import-notice-dismiss");
   await flushUpdates();
-  assert.equal(tree.root.findAllByProps({ testID: "rp-import-notice" }).length, 0);
+  assert.equal(
+    tree.root.findAllByProps({ testID: "rp-import-notice" }).length,
+    0,
+  );
 });
 
 void test("import stages a backup photo that includes bytes", async () => {
@@ -398,11 +462,17 @@ void test("import stages a backup photo that includes bytes", async () => {
   putFile(
     "file://cache/photo.zip",
     storedZipEntries([
-      { name: "manifest.json", data: new TextEncoder().encode(JSON.stringify(manifest)) },
+      {
+        name: "manifest.json",
+        data: new TextEncoder().encode(JSON.stringify(manifest)),
+      },
       { name: "photos/press.jpg", data: photo },
     ]),
   );
-  globalThis.__documentPicker = () => ({ canceled: false, assets: [{ uri: "file://cache/photo.zip" }] });
+  globalThis.__documentPicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/photo.zip" }],
+  });
   const tree = await renderApp(createElement(ImportRp));
   pressLabel(tree, "選擇備份");
   await flushUpdates();
@@ -426,7 +496,9 @@ function storedZip(name: string, data: Uint8Array): Uint8Array {
   return storedZipEntries([{ name, data }]);
 }
 
-function storedZipEntries(entries: readonly { name: string; data: Uint8Array }[]): Uint8Array {
+function storedZipEntries(
+  entries: readonly { name: string; data: Uint8Array }[],
+): Uint8Array {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;

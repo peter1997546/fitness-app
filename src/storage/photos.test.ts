@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { putFile, readFile, resetFileSystem } from "../../scripts/unit/mocks/expo-file-system.mjs";
+import {
+  putFile,
+  readFile,
+  resetFileSystem,
+} from "../../scripts/unit/mocks/expo-file-system.mjs";
 import { deletePhoto, photoUri, writePhoto } from "./photos";
 
 void test("photoUri points at the document photos folder", () => {
   resetFileSystem();
-  assert.equal(photoUri("photo_1" as never), "file://document/photos/photo_1.jpg");
+  assert.equal(
+    photoUri("photo_1" as never),
+    "file://document/photos/photo_1.jpg",
+  );
 });
 
 void test("writePhoto copies the source and deletePhoto removes it", async () => {

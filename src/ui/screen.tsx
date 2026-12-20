@@ -1,7 +1,17 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
-import { initialWindowMetrics, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
+import {
+  initialWindowMetrics,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { screenPadding } from "./screen-padding";
 import { layout, opacity, radius, space } from "./tokens";
 import { Text } from "./text";
@@ -93,7 +103,10 @@ export function Screen({
   return (
     <SafeAreaView style={fill} testID={testID} edges={FRAME_EDGES}>
       {avoidKeyboard ? (
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
           {body}
         </KeyboardAvoidingView>
       ) : (

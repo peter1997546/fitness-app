@@ -32,7 +32,9 @@ function fail(message) {
 
 function run(command, args, options) {
   const batch = process.platform === "win32" && /\.(bat|cmd)$/i.test(command);
-  const launch = batch ? windowsCmdLaunch(windowsBatchCommand(command, args)) : null;
+  const launch = batch
+    ? windowsCmdLaunch(windowsBatchCommand(command, args))
+    : null;
   const result = launch
     ? spawnSync(launch.file, launch.args, {
         ...options,
@@ -132,7 +134,8 @@ export function syncBuildTree(checkout, buildRoot) {
     const stat = fs.statSync(src);
     if (fs.existsSync(dest)) {
       const current = fs.statSync(dest);
-      if (current.size === stat.size && current.mtimeMs === stat.mtimeMs) continue;
+      if (current.size === stat.size && current.mtimeMs === stat.mtimeMs)
+        continue;
     }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(src, dest);
@@ -146,14 +149,26 @@ function inspectBuildRoot(dir, checkout) {
   const marker = path.join(dir, BUILD_MARKER);
   if (!fs.existsSync(marker)) return "other";
   const recorded = fs.readFileSync(marker, "utf8").trim();
-  return path.win32.normalize(recorded).toLowerCase() === path.win32.normalize(checkout).toLowerCase()
+  return path.win32.normalize(recorded).toLowerCase() ===
+    path.win32.normalize(checkout).toLowerCase()
     ? "ours"
     : "other";
 }
 
 function cppFiles(packageDir) {
   const found = [];
-  const skipped = new Set(["node_modules", "build", ".cxx", "lib", "example", "examples", "__tests__", "test", "tests", "docs"]);
+  const skipped = new Set([
+    "node_modules",
+    "build",
+    ".cxx",
+    "lib",
+    "example",
+    "examples",
+    "__tests__",
+    "test",
+    "tests",
+    "docs",
+  ]);
   function walk(dir) {
     if (!fs.existsSync(dir)) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -172,7 +187,11 @@ function cppFiles(packageDir) {
 function diskNativeFixtures(buildRoot) {
   const filesByPackage = {};
   for (const fixture of nativeFixtures()) {
-    const packageDir = path.join(buildRoot, "node_modules", fixture.packageName);
+    const packageDir = path.join(
+      buildRoot,
+      "node_modules",
+      fixture.packageName,
+    );
     if (!fs.existsSync(packageDir)) continue;
     filesByPackage[fixture.packageName] = cppFiles(packageDir);
   }
@@ -183,7 +202,11 @@ function readDeclaredNdk(root) {
   const androidFiles = [];
   walkAndroid(path.join(root, "android"), (file) => {
     const base = path.basename(file);
-    if (base.endsWith(".gradle") || base.endsWith(".gradle.kts") || base === "gradle.properties") {
+    if (
+      base.endsWith(".gradle") ||
+      base.endsWith(".gradle.kts") ||
+      base === "gradle.properties"
+    ) {
       androidFiles.push({ text: fs.readFileSync(file, "utf8") });
     }
   });
@@ -209,14 +232,23 @@ function chooseBuildRoot(checkout, abi, objectPathMax) {
       `Ninja cannot create the native object for ${report.longest.id} (${report.longest.depLength} characters).`,
     );
   }
-  const claimed = claimBuildRoot(checkout, fitting, (dir) => inspectBuildRoot(dir, checkout));
-  if (!claimed) fail("Every short build directory on this drive is already in use.");
-  if (path.win32.normalize(claimed).toLowerCase() === path.win32.normalize(checkout).toLowerCase()) {
+  const claimed = claimBuildRoot(checkout, fitting, (dir) =>
+    inspectBuildRoot(dir, checkout),
+  );
+  if (!claimed)
+    fail("Every short build directory on this drive is already in use.");
+  if (
+    path.win32.normalize(claimed).toLowerCase() ===
+    path.win32.normalize(checkout).toLowerCase()
+  ) {
     return checkout;
   }
   console.log(`The checkout is too long for Ninja. Building in ${claimed}.`);
   if (!fs.existsSync(claimed)) fs.mkdirSync(claimed, { recursive: true });
-  fs.writeFileSync(path.join(claimed, BUILD_MARKER), `${path.resolve(checkout)}\n`);
+  fs.writeFileSync(
+    path.join(claimed, BUILD_MARKER),
+    `${path.resolve(checkout)}\n`,
+  );
   syncBuildTree(checkout, claimed);
   return claimed;
 }
@@ -229,7 +261,11 @@ async function main() {
   const abiPlan = planAbi(process.argv.slice(2), pins);
   if (!abiPlan.ok) fail(abiPlan.message);
   const checkout = repoRoot;
-  const buildRoot = chooseBuildRoot(checkout, abiPlan.abi, pins.android.cmakeObjectPathMax);
+  const buildRoot = chooseBuildRoot(
+    checkout,
+    abiPlan.abi,
+    pins.android.cmakeObjectPathMax,
+  );
   console.log(`Building a release APK for ${abiPlan.abi}.`);
   console.log(`The APK will be copied to ${pins.apkRelativePath}.`);
 
@@ -268,16 +304,21 @@ async function main() {
   }
 
   const expoCli = path.join(buildRoot, "node_modules", "expo", "bin", "cli");
-  if (!fs.existsSync(expoCli)) fail("expo is not installed. npm ci did not create node_modules/expo.");
+  if (!fs.existsSync(expoCli))
+    fail("expo is not installed. npm ci did not create node_modules/expo.");
   const preserved = snapshotFiles([
     path.join(buildRoot, "package.json"),
     path.join(buildRoot, "package-lock.json"),
   ]);
-  run(process.execPath, [expoCli, "prebuild", "--platform", "android", "--clean", "--no-install"], {
-    cwd: buildRoot,
-    env: { ...env, CI: "1", EXPO_NO_TELEMETRY: "1" },
-    stdio: "inherit",
-  });
+  run(
+    process.execPath,
+    [expoCli, "prebuild", "--platform", "android", "--clean", "--no-install"],
+    {
+      cwd: buildRoot,
+      env: { ...env, CI: "1", EXPO_NO_TELEMETRY: "1" },
+      stdio: "inherit",
+    },
+  );
   restoreFiles(preserved);
 
   const declared = readDeclaredNdk(buildRoot);
@@ -301,7 +342,15 @@ async function main() {
     stdio: "inherit",
   });
 
-  const releaseDir = path.join(buildRoot, "android", "app", "build", "outputs", "apk", "release");
+  const releaseDir = path.join(
+    buildRoot,
+    "android",
+    "app",
+    "build",
+    "outputs",
+    "apk",
+    "release",
+  );
   if (!fs.existsSync(releaseDir)) fail(`Gradle did not write ${releaseDir}.`);
   const chosen = chooseReleaseApk(fs.readdirSync(releaseDir));
   if (!chosen) fail(`No single release APK was found in ${releaseDir}.`);
@@ -311,8 +360,9 @@ async function main() {
   console.log(`Wrote ${dest}.`);
 }
 
-const calledDirectly = process.argv[1]
-  && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const calledDirectly =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (calledDirectly) {
   main().catch((error) => {
     console.error(error && error.message ? error.message : error);

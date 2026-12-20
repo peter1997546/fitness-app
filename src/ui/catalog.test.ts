@@ -1,27 +1,51 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
-import { isCategoryId, isMuscleId, loadProgram, type Category, type CategoryId, type MuscleId } from "../domain/program";
-import { catalogRegions, categoriesIn, regionIdForCategory, regionLabel, retreatCatalog, type CatalogStep } from "./catalog";
+import {
+  isCategoryId,
+  isMuscleId,
+  loadProgram,
+  type Category,
+  type CategoryId,
+  type MuscleId,
+} from "../domain/program";
+import {
+  catalogRegions,
+  categoriesIn,
+  regionIdForCategory,
+  regionLabel,
+  retreatCatalog,
+  type CatalogStep,
+} from "./catalog";
 
 const program = loadProgram(programSource);
 
 void test("every variant sits in its muscle", () => {
   const regions = catalogRegions(program);
   assert.deepEqual(
-    regions.map((region) => [region.label, region.categories.map((item) => item.label)]),
+    regions.map((region) => [
+      region.label,
+      region.categories.map((item) => item.label),
+    ]),
     program.muscles.map((muscle) => [
       muscle.label,
-      program.categories.filter((item) => item.muscleId === muscle.id).map((item) => item.label),
+      program.categories
+        .filter((item) => item.muscleId === muscle.id)
+        .map((item) => item.label),
     ]),
   );
-  const seen = new Set(regions.flatMap((region) => region.categories.map((item) => item.id)));
+  const seen = new Set(
+    regions.flatMap((region) => region.categories.map((item) => item.id)),
+  );
   assert.equal(seen.size, program.categories.length);
 });
 
 void test("an unknown variant appears under 其他 and retreats compose, detail, category, region", () => {
   const extra = variant("extra_move", "missing_muscle", "額外");
-  const source = { muscles: program.muscles, categories: [extra, ...program.categories] };
+  const source = {
+    muscles: program.muscles,
+    categories: [extra, ...program.categories],
+  };
   const regions = catalogRegions(source);
   const other = regions.find((region) => region.id === "other");
   assert.ok(other);
@@ -47,20 +71,41 @@ void test("an unknown variant appears under 其他 and retreats compose, detail,
 
 void test("retreat from compose returns that variant, then its muscle", () => {
   const row = mustCategory("mid_back_row");
-  assert.deepEqual(retreatCatalog({ kind: "compose", categoryId: row }, program), {
-    kind: "detail",
-    categoryId: row,
-  });
-  assert.deepEqual(retreatCatalog({ kind: "detail", categoryId: row }, program), {
-    kind: "category",
-    regionId: "mid_back",
-  });
-  assert.equal(regionIdForCategory(program, mustCategory("glute_isolation")), "glutes");
+  assert.deepEqual(
+    retreatCatalog({ kind: "compose", categoryId: row }, program),
+    {
+      kind: "detail",
+      categoryId: row,
+    },
+  );
+  assert.deepEqual(
+    retreatCatalog({ kind: "detail", categoryId: row }, program),
+    {
+      kind: "category",
+      regionId: "mid_back",
+    },
+  );
+  assert.equal(
+    regionIdForCategory(program, mustCategory("glute_isolation")),
+    "glutes",
+  );
   assert.equal(regionLabel(program, mustMuscle("chest")), "胸");
   assert.equal(regionLabel(program, "other"), "其他");
-  assert.equal(regionIdForCategory(program, mustCategory("missing_category")), "other");
-  assert.deepEqual(categoriesIn(program, "missing_region" as typeof program.muscles[0]["id"]), []);
-  const emptyMuscle = { muscles: program.muscles, categories: program.categories.filter((item) => item.muscleId !== "chest") };
+  assert.equal(
+    regionIdForCategory(program, mustCategory("missing_category")),
+    "other",
+  );
+  assert.deepEqual(
+    categoriesIn(
+      program,
+      "missing_region" as (typeof program.muscles)[0]["id"],
+    ),
+    [],
+  );
+  const emptyMuscle = {
+    muscles: program.muscles,
+    categories: program.categories.filter((item) => item.muscleId !== "chest"),
+  };
   assert.equal(
     catalogRegions(emptyMuscle).some((region) => region.id === "chest"),
     false,

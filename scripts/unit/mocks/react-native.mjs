@@ -3,8 +3,10 @@ import { createElement, forwardRef } from "react";
 function host(name) {
   const Comp = forwardRef(function MockHost(props, ref) {
     const { children, style, ...rest } = props;
-    const resolved = typeof style === "function" ? style({ pressed: false }) : style;
-    const kids = typeof children === "function" ? children({ pressed: false }) : children;
+    const resolved =
+      typeof style === "function" ? style({ pressed: false }) : style;
+    const kids =
+      typeof children === "function" ? children({ pressed: false }) : children;
     return createElement(name, { ...rest, style: resolved, ref }, kids);
   });
   Comp.displayName = name;

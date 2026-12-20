@@ -11,7 +11,7 @@ npm ci
 npm run web
 ```
 
-`npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm run lint` runs ESLint. `npm run typecheck` runs TypeScript.
+`npm run ios` opens the iOS simulator. `npm run android` opens the Android emulator. Both need a local SDK. `npm run lint` runs ESLint. `npm run typecheck` runs TypeScript. `npm run format` writes Prettier. `npm run check:format` checks Prettier. `npm run check:app-json` checks Expo `name` and `slug`.
 
 ## Build an APK from Windows cmd
 
@@ -53,7 +53,7 @@ The command reads `.editorconfig` and checks the contributor files, the editor d
 CI has five jobs.
 
 - `hygiene` runs that command, `python3 scripts/check-program-docs.py`, `python3 scripts/emit-program.py --check`, and `bash scripts/run-actionlint.sh`.
-- `mobile` runs `node --test scripts/apk/*.test.mjs`, `npm test`, `npm run lint`, `npm run test:lint`, `npm run check:unit-coverage`, `npm run verify:training-save`, `npm run test:coverage`, `npm run check:coverage`, `npm run test:branch-coverage`, `npm run check:branch-coverage`, `npm run test:line-coverage`, `npm run check:line-coverage`, `npm run typecheck`, `npm run check:ui`, and `npm run test:uiux`.
+- `mobile` runs `node --test scripts/apk/*.test.mjs`, `npm ci`, `npm run check:format`, `npm run check:app-json`, `npm run test:app-json`, `npm test`, `npm run lint`, `npm run test:lint`, `npm run check:unit-coverage`, `npm run verify:training-save`, `npm run test:coverage`, `npm run check:coverage`, `npm run test:branch-coverage`, `npm run check:branch-coverage`, `npm run test:line-coverage`, `npm run check:line-coverage`, `npm run typecheck`, `npm run check:ui`, and `npm run test:uiux`.
 - `audit` runs `npm audit --audit-level=info` for the root lockfile and for `.cursor/skills/verify-fitness-app/scripts`.
 - `client` runs `bash scripts/check-dock-clearance.sh` and `npm run check:uiux`.
 - `boot` runs `bash scripts/check-cloud-agent-boot.test.sh`, `bash scripts/check-cloud-agent-build-handoff.test.sh`, and `bash scripts/check-cloud-agent-boot.sh`.
@@ -70,7 +70,9 @@ CI has five jobs.
 | `src/data/program.ts` | Movement list generated from `docs/program-design/taxonomy.yaml`. |
 | `scripts/emit-program.py` | Writes `src/data/program.ts` from the taxonomy. |
 | `package.json` | App dependencies and scripts. |
-| `eslint.config.mjs` | ESLint rules for `src`, `scripts`, and `plugins`. |
+| `eslint.config.mjs` | ESLint rules for `src`, `scripts`, `plugins`, and the verify driver. |
+| `prettier.config.mjs` | Prettier defaults that match `.editorconfig`. |
+| `scripts/check-app-json.mjs` | Checks that `app.json` has Expo `name` and `slug`. |
 | `update.cmd` | Fast-forward this clone from Windows cmd. |
 | `build-apk.cmd` | Build a release APK from Windows cmd. |
 | `scripts/apk/` | APK plan, tests, and the Windows toolchain bootstrap. |

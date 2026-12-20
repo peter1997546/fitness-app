@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const gatesPath = path.join(scriptDir, "branch-coverage-gates.json");
-export const baselinePath = path.join(scriptDir, "branch-coverage-baseline.json");
+export const baselinePath = path.join(
+  scriptDir,
+  "branch-coverage-baseline.json",
+);
 
 export function loadGates(filePath = gatesPath) {
   const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));

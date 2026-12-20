@@ -1,9 +1,13 @@
 import { createElement } from "react";
 
-export const initialWindowMetrics = { insets: { top: 0, right: 0, bottom: 0, left: 0 } };
+export const initialWindowMetrics = {
+  insets: { top: 0, right: 0, bottom: 0, left: 0 },
+};
 
 export function useSafeAreaInsets() {
-  return globalThis.__safeAreaInsets ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  return (
+    globalThis.__safeAreaInsets ?? { top: 0, right: 0, bottom: 0, left: 0 }
+  );
 }
 
 export function SafeAreaView(props) {

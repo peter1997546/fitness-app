@@ -36,7 +36,10 @@ import Plans from "./app/plans";
 void test("root layout mounts the stack", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(RootLayout));
-  assert.equal(tree.root.findAllByType("GestureHandlerRootView" as never).length, 1);
+  assert.equal(
+    tree.root.findAllByType("GestureHandlerRootView" as never).length,
+    1,
+  );
   assert.equal(tree.root.findAllByType("SafeAreaProvider" as never).length, 1);
   assert.equal(tree.root.findAllByType("Stack" as never).length, 1);
 });
@@ -118,7 +121,10 @@ void test("gyms screen adds, selects, and opens a gym", async () => {
   assert.equal(textOf(tree).includes("不限健身房"), false);
   pressLabel(tree, "北館");
   await flushUpdates();
-  assert.deepEqual(routerCalls().at(-1), ["push", { pathname: "/gyms/[gymId]", params: { gymId: "gym_1" } }]);
+  assert.deepEqual(routerCalls().at(-1), [
+    "push",
+    { pathname: "/gyms/[gymId]", params: { gymId: "gym_1" } },
+  ]);
 });
 
 void test("gym detail renames, ranks, and deletes", async () => {
@@ -270,15 +276,24 @@ void test("import screen reports a cancelled pick and a bad file", async () => {
   await flushUpdates();
   assert.equal(textOf(tree).includes("讀不到這個檔案"), true);
   press(tree, "rp-import-notice-dismiss");
-  assert.equal(tree.root.findAllByProps({ testID: "rp-import-notice" }).length, 0);
+  assert.equal(
+    tree.root.findAllByProps({ testID: "rp-import-notice" }).length,
+    0,
+  );
   const zip = storedZip("manifest.json", new TextEncoder().encode("{"));
   putFile("file://cache/bad.zip", zip);
-  globalThis.__documentPicker = () => ({ canceled: false, assets: [{ uri: "file://cache/bad.zip" }] });
+  globalThis.__documentPicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/bad.zip" }],
+  });
   pressLabel(tree, "選擇備份");
   await flushUpdates();
   assert.equal(textOf(tree).includes("這不是 RP 備份"), true);
   press(tree, "rp-import-notice-dismiss");
-  assert.equal(tree.root.findAllByProps({ testID: "rp-import-notice" }).length, 0);
+  assert.equal(
+    tree.root.findAllByProps({ testID: "rp-import-notice" }).length,
+    0,
+  );
   assert.equal(textOf(tree).includes("知道了"), false);
 });
 

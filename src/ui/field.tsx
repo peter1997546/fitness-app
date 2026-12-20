@@ -17,7 +17,9 @@ export function Field(props: TextInputProps) {
         backgroundColor: theme.color.surface,
         color: theme.color.text,
         ...typeRole.input,
-        ...(Platform.OS === "web" ? { fontFamily: `${fontFamily.cjk}, System` } : {}),
+        ...(Platform.OS === "web"
+          ? { fontFamily: `${fontFamily.cjk}, System` }
+          : {}),
       }}
     />
   );

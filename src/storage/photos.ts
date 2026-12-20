@@ -9,7 +9,10 @@ export function photoUri(photoId: PhotoId): string {
   return photoFile(photoId).uri;
 }
 
-export async function writePhoto(photoId: PhotoId, sourceUri: string): Promise<void> {
+export async function writePhoto(
+  photoId: PhotoId,
+  sourceUri: string,
+): Promise<void> {
   const folder = new Directory(Paths.document, "photos");
   if (!folder.exists) folder.create();
   await new File(sourceUri).copy(photoFile(photoId), { overwrite: true });

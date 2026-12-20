@@ -11,7 +11,10 @@ const mocks = {
   "expo-image-picker": new URL("expo-image-picker.mjs", root).href,
   "expo-status-bar": new URL("expo-status-bar.mjs", root).href,
   "expo-splash-screen": new URL("expo-splash-screen.mjs", root).href,
-  "@react-native-async-storage/async-storage": new URL("async-storage.mjs", root).href,
+  "@react-native-async-storage/async-storage": new URL(
+    "async-storage.mjs",
+    root,
+  ).href,
 };
 
 registerHooks({

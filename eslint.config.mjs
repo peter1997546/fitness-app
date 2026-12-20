@@ -5,12 +5,24 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/node_modules/**", "**/.expo/**", "**/dist/**", "**/.cursor/**", "scripts/fixtures/**"],
+    ignores: [
+      "**/node_modules/**",
+      "**/.expo/**",
+      "**/dist/**",
+      "scripts/fixtures/**",
+      ".cursor/agents/**",
+      ".cursor/cloud-agent/**",
+      ".cursor/docs/**",
+      ".cursor/hooks/**",
+      ".cursor/rules/**",
+      ".cursor/skills/!(verify-fitness-app)/**",
+      ".cursor/skills/verify-fitness-app/!(scripts)/**",
+    ],
   },
   js.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
-    extends: [tseslint.configs.recommendedTypeChecked],
+    extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -38,6 +50,16 @@ export default tseslint.config(
     languageOptions: {
       sourceType: "commonjs",
       globals: globals.node,
+    },
+  },
+  {
+    files: [
+      "scripts/unit/render.ts",
+      "src/state/training.test.tsx",
+      "src/ui/widgets.test.tsx",
+    ],
+    rules: {
+      "@typescript-eslint/no-deprecated": "off",
     },
   },
 );

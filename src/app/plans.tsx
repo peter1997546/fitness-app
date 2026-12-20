@@ -18,7 +18,10 @@ export default function Plans() {
   const [deleting, setDeleting] = useState(false);
   const [confirmLoad, setConfirmLoad] = useState(false);
 
-  const selected = step.kind === "one" ? (state.library.find((item) => item.id === step.planId) ?? null) : null;
+  const selected =
+    step.kind === "one"
+      ? (state.library.find((item) => item.id === step.planId) ?? null)
+      : null;
 
   function onLoad(planId: PlanId, replace: boolean) {
     const result = loadPlan({ planId, replace });
@@ -33,7 +36,8 @@ export default function Plans() {
     const result = renameSavedPlan({ planId, name: renameValue });
     if (!result.ok) {
       if (result.reason === "empty_name") setRenameMessage("請輸入課表名稱");
-      else if (result.reason === "needs_overwrite") setRenameMessage("已有同名課表");
+      else if (result.reason === "needs_overwrite")
+        setRenameMessage("已有同名課表");
       return;
     }
     setRenaming(false);
@@ -55,13 +59,19 @@ export default function Plans() {
         <Text role="body" tone="secondary">
           載入會換成這一份。其他已存課表還在。
         </Text>
-        {state.library.length === 0 ? <Text role="body">還沒有已存課表</Text> : null}
+        {state.library.length === 0 ? (
+          <Text role="body">還沒有已存課表</Text>
+        ) : null}
         <PeerRow>
           {state.library.map((entry) => {
             const active = state.plan?.id === entry.id;
             return (
               <PeerCell key={entry.id}>
-                <Surface onPress={() => openPlan(entry.id)}>
+                <Surface
+                  onPress={() => {
+                    openPlan(entry.id);
+                  }}
+                >
                   <Text role="title">{entry.name}</Text>
                   <Text role="caption" tone="secondary">
                     {entry.week.dayCount} 天
@@ -84,7 +94,12 @@ export default function Plans() {
   const active = state.plan?.id === entry.id;
 
   return (
-    <Screen back={() => setStep({ kind: "list" })} avoidKeyboard>
+    <Screen
+      back={() => {
+        setStep({ kind: "list" });
+      }}
+      avoidKeyboard
+    >
       <Text role="largeTitle">{entry.name}</Text>
       <Text role="caption" tone="secondary">
         {entry.week.dayCount} 天
@@ -94,12 +109,29 @@ export default function Plans() {
           使用中
         </Text>
       ) : null}
-      {!active && !confirmLoad ? <PrimaryButton label="載入" onPress={() => onLoad(entry.id, false)} /> : null}
+      {!active && !confirmLoad ? (
+        <PrimaryButton
+          label="載入"
+          onPress={() => {
+            onLoad(entry.id, false);
+          }}
+        />
+      ) : null}
       {!active && confirmLoad ? (
         <>
           <Text role="body">目前這份還沒存</Text>
-          <PrimaryButton label="仍要載入" onPress={() => onLoad(entry.id, true)} />
-          <BorderButton label="取消" onPress={() => setConfirmLoad(false)} />
+          <PrimaryButton
+            label="仍要載入"
+            onPress={() => {
+              onLoad(entry.id, true);
+            }}
+          />
+          <BorderButton
+            label="取消"
+            onPress={() => {
+              setConfirmLoad(false);
+            }}
+          />
         </>
       ) : null}
       {renaming ? null : (
@@ -121,16 +153,28 @@ export default function Plans() {
               setRenameValue(value);
               setRenameMessage(null);
             }}
-            onSubmitEditing={() => submitRename(entry.id)}
+            onSubmitEditing={() => {
+              submitRename(entry.id);
+            }}
             placeholder="請輸入課表名稱"
           />
           {renameMessage ? <Text role="body">{renameMessage}</Text> : null}
           <PeerRow>
             <PeerCell>
-              <PrimaryButton label="完成" onPress={() => submitRename(entry.id)} />
+              <PrimaryButton
+                label="完成"
+                onPress={() => {
+                  submitRename(entry.id);
+                }}
+              />
             </PeerCell>
             <PeerCell>
-              <BorderButton label="取消" onPress={() => setRenaming(false)} />
+              <BorderButton
+                label="取消"
+                onPress={() => {
+                  setRenaming(false);
+                }}
+              />
             </PeerCell>
           </PeerRow>
         </>
@@ -155,7 +199,12 @@ export default function Plans() {
               setStep({ kind: "list" });
             }}
           />
-          <BorderButton label="取消" onPress={() => setDeleting(false)} />
+          <BorderButton
+            label="取消"
+            onPress={() => {
+              setDeleting(false);
+            }}
+          />
         </>
       ) : null}
     </Screen>

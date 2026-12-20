@@ -23,7 +23,8 @@ type RowStackProps = StackBase & {
 type StackProps = ColumnStackProps | RowStackProps;
 
 export function Stack(props: StackProps) {
-  const alignItems = props.direction === "row" ? "stretch" : (props.align ?? "stretch");
+  const alignItems =
+    props.direction === "row" ? "stretch" : (props.align ?? "stretch");
   return (
     <View
       testID={props.testID}

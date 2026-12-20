@@ -17,7 +17,14 @@ function printReport(report, baseline) {
   const before = baseline ? baseline.functions : null;
   const delta = before === null ? "baseline" : report.functions - before;
   console.log(
-    ["all", report.covered, report.total, report.functions, before ?? "-", delta].join("\t"),
+    [
+      "all",
+      report.covered,
+      report.total,
+      report.functions,
+      before ?? "-",
+      delta,
+    ].join("\t"),
   );
 }
 
@@ -31,7 +38,9 @@ function main(argv) {
     return;
   }
   if (!fs.existsSync(baselinePath)) {
-    throw new Error(`Missing ${baselinePath}. Run node scripts/check-coverage.mjs --write-baseline`);
+    throw new Error(
+      `Missing ${baselinePath}. Run node scripts/check-coverage.mjs --write-baseline`,
+    );
   }
   const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
   printReport(report, baseline);
@@ -43,7 +52,9 @@ function main(argv) {
   console.log("check:coverage gates pass");
 }
 
-const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invoked =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
   try {
     main(process.argv.slice(2));

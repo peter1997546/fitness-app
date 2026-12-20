@@ -4,7 +4,15 @@ import { programSource } from "../data/program";
 import { addGym } from "./gym";
 import { placedWeek } from "./placed-week";
 import { addCategory, emptyBoard } from "./placement";
-import { isBlockId, isVisitId, loadProgram, type BlockId, type Day, type DayCount, type VisitId } from "./program";
+import {
+  isBlockId,
+  isVisitId,
+  loadProgram,
+  type BlockId,
+  type Day,
+  type DayCount,
+  type VisitId,
+} from "./program";
 import {
   addMovement,
   adoptPlan,
@@ -38,12 +46,17 @@ function planFor(dayCount: DayCount, sets = 3): PlanBody {
 }
 
 function dayLabeled(dayCount: DayCount, label: string): Day {
-  const found = planFor(dayCount).week.days.find((item) => item.label === label);
+  const found = planFor(dayCount).week.days.find(
+    (item) => item.label === label,
+  );
   if (!found) throw new Error(label);
   return found;
 }
 
-function mustOpen(result: OpenVisitResult): { state: AppState; visitId: VisitId } {
+function mustOpen(result: OpenVisitResult): {
+  state: AppState;
+  visitId: VisitId;
+} {
   if (!result.ok) throw new Error(result.reason);
   return result;
 }
@@ -77,7 +90,13 @@ function loggedUpper(state: AppState): AppState {
     blockId: block.id,
     movementId: lat.id,
   });
-  return editSet(chosen, { visitId: opened.visitId, blockId: block.id, index: 0, weight: "80", reps: "8" });
+  return editSet(chosen, {
+    visitId: opened.visitId,
+    blockId: block.id,
+    index: 0,
+    weight: "80",
+    reps: "8",
+  });
 }
 
 function jsonOf(state: AppState): Record<string, unknown> {
@@ -110,7 +129,9 @@ void test("parseSnapshot(null) is the initial state with no plan", () => {
 
 void test("a valid snapshot round-trips", () => {
   const category = program.categories[0];
-  const unused = initialState(program).movements.find((item) => item.name === "引體向上");
+  const unused = initialState(program).movements.find(
+    (item) => item.name === "引體向上",
+  );
   if (!category || !unused) throw new Error("catalog");
   const added = addMovement(program, initialState(program), {
     categoryId: category.id,
@@ -132,12 +153,16 @@ void test("a slot row list of the wrong length is repaired", () => {
   firstSlot(short).rows = [{ weight: "11", reps: "4" }];
   const padded = parseSnapshot(short, program).visits[0]?.slots[0];
   assert.equal(padded?.rows.length, sets);
-  assert.deepEqual(padded?.rows[0], { weight: "11", reps: "4" });
-  assert.ok(padded?.rows.slice(1).every((row) => row.weight === "" && row.reps === ""));
+  assert.deepEqual(padded.rows[0], { weight: "11", reps: "4" });
+  assert.ok(
+    padded.rows.slice(1).every((row) => row.weight === "" && row.reps === ""),
+  );
 
   const weights = ["11", "10", "9", "8", "7", "6", "5", "4", "3", "2"];
   const long = jsonOf(loggedUpper(initialState(program)));
-  firstSlot(long).rows = weights.slice(0, sets + 1).map((weight) => ({ weight, reps: "4" }));
+  firstSlot(long).rows = weights
+    .slice(0, sets + 1)
+    .map((weight) => ({ weight, reps: "4" }));
   const trimmed = parseSnapshot(long, program).visits[0]?.slots[0];
   assert.deepEqual(
     trimmed?.rows.map((row) => row.weight),
@@ -156,19 +181,21 @@ void test("a missing movement or the wrong category clears the rows", () => {
   ];
   const cleared = parseSnapshot(raw, program).visits[0]?.slots[0];
   assert.equal(cleared?.movementId, null);
-  assert.deepEqual(cleared?.rows, [
+  assert.deepEqual(cleared.rows, [
     { weight: "", reps: "" },
     { weight: "", reps: "" },
     { weight: "", reps: "" },
   ]);
 
   const mismatched = jsonOf(loggedUpper(initialState(program)));
-  const curl = initialState(program).movements.find((item) => item.name === "啞鈴彎舉");
+  const curl = initialState(program).movements.find(
+    (item) => item.name === "啞鈴彎舉",
+  );
   if (!curl) throw new Error("curl");
   firstSlot(mismatched).movementId = curl.id;
   const reset = parseSnapshot(mismatched, program).visits[0]?.slots[0];
   assert.equal(reset?.movementId, null);
-  assert.deepEqual(reset?.rows[0], { weight: "", reps: "" });
+  assert.deepEqual(reset.rows[0], { weight: "", reps: "" });
 });
 
 void test("unknown slots are dropped and missing slots come back empty", () => {
@@ -178,26 +205,42 @@ void test("unknown slots are dropped and missing slots come back empty", () => {
   const visit = raw.visits[0];
   if (!isRecord(visit) || !isUnknownList(visit.slots)) throw new Error("slots");
   const removed = visit.slots.pop();
-  if (!isRecord(removed) || typeof removed.categoryId !== "string") throw new Error("removed");
-  visit.slots.push({ categoryId: "not_a_real_slot", movementId: null, rows: [] });
+  if (!isRecord(removed) || typeof removed.categoryId !== "string")
+    throw new Error("removed");
+  visit.slots.push({
+    categoryId: "not_a_real_slot",
+    movementId: null,
+    rows: [],
+  });
   const parsed = parseSnapshot(raw, program).visits[0];
   assert.equal(parsed?.slots.length, upper.blocks.length);
-  const restored = parsed?.slots.find((item) => item.categoryId === removed.categoryId);
+  const restored = parsed.slots.find(
+    (item) => item.categoryId === removed.categoryId,
+  );
   assert.equal(restored?.movementId, null);
-  assert.equal(restored?.rows.every((row) => row.weight === "" && row.reps === ""), true);
   assert.equal(
-    parsed?.slots.some((item) => item.categoryId === "not_a_real_slot"),
+    restored.rows.every((row) => row.weight === "" && row.reps === ""),
+    true,
+  );
+  assert.equal(
+    parsed.slots.some((item) => item.categoryId === "not_a_real_slot"),
     false,
   );
 });
 
 void test("a bad visit date is dropped and a bad movement is dropped", () => {
   const raw = jsonOf(loggedUpper(initialState(program)));
-  if (!isUnknownList(raw.visits) || !isUnknownList(raw.movements)) throw new Error("snapshot");
+  if (!isUnknownList(raw.visits) || !isUnknownList(raw.movements))
+    throw new Error("snapshot");
   const visit = raw.visits[0];
   if (!isRecord(visit)) throw new Error("visit");
   visit.trainingDate = "2026-02-29";
-  raw.movements.push({ id: "bad_move", categoryId: "nope", name: "壞掉", bias: "match" });
+  raw.movements.push({
+    id: "bad_move",
+    categoryId: "nope",
+    name: "壞掉",
+    bias: "match",
+  });
   const parsed = parseSnapshot(raw, program);
   assert.equal(parsed.visits.length, 0);
   assert.equal(
@@ -212,19 +255,49 @@ void test("version 1 keeps remapped movements and does not invent a plan", () =>
       version: 1,
       weekId: "five_day",
       movements: [
-        { id: "lat_pulldown", categoryId: "shoulder_adduction_pull", name: "高位下拉", bias: "match" },
-        { id: "straight_arm_pulldown", categoryId: "close_elbow_pull", name: "直臂下壓", bias: "match" },
-        { id: "skull_crusher", categoryId: "arms_down_elbow_extension", name: "槓鈴碎顱", bias: "match" },
-        { id: "standing_calf_raise", categoryId: "standing_plantarflexion", name: "站姿提踵", bias: "match" },
+        {
+          id: "lat_pulldown",
+          categoryId: "shoulder_adduction_pull",
+          name: "高位下拉",
+          bias: "match",
+        },
+        {
+          id: "straight_arm_pulldown",
+          categoryId: "close_elbow_pull",
+          name: "直臂下壓",
+          bias: "match",
+        },
+        {
+          id: "skull_crusher",
+          categoryId: "arms_down_elbow_extension",
+          name: "槓鈴碎顱",
+          bias: "match",
+        },
+        {
+          id: "standing_calf_raise",
+          categoryId: "standing_plantarflexion",
+          name: "站姿提踵",
+          bias: "match",
+        },
       ],
       visits: [],
     },
     program,
   );
   assert.equal(parsed.plan, null);
-  assert.equal(parsed.movements.find((item) => item.id === "lat_pulldown")?.categoryId, "lat_vertical");
-  assert.equal(parsed.movements.find((item) => item.id === "straight_arm_pulldown")?.categoryId, "lat_vertical");
-  assert.equal(parsed.movements.find((item) => item.id === "skull_crusher")?.categoryId, "triceps_overhead");
+  assert.equal(
+    parsed.movements.find((item) => item.id === "lat_pulldown")?.categoryId,
+    "lat_vertical",
+  );
+  assert.equal(
+    parsed.movements.find((item) => item.id === "straight_arm_pulldown")
+      ?.categoryId,
+    "lat_vertical",
+  );
+  assert.equal(
+    parsed.movements.find((item) => item.id === "skull_crusher")?.categoryId,
+    "triceps_overhead",
+  );
   assert.equal(
     parsed.movements.some((item) => item.id === "standing_calf_raise"),
     false,
@@ -251,7 +324,7 @@ void test("brief fields do not replace the stored week", () => {
   plan.maintain = ["calves"];
   const parsed = parseSnapshot(raw, program);
   assert.equal(parsed.plan?.week.id, "four_day");
-  assert.deepEqual(parsed.plan?.week, state.plan?.week);
+  assert.deepEqual(parsed.plan.week, state.plan?.week);
 });
 
 void test("an invalid stored week drops the plan and keeps movements", () => {
@@ -269,7 +342,8 @@ void test("a stored week is kept instead of designed again", () => {
   const state = adoptPlan(initialState(program), planFor(4));
   const raw = jsonOf(state);
   const plan = raw.plan;
-  if (!isRecord(plan) || !isRecord(plan.week) || !isUnknownList(plan.week.days)) throw new Error("week");
+  if (!isRecord(plan) || !isRecord(plan.week) || !isUnknownList(plan.week.days))
+    throw new Error("week");
   const first = plan.week.days[0];
   if (!isRecord(first) || !isUnknownList(first.blocks)) throw new Error("day");
   const block = first.blocks[0];
@@ -298,7 +372,8 @@ void test("version 2 puts matching-week visits on plan_1 and other weeks on the 
       delete item.photoIds;
     }
   }
-  if (!isUnknownList(raw.visits) || !isRecord(raw.visits[0])) throw new Error("visit");
+  if (!isUnknownList(raw.visits) || !isRecord(raw.visits[0]))
+    throw new Error("visit");
   delete raw.visits[0].planId;
   const other = dayLabeled(3, "全身 A");
   raw.visits.push({
@@ -312,11 +387,19 @@ void test("version 2 puts matching-week visits on plan_1 and other weeks on the 
   const migrated = parseSnapshot(raw, program);
   assert.equal(migrated.plan?.id, "plan_1");
   assert.equal(migrated.library.length, 0);
-  assert.equal(migrated.visits.find((item) => item.weekId === "four_day")?.planId, "plan_1");
-  assert.equal(migrated.visits.find((item) => item.weekId === "three_day")?.planId, "plan_legacy_three_day");
+  assert.equal(
+    migrated.visits.find((item) => item.weekId === "four_day")?.planId,
+    "plan_1",
+  );
+  assert.equal(
+    migrated.visits.find((item) => item.weekId === "three_day")?.planId,
+    "plan_legacy_three_day",
+  );
   assert.equal(migrated.visits.length, 2);
   assert.equal(
-    migrated.movements.every((item) => item.gymIds.length === 0 && item.photoIds.length === 0),
+    migrated.movements.every(
+      (item) => item.gymIds.length === 0 && item.photoIds.length === 0,
+    ),
     true,
   );
   assert.deepEqual(parseSnapshot(toSnapshot(migrated), program), migrated);
@@ -335,7 +418,9 @@ void test("repair uses the active plan day when the visit matches that week", ()
     }),
   );
   const parsed = parseSnapshot(toSnapshot(opened.state), program);
-  const log = parsed.visits[0]?.slots.find((item) => item.categoryId === "lat_vertical");
+  const log = parsed.visits[0]?.slots.find(
+    (item) => item.categoryId === "lat_vertical",
+  );
   assert.equal(log?.rows.length, pull.sets);
 });
 
@@ -366,9 +451,11 @@ void test("old brief fields do not change the stored week", () => {
 void test("sets outside 2 through 10 drop a manual plan and stay on an old designed week", () => {
   const raw = jsonOf(adoptPlan(initialState(program), planFor(3)));
   const plan = raw.plan;
-  if (!isRecord(plan) || !isRecord(plan.week) || !isUnknownList(plan.week.days)) throw new Error("week");
+  if (!isRecord(plan) || !isRecord(plan.week) || !isUnknownList(plan.week.days))
+    throw new Error("week");
   const day = plan.week.days[0];
-  if (!isRecord(day) || !isUnknownList(day.blocks) || !isRecord(day.blocks[0])) throw new Error("block");
+  if (!isRecord(day) || !isUnknownList(day.blocks) || !isRecord(day.blocks[0]))
+    throw new Error("block");
   day.blocks[0].sets = 1;
   assert.equal(parseSnapshot(raw, program).plan, null);
   day.blocks[0].sets = 11;
@@ -397,22 +484,38 @@ void test("a bad library entry is skipped and a changed active week realigns the
   });
   if (!saved.ok) throw new Error(saved.reason);
   const raw = jsonOf(saved.state);
-  if (!isUnknownList(raw.library) || !isRecord(raw.library[0])) throw new Error("library");
+  if (!isUnknownList(raw.library) || !isRecord(raw.library[0]))
+    throw new Error("library");
   assert.deepEqual(Object.keys(raw.library[0]).sort(), ["id", "name", "week"]);
   const aligned = jsonOf(saved.state);
   const active = aligned.plan;
-  if (!isRecord(active) || !isRecord(active.week) || !isUnknownList(active.week.days)) throw new Error("plan");
+  if (
+    !isRecord(active) ||
+    !isRecord(active.week) ||
+    !isUnknownList(active.week.days)
+  )
+    throw new Error("plan");
   const activeDay = active.week.days[0];
-  if (!isRecord(activeDay) || !isUnknownList(activeDay.blocks) || !isRecord(activeDay.blocks[0])) throw new Error("block");
+  if (
+    !isRecord(activeDay) ||
+    !isUnknownList(activeDay.blocks) ||
+    !isRecord(activeDay.blocks[0])
+  )
+    throw new Error("block");
   activeDay.blocks[0].sets = 4;
   const parsed = parseSnapshot(aligned, program);
   assert.equal(parsed.library[0]?.name, "手排");
-  assert.equal(parsed.library[0]?.week.days[0]?.blocks[0]?.sets, 4);
+  assert.equal(parsed.library[0].week.days[0]?.blocks[0]?.sets, 4);
   assert.equal(parsed.plan?.week.days[0]?.blocks[0]?.sets, 4);
   const libraryWeek = raw.library[0].week;
-  if (!isRecord(libraryWeek) || !isUnknownList(libraryWeek.days)) throw new Error("library week");
+  if (!isRecord(libraryWeek) || !isUnknownList(libraryWeek.days))
+    throw new Error("library week");
   const libraryDay = libraryWeek.days[0];
-  if (!isRecord(libraryDay) || !isUnknownList(libraryDay.blocks) || !isRecord(libraryDay.blocks[0])) {
+  if (
+    !isRecord(libraryDay) ||
+    !isUnknownList(libraryDay.blocks) ||
+    !isRecord(libraryDay.blocks[0])
+  ) {
     throw new Error("library block");
   }
   libraryDay.blocks[0].sets = 1;
@@ -444,7 +547,11 @@ void test("a version 3 designed week maps old slots and drops calves", () => {
                 { slotId: "standing_calf", sets: 3 },
               ],
             },
-            { id: "lower_a", label: "下肢 A", blocks: [{ slotId: "hinge", sets: 4 }] },
+            {
+              id: "lower_a",
+              label: "下肢 A",
+              blocks: [{ slotId: "hinge", sets: 4 }],
+            },
             { id: "upper_b", label: "上肢 B", blocks: [] },
             { id: "lower_b", label: "下肢 B", blocks: [] },
           ],
@@ -477,13 +584,20 @@ void test("a version 3 designed week maps old slots and drops calves", () => {
   assert.deepEqual(parsed.plan?.week.days[0]?.blocks, [
     { id: "block_1", categoryId: "chest_horizontal", sets: 6, reps: [6, 10] },
   ]);
-  assert.deepEqual(parsed.plan?.week.days[1]?.blocks, [
+  assert.deepEqual(parsed.plan.week.days[1]?.blocks, [
     { id: "block_2", categoryId: "glute_compound", sets: 4, reps: [6, 10] },
   ]);
-  assert.equal(parsed.movements.find((item) => item.id === "barbell_bench")?.categoryId, "chest_horizontal");
+  assert.equal(
+    parsed.movements.find((item) => item.id === "barbell_bench")?.categoryId,
+    "chest_horizontal",
+  );
   assert.equal(parsed.gyms[0]?.name, "北區");
   assert.deepEqual(parsed.ranks, [
-    { gymId: "gym_1", categoryId: "chest_horizontal", movementIds: ["barbell_bench"] },
+    {
+      gymId: "gym_1",
+      categoryId: "chest_horizontal",
+      movementIds: ["barbell_bench"],
+    },
   ]);
   assert.deepEqual(parsed.rpLinks, []);
 });
@@ -509,14 +623,25 @@ void test("parseSnapshot keeps a trimmed name longer than 40 characters and drop
   });
   if (!saved.ok) throw new Error(saved.reason);
   const parsed = parseSnapshot(toSnapshot(saved.state), program);
-  assert.equal(parsed.movements.find((item) => item.id === withMovement.movementId)?.name, movementName);
-  assert.equal(parsed.gyms.find((item) => item.id === withGym.gymId)?.name, gymName);
-  assert.equal(parsed.library.find((item) => item.id === saved.planId)?.name, planName);
+  assert.equal(
+    parsed.movements.find((item) => item.id === withMovement.movementId)?.name,
+    movementName,
+  );
+  assert.equal(
+    parsed.gyms.find((item) => item.id === withGym.gymId)?.name,
+    gymName,
+  );
+  assert.equal(
+    parsed.library.find((item) => item.id === saved.planId)?.name,
+    planName,
+  );
 
   const raw = jsonOf(parsed);
   const movements = raw.movements;
   if (!isUnknownList(movements)) throw new Error("movements");
-  const movement = movements.find((item) => isRecord(item) && item.id === withMovement.movementId);
+  const movement = movements.find(
+    (item) => isRecord(item) && item.id === withMovement.movementId,
+  );
   if (!isRecord(movement)) throw new Error("movement");
   movement.name = `  ${movementName}  `;
   const gyms = raw.gyms;
@@ -525,29 +650,51 @@ void test("parseSnapshot keeps a trimmed name longer than 40 characters and drop
   if (!isRecord(gym)) throw new Error("gym");
   gym.name = `  ${gymName}  `;
   const kept = parseSnapshot(raw, program);
-  assert.equal(kept.movements.find((item) => item.id === withMovement.movementId)?.name, movementName);
-  assert.equal(kept.gyms.find((item) => item.id === withGym.gymId)?.name, gymName);
+  assert.equal(
+    kept.movements.find((item) => item.id === withMovement.movementId)?.name,
+    movementName,
+  );
+  assert.equal(
+    kept.gyms.find((item) => item.id === withGym.gymId)?.name,
+    gymName,
+  );
 
   movement.name = "   ";
   const library = raw.library;
   if (!isUnknownList(library)) throw new Error("library");
-  const plan = library.find((item) => isRecord(item) && item.id === saved.planId);
+  const plan = library.find(
+    (item) => isRecord(item) && item.id === saved.planId,
+  );
   if (!isRecord(plan)) throw new Error("plan");
   plan.name = " ";
   const dropped = parseSnapshot(raw, program);
-  assert.equal(dropped.movements.some((item) => item.id === withMovement.movementId), false);
-  assert.equal(dropped.library.some((item) => item.id === saved.planId), false);
-  assert.equal(dropped.gyms.find((item) => item.id === withGym.gymId)?.name, gymName);
+  assert.equal(
+    dropped.movements.some((item) => item.id === withMovement.movementId),
+    false,
+  );
+  assert.equal(
+    dropped.library.some((item) => item.id === saved.planId),
+    false,
+  );
+  assert.equal(
+    dropped.gyms.find((item) => item.id === withGym.gymId)?.name,
+    gymName,
+  );
 });
 
 void test("version 4 keeps a live rp link and drops a dangling or blank one", () => {
-  const bench = initialState(program).movements.find((item) => item.id === "barbell_bench");
+  const bench = initialState(program).movements.find(
+    (item) => item.id === "barbell_bench",
+  );
   if (!bench) throw new Error("bench");
   const state: AppState = {
     ...initialState(program),
     rpLinks: [{ rpId: "rp_bench", movementId: bench.id }],
   };
-  assert.deepEqual(parseSnapshot(toSnapshot(state), program).rpLinks, state.rpLinks);
+  assert.deepEqual(
+    parseSnapshot(toSnapshot(state), program).rpLinks,
+    state.rpLinks,
+  );
   const raw = jsonOf(state);
   raw.rpLinks = [
     { rpId: "rp_bench", movementId: "barbell_bench" },
@@ -555,7 +702,9 @@ void test("version 4 keeps a live rp link and drops a dangling or blank one", ()
     { rpId: "gone", movementId: "missing_move" },
     { rpId: "rp_bench", movementId: "barbell_bench" },
   ];
-  assert.deepEqual(parseSnapshot(raw, program).rpLinks, [{ rpId: "rp_bench", movementId: "barbell_bench" }]);
+  assert.deepEqual(parseSnapshot(raw, program).rpLinks, [
+    { rpId: "rp_bench", movementId: "barbell_bench" },
+  ]);
   delete raw.rpLinks;
   raw.version = 3;
   assert.deepEqual(parseSnapshot(raw, program).rpLinks, []);
@@ -567,7 +716,8 @@ void test("a version 4 movement without a note parses as an empty note", () => {
   const movements = raw.movements;
   if (!isUnknownList(movements)) throw new Error("movements");
   const first = movements[0];
-  if (!isRecord(first) || typeof first.id !== "string") throw new Error("movement");
+  if (!isRecord(first) || typeof first.id !== "string")
+    throw new Error("movement");
   delete first.note;
   const parsed = parseSnapshot(raw, program);
   assert.equal(parsed.movements.find((item) => item.id === first.id)?.note, "");
@@ -579,12 +729,20 @@ void test("a version 4 movement without peakResetAt parses as null", () => {
   const movements = raw.movements;
   if (!isUnknownList(movements)) throw new Error("movements");
   const first = movements[0];
-  if (!isRecord(first) || typeof first.id !== "string") throw new Error("movement");
+  if (!isRecord(first) || typeof first.id !== "string")
+    throw new Error("movement");
   delete first.peakResetAt;
   const parsed = parseSnapshot(raw, program);
-  assert.equal(parsed.movements.find((item) => item.id === first.id)?.peakResetAt, null);
+  assert.equal(
+    parsed.movements.find((item) => item.id === first.id)?.peakResetAt,
+    null,
+  );
   first.peakResetAt = "nope";
-  assert.equal(parseSnapshot(raw, program).movements.find((item) => item.id === first.id)?.peakResetAt, null);
+  assert.equal(
+    parseSnapshot(raw, program).movements.find((item) => item.id === first.id)
+      ?.peakResetAt,
+    null,
+  );
 });
 
 void test("peakResetAt round-trips through the snapshot", () => {
@@ -600,11 +758,23 @@ void test("peakResetAt round-trips through the snapshot", () => {
   });
   const snap = toSnapshot(reset);
   assert.equal(snap.version, 4);
-  assert.equal(snap.movements.find((item) => item.id === lat.id)?.peakResetAt, "2026-12-02T08:10:00.000Z");
-  assert.equal(snap.movements.find((item) => item.id === other.id)?.peakResetAt, null);
+  assert.equal(
+    snap.movements.find((item) => item.id === lat.id)?.peakResetAt,
+    "2026-12-02T08:10:00.000Z",
+  );
+  assert.equal(
+    snap.movements.find((item) => item.id === other.id)?.peakResetAt,
+    null,
+  );
   const parsed = parseSnapshot(snap, program);
-  assert.equal(parsed.movements.find((item) => item.id === lat.id)?.peakResetAt, "2026-12-02T08:10:00.000Z");
-  assert.equal(parsed.movements.find((item) => item.id === other.id)?.peakResetAt, null);
+  assert.equal(
+    parsed.movements.find((item) => item.id === lat.id)?.peakResetAt,
+    "2026-12-02T08:10:00.000Z",
+  );
+  assert.equal(
+    parsed.movements.find((item) => item.id === other.id)?.peakResetAt,
+    null,
+  );
   assert.deepEqual(parsed, reset);
 });
 
@@ -613,21 +783,31 @@ void test("a movement note round-trips through the snapshot", () => {
   const lat = state.movements.find((item) => item.name === "高位下拉");
   const other = state.movements.find((item) => item.name === "引體向上");
   if (!lat || !other) throw new Error("movement");
-  const noted = setMovementNote(state, { movementId: lat.id, note: "  窄握  " });
+  const noted = setMovementNote(state, {
+    movementId: lat.id,
+    note: "  窄握  ",
+  });
   if (!noted.ok) throw new Error(noted.reason);
   const snap = toSnapshot(noted.state);
   assert.equal(snap.version, 4);
-  assert.equal(snap.movements.find((item) => item.id === lat.id)?.note, "  窄握  ");
+  assert.equal(
+    snap.movements.find((item) => item.id === lat.id)?.note,
+    "  窄握  ",
+  );
   assert.equal(snap.movements.find((item) => item.id === other.id)?.note, "");
   const parsed = parseSnapshot(snap, program);
-  assert.equal(parsed.movements.find((item) => item.id === lat.id)?.note, "  窄握  ");
+  assert.equal(
+    parsed.movements.find((item) => item.id === lat.id)?.note,
+    "  窄握  ",
+  );
   assert.equal(parsed.movements.find((item) => item.id === other.id)?.note, "");
   assert.deepEqual(parsed, noted.state);
 });
 
 function storedBlocks(raw: Record<string, unknown>): Record<string, unknown>[] {
   const plan = raw.plan;
-  if (!isRecord(plan) || !isRecord(plan.week) || !isUnknownList(plan.week.days)) throw new Error("plan");
+  if (!isRecord(plan) || !isRecord(plan.week) || !isUnknownList(plan.week.days))
+    throw new Error("plan");
   const blocks: Record<string, unknown>[] = [];
   for (const day of plan.week.days) {
     if (!isRecord(day) || !isUnknownList(day.blocks)) throw new Error("day");
@@ -658,7 +838,10 @@ void test("a stored block without an id or reps loads a stable id and the catego
   assert.deepEqual(once.plan?.week, twice.plan?.week);
   const loaded = once.plan?.week.days.flatMap((day) => [...day.blocks]) ?? [];
   assert.deepEqual(
-    loaded.map((block) => ({ id: block.id, reps: [block.reps[0], block.reps[1]] })),
+    loaded.map((block) => ({
+      id: block.id,
+      reps: [block.reps[0], block.reps[1]],
+    })),
     [
       { id: "block_5", reps: [6, 10] },
       { id: "block_4", reps: [6, 10] },
@@ -667,16 +850,24 @@ void test("a stored block without an id or reps loads a stable id and the catego
   );
   const written = storedBlocks(jsonOf(once));
   assert.equal(written[0]?.id, "block_5");
-  assert.deepEqual(written[0]?.reps, [6, 10]);
+  assert.deepEqual(written[0].reps, [6, 10]);
   assert.equal(written[1]?.id, "block_4");
-  assert.deepEqual(written[1]?.reps, [6, 10]);
-  assert.deepEqual(parseSnapshot(jsonOf(once), program).plan?.week, once.plan?.week);
+  assert.deepEqual(written[1].reps, [6, 10]);
+  assert.deepEqual(
+    parseSnapshot(jsonOf(once), program).plan?.week,
+    once.plan?.week,
+  );
 });
 
 void test("a draft round-trips and a broken draft is dropped", () => {
-  const chest = program.categories.find((item) => item.id === "chest_horizontal");
+  const chest = program.categories.find(
+    (item) => item.id === "chest_horizontal",
+  );
   if (!chest) throw new Error("chest");
-  const board = addCategory(program, emptyBoard(program, 3), { dayIndex: 0, categoryId: chest.id });
+  const board = addCategory(program, emptyBoard(program, 3), {
+    dayIndex: 0,
+    categoryId: chest.id,
+  });
   const state = setDraft(adoptPlan(initialState(program), planFor(4)), board);
   assert.deepEqual(parseSnapshot(toSnapshot(state), program).draft, board);
   const raw = jsonOf(state);
@@ -685,7 +876,10 @@ void test("a draft round-trips and a broken draft is dropped", () => {
   const kept = parseSnapshot(missing, program);
   assert.equal(kept.draft, null);
   assert.equal(kept.plan?.id, state.plan?.id);
-  const broken = parseSnapshot({ ...raw, draft: { dayCount: 9, days: [] } }, program);
+  const broken = parseSnapshot(
+    { ...raw, draft: { dayCount: 9, days: [] } },
+    program,
+  );
   assert.equal(broken.draft, null);
   assert.equal(broken.plan?.id, state.plan?.id);
   assert.equal(broken.movements.length, state.movements.length);

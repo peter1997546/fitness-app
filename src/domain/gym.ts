@@ -1,4 +1,11 @@
-import { cleanName, isGymId, nextCountedId, type CategoryId, type GymId, type MovementId } from "./program";
+import {
+  cleanName,
+  isGymId,
+  nextCountedId,
+  type CategoryId,
+  type GymId,
+  type MovementId,
+} from "./program";
 import type { AppState, CategoryRank, Gym, Movement } from "./session";
 
 export type AddGymResult =
@@ -25,17 +32,29 @@ export type MoveInRankResult =
   | { readonly ok: true; readonly state: AppState }
   | {
       readonly ok: false;
-      readonly reason: "unknown_gym" | "unknown_movement" | "not_member" | "not_in_category" | "at_edge";
+      readonly reason:
+        | "unknown_gym"
+        | "unknown_movement"
+        | "not_member"
+        | "not_in_category"
+        | "at_edge";
     };
 
 export function addGym(state: AppState, input: { name: string }): AddGymResult {
   const cleaned = cleanName(input.name);
   if (!cleaned.ok) return { ok: false, reason: cleaned.reason };
   const gym: Gym = { id: nextGymId(state), name: cleaned.name };
-  return { ok: true, state: { ...state, gyms: [...state.gyms, gym] }, gymId: gym.id };
+  return {
+    ok: true,
+    state: { ...state, gyms: [...state.gyms, gym] },
+    gymId: gym.id,
+  };
 }
 
-export function renameGym(state: AppState, input: { gymId: GymId; name: string }): RenameGymResult {
+export function renameGym(
+  state: AppState,
+  input: { gymId: GymId; name: string },
+): RenameGymResult {
   const gym = state.gyms.find((item) => item.id === input.gymId);
   if (!gym) return { ok: false, reason: "unknown_gym" };
   const cleaned = cleanName(input.name);
@@ -45,19 +64,31 @@ export function renameGym(state: AppState, input: { gymId: GymId; name: string }
     ok: true,
     state: {
       ...state,
-      gyms: state.gyms.map((item) => (item.id === gym.id ? { ...item, name: cleaned.name } : item)),
+      gyms: state.gyms.map((item) =>
+        item.id === gym.id ? { ...item, name: cleaned.name } : item,
+      ),
     },
   };
 }
 
-export function removeGym(state: AppState, input: { gymId: GymId }): RemoveGymResult {
-  if (!state.gyms.some((item) => item.id === input.gymId)) return { ok: false, reason: "unknown_gym" };
-  let membershipChanged = false;
-  const movements = state.movements.map((item) => {
-    if (!item.gymIds.includes(input.gymId)) return item;
-    membershipChanged = true;
-    return { ...item, gymIds: item.gymIds.filter((id) => id !== input.gymId) };
-  });
+export function removeGym(
+  state: AppState,
+  input: { gymId: GymId },
+): RemoveGymResult {
+  if (!state.gyms.some((item) => item.id === input.gymId))
+    return { ok: false, reason: "unknown_gym" };
+  const membershipChanged = state.movements.some((item) =>
+    item.gymIds.includes(input.gymId),
+  );
+  const movements = membershipChanged
+    ? state.movements.map((item) => {
+        if (!item.gymIds.includes(input.gymId)) return item;
+        return {
+          ...item,
+          gymIds: item.gymIds.filter((id) => id !== input.gymId),
+        };
+      })
+    : state.movements;
   return {
     ok: true,
     state: {
@@ -65,17 +96,22 @@ export function removeGym(state: AppState, input: { gymId: GymId }): RemoveGymRe
       gyms: state.gyms.filter((item) => item.id !== input.gymId),
       movements: membershipChanged ? movements : state.movements,
       ranks: state.ranks.filter((item) => item.gymId !== input.gymId),
-      currentGymId: state.currentGymId === input.gymId ? null : state.currentGymId,
+      currentGymId:
+        state.currentGymId === input.gymId ? null : state.currentGymId,
     },
   };
 }
 
-export function setCurrentGym(state: AppState, input: { gymId: GymId | null }): SetCurrentGymResult {
+export function setCurrentGym(
+  state: AppState,
+  input: { gymId: GymId | null },
+): SetCurrentGymResult {
   if (input.gymId === null) {
     if (state.currentGymId === null) return { ok: true, state };
     return { ok: true, state: { ...state, currentGymId: null } };
   }
-  if (!state.gyms.some((item) => item.id === input.gymId)) return { ok: false, reason: "unknown_gym" };
+  if (!state.gyms.some((item) => item.id === input.gymId))
+    return { ok: false, reason: "unknown_gym" };
   if (state.currentGymId === input.gymId) return { ok: true, state };
   return { ok: true, state: { ...state, currentGymId: input.gymId } };
 }
@@ -86,8 +122,10 @@ export function setMembership(
 ): SetMembershipResult {
   const movement = state.movements.find((item) => item.id === input.movementId);
   if (!movement) return { ok: false, reason: "unknown_movement" };
-  if (!state.gyms.some((item) => item.id === input.gymId)) return { ok: false, reason: "unknown_gym" };
-  if (movement.gymIds.includes(input.gymId) === input.member) return { ok: true, state };
+  if (!state.gyms.some((item) => item.id === input.gymId))
+    return { ok: false, reason: "unknown_gym" };
+  if (movement.gymIds.includes(input.gymId) === input.member)
+    return { ok: true, state };
   const gymIds = input.member
     ? [...movement.gymIds, input.gymId]
     : movement.gymIds.filter((id) => id !== input.gymId);
@@ -97,12 +135,17 @@ export function setMembership(
         categoryId: movement.categoryId,
         movementId: movement.id,
       })
-    : ranksAfterLeave(state.ranks, { gymId: input.gymId, movementId: movement.id });
+    : ranksAfterLeave(state.ranks, {
+        gymId: input.gymId,
+        movementId: movement.id,
+      });
   return {
     ok: true,
     state: {
       ...state,
-      movements: state.movements.map((item) => (item.id === movement.id ? { ...item, gymIds } : item)),
+      movements: state.movements.map((item) =>
+        item.id === movement.id ? { ...item, gymIds } : item,
+      ),
       ranks,
     },
   };
@@ -117,14 +160,18 @@ export function moveInRank(
     direction: "up" | "down";
   },
 ): MoveInRankResult {
-  if (!state.gyms.some((item) => item.id === input.gymId)) return { ok: false, reason: "unknown_gym" };
+  if (!state.gyms.some((item) => item.id === input.gymId))
+    return { ok: false, reason: "unknown_gym" };
   const movement = state.movements.find((item) => item.id === input.movementId);
   if (!movement) return { ok: false, reason: "unknown_movement" };
-  if (movement.categoryId !== input.categoryId) return { ok: false, reason: "not_in_category" };
-  if (!movement.gymIds.includes(input.gymId)) return { ok: false, reason: "not_member" };
+  if (movement.categoryId !== input.categoryId)
+    return { ok: false, reason: "not_in_category" };
+  if (!movement.gymIds.includes(input.gymId))
+    return { ok: false, reason: "not_member" };
 
   const existing = state.ranks.find(
-    (item) => item.gymId === input.gymId && item.categoryId === input.categoryId,
+    (item) =>
+      item.gymId === input.gymId && item.categoryId === input.categoryId,
   );
   const order = existing
     ? existing.movementIds
@@ -135,14 +182,20 @@ export function moveInRank(
   const index = order.indexOf(input.movementId);
   if (index < 0) return { ok: false, reason: "not_member" };
   const nextIndex = input.direction === "up" ? index - 1 : index + 1;
-  if (nextIndex < 0 || nextIndex >= order.length) return { ok: false, reason: "at_edge" };
+  if (nextIndex < 0 || nextIndex >= order.length)
+    return { ok: false, reason: "at_edge" };
   const movementIds = order.slice();
   const current = movementIds[index];
   const neighbor = movementIds[nextIndex];
-  if (current === undefined || neighbor === undefined) return { ok: false, reason: "not_member" };
+  if (current === undefined || neighbor === undefined)
+    return { ok: false, reason: "not_member" };
   movementIds[index] = neighbor;
   movementIds[nextIndex] = current;
-  const rank: CategoryRank = { gymId: input.gymId, categoryId: input.categoryId, movementIds };
+  const rank: CategoryRank = {
+    gymId: input.gymId,
+    categoryId: input.categoryId,
+    movementIds,
+  };
   const ranks = existing
     ? state.ranks.map((item) => (item === existing ? rank : item))
     : [...state.ranks, rank];
@@ -157,7 +210,9 @@ export function movementsForLog(
     readonly lastUsedId: MovementId | null;
   },
 ): readonly Movement[] {
-  const inCategory = state.movements.filter((item) => item.categoryId === input.categoryId);
+  const inCategory = state.movements.filter(
+    (item) => item.categoryId === input.categoryId,
+  );
   if (input.gymId === null) {
     if (!input.lastUsedId) return inCategory;
     const last = inCategory.find((item) => item.id === input.lastUsedId);
@@ -166,7 +221,9 @@ export function movementsForLog(
   }
   const gymId = input.gymId;
   const members = inCategory.filter((item) => item.gymIds.includes(gymId));
-  const rank = state.ranks.find((item) => item.gymId === gymId && item.categoryId === input.categoryId);
+  const rank = state.ranks.find(
+    (item) => item.gymId === gymId && item.categoryId === input.categoryId,
+  );
   if (!rank) return members.slice().sort(compareMovements);
   const byId = new Map(members.map((item) => [item.id, item]));
   const ordered: Movement[] = [];
@@ -177,7 +234,10 @@ export function movementsForLog(
   return ordered;
 }
 
-export function compareMovements(left: { name: string; id: string }, right: { name: string; id: string }): number {
+export function compareMovements(
+  left: { name: string; id: string },
+  right: { name: string; id: string },
+): number {
   const byName = left.name.localeCompare(right.name, "zh-Hant");
   if (byName !== 0) return byName;
   if (left.id < right.id) return -1;
@@ -189,10 +249,15 @@ export function ranksAfterJoin(
   ranks: readonly CategoryRank[],
   input: { gymId: GymId; categoryId: CategoryId; movementId: MovementId },
 ): readonly CategoryRank[] {
-  const rank = ranks.find((item) => item.gymId === input.gymId && item.categoryId === input.categoryId);
+  const rank = ranks.find(
+    (item) =>
+      item.gymId === input.gymId && item.categoryId === input.categoryId,
+  );
   if (!rank || rank.movementIds.includes(input.movementId)) return ranks;
   return ranks.map((item) =>
-    item === rank ? { ...item, movementIds: [...item.movementIds, input.movementId] } : item,
+    item === rank
+      ? { ...item, movementIds: [...item.movementIds, input.movementId] }
+      : item,
   );
 }
 
@@ -200,34 +265,51 @@ export function ranksDroppingMovement(
   ranks: readonly CategoryRank[],
   movementId: MovementId,
 ): readonly CategoryRank[] {
-  let changed = false;
-  const next = ranks.flatMap((rank) => {
+  if (!ranks.some((rank) => rank.movementIds.includes(movementId)))
+    return ranks;
+  return ranks.flatMap((rank) => {
     if (!rank.movementIds.includes(movementId)) return [rank];
-    changed = true;
     const movementIds = rank.movementIds.filter((id) => id !== movementId);
     if (movementIds.length === 0) return [];
     return [{ ...rank, movementIds }];
   });
-  return changed ? next : ranks;
 }
 
 function ranksAfterLeave(
   ranks: readonly CategoryRank[],
   input: { gymId: GymId; movementId: MovementId },
 ): readonly CategoryRank[] {
-  let changed = false;
-  const next = ranks.flatMap((rank) => {
-    if (rank.gymId !== input.gymId || !rank.movementIds.includes(input.movementId)) return [rank];
-    changed = true;
-    const movementIds = rank.movementIds.filter((id) => id !== input.movementId);
+  if (
+    !ranks.some(
+      (rank) =>
+        rank.gymId === input.gymId &&
+        rank.movementIds.includes(input.movementId),
+    )
+  ) {
+    return ranks;
+  }
+  return ranks.flatMap((rank) => {
+    if (
+      rank.gymId !== input.gymId ||
+      !rank.movementIds.includes(input.movementId)
+    )
+      return [rank];
+    const movementIds = rank.movementIds.filter(
+      (id) => id !== input.movementId,
+    );
     if (movementIds.length === 0) return [];
     return [{ ...rank, movementIds }];
   });
-  return changed ? next : ranks;
 }
 
-function membersOf(state: AppState, gymId: GymId, categoryId: CategoryId): readonly Movement[] {
-  return state.movements.filter((item) => item.categoryId === categoryId && item.gymIds.includes(gymId));
+function membersOf(
+  state: AppState,
+  gymId: GymId,
+  categoryId: CategoryId,
+): readonly Movement[] {
+  return state.movements.filter(
+    (item) => item.categoryId === categoryId && item.gymIds.includes(gymId),
+  );
 }
 
 function nextGymId(state: AppState): GymId {

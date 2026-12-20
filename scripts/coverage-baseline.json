@@ -1,7 +1,7 @@
 {
-  "covered": 1224,
-  "total": 1234,
-  "functions": 99.18962722852513,
+  "covered": 1229,
+  "total": 1239,
+  "functions": 99.19289749798224,
   "files": [
     {
       "path": "src/app/_layout.tsx",
@@ -75,8 +75,8 @@
     },
     {
       "path": "src/domain/gym.ts",
-      "covered": 58,
-      "total": 59
+      "covered": 61,
+      "total": 62
     },
     {
       "path": "src/domain/placed-week.ts",
@@ -100,8 +100,8 @@
     },
     {
       "path": "src/domain/session.ts",
-      "covered": 145,
-      "total": 145
+      "covered": 147,
+      "total": 147
     },
     {
       "path": "src/domain/sheet.ts",

@@ -34,7 +34,15 @@ export function MovementDraft({
   onCancel: () => void;
   onDone: () => void;
 }) {
-  const { program, state, addMovement, setMembership, preparePhoto, commitPhoto, removePhoto } = useTraining();
+  const {
+    program,
+    state,
+    addMovement,
+    setMembership,
+    preparePhoto,
+    commitPhoto,
+    removePhoto,
+  } = useTraining();
   const [name, setName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState(false);
@@ -47,7 +55,9 @@ export function MovementDraft({
 
   function toggleGym(gymId: GymId) {
     setGymIds((current) =>
-      current.includes(gymId) ? current.filter((id) => id !== gymId) : [...current, gymId],
+      current.includes(gymId)
+        ? current.filter((id) => id !== gymId)
+        : [...current, gymId],
     );
   }
 
@@ -55,15 +65,21 @@ export function MovementDraft({
     if (picking.current || submitting.current) return;
     picking.current = true;
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) return;
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"] });
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+      });
       if (picked.canceled) return;
       const sourceUri = picked.assets[0]?.uri;
       if (!sourceUri) return;
       photoCount.current += 1;
-      const key = `staged-${photoCount.current}`;
-      setPhotos((current) => [...current, { key, uri: sourceUri, photoId: null }]);
+      const key = `staged-${String(photoCount.current)}`;
+      setPhotos((current) => [
+        ...current,
+        { key, uri: sourceUri, photoId: null },
+      ]);
     } finally {
       picking.current = false;
     }
@@ -87,7 +103,11 @@ export function MovementDraft({
     try {
       let movementId = createdId.current;
       if (!movementId) {
-        const result = addMovement({ categoryId, name, gymId: gymIds[0] ?? null });
+        const result = addMovement({
+          categoryId,
+          name,
+          gymId: gymIds[0] ?? null,
+        });
         if (!result.ok) {
           if (result.reason === "empty_name") setMessage("請輸入動作名稱");
           else setMessage(null);
@@ -120,7 +140,11 @@ export function MovementDraft({
         }
         commitPhoto({ movementId, photoId: drafted.photoId });
         const savedId = drafted.photoId;
-        setPhotos((current) => current.map((item) => (item.key === photo.key ? { ...item, photoId: savedId } : item)));
+        setPhotos((current) =>
+          current.map((item) =>
+            item.key === photo.key ? { ...item, photoId: savedId } : item,
+          ),
+        );
       }
       onDone();
     } finally {
@@ -150,7 +174,12 @@ export function MovementDraft({
       {state.gyms.length === 0 ? (
         <Stack gap="sm">
           <Text role="body">還沒有健身房</Text>
-          <BorderButton label="新增健身房" onPress={() => router.push({ pathname: "/gyms" })} />
+          <BorderButton
+            label="新增健身房"
+            onPress={() => {
+              router.push({ pathname: "/gyms" });
+            }}
+          />
         </Stack>
       ) : (
         <PeerRow>
@@ -159,7 +188,9 @@ export function MovementDraft({
               <Choice
                 label={gym.name}
                 selected={gymIds.includes(gym.id)}
-                onPress={() => toggleGym(gym.id)}
+                onPress={() => {
+                  toggleGym(gym.id);
+                }}
                 accessibilityLabel={gym.name}
               />
             </PeerCell>
@@ -174,7 +205,10 @@ export function MovementDraft({
             <PeerCell key={photo.key}>
               <Surface>
                 <PhotoFrame uri={photo.uri} />
-                <BorderButton label="刪除" onPress={() => void removeStaged(photo)} />
+                <BorderButton
+                  label="刪除"
+                  onPress={() => void removeStaged(photo)}
+                />
               </Surface>
             </PeerCell>
           ))}

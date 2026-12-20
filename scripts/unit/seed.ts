@@ -2,7 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { programSource } from "../../src/data/program";
 import { addGym, setCurrentGym, setMembership } from "../../src/domain/gym";
 import { placedWeek } from "../../src/domain/placed-week";
-import { isCategoryId, loadProgram, type CategoryId, type DayCount } from "../../src/domain/program";
+import {
+  isCategoryId,
+  loadProgram,
+  type CategoryId,
+  type DayCount,
+} from "../../src/domain/program";
 import {
   addMovement,
   addPhoto,
@@ -25,7 +30,10 @@ export function categoryNamed(id: string): CategoryId {
   return id;
 }
 
-export function planFor(dayCount: DayCount, categoryId: CategoryId = categoryNamed("lat_vertical")) {
+export function planFor(
+  dayCount: DayCount,
+  categoryId: CategoryId = categoryNamed("lat_vertical"),
+) {
   return { week: placedWeek(program, dayCount, { categoryId }) };
 }
 
@@ -38,7 +46,11 @@ export function withPlan(dayCount: DayCount = 4): AppState {
 }
 
 export function withSavedPlan(name = "甲", dayCount: DayCount = 4): AppState {
-  const saved = savePlan(initialState(program), { name, overwrite: false, plan: planFor(dayCount) });
+  const saved = savePlan(initialState(program), {
+    name,
+    overwrite: false,
+    plan: planFor(dayCount),
+  });
   if (!saved.ok) throw new Error(saved.reason);
   return saved.state;
 }
@@ -78,7 +90,9 @@ export function withRankedGym(): AppState {
 
 export function withPhoto(): AppState {
   const base = withGymMovement();
-  const movement = base.movements.find((item) => item.name === "高位下拉" && item.gymIds.length > 0);
+  const movement = base.movements.find(
+    (item) => item.name === "高位下拉" && item.gymIds.length > 0,
+  );
   if (!movement) throw new Error("movement");
   const first = addPhoto(base, { movementId: movement.id });
   if (!first.ok) throw new Error(first.reason);

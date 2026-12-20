@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { packagesFromInventory, parseJdkMajor, parseNodeVersion } from "./plan.mjs";
+import {
+  packagesFromInventory,
+  parseJdkMajor,
+  parseNodeVersion,
+} from "./plan.mjs";
 
 function javaName() {
   return process.platform === "win32" ? "java.exe" : "java";
@@ -13,7 +17,9 @@ function nodeName() {
 
 export function readNodeVersion(exe) {
   if (!exe || !fs.existsSync(exe)) return null;
-  const result = spawnSync(exe, ["-p", "process.versions.node"], { encoding: "utf8" });
+  const result = spawnSync(exe, ["-p", "process.versions.node"], {
+    encoding: "utf8",
+  });
   if (result.status !== 0) return null;
   const parsed = parseNodeVersion(result.stdout);
   return parsed ? parsed.raw : null;
@@ -27,7 +33,8 @@ export function readJavaMajor(exe) {
 
 function dirNames(dir) {
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true })
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 }
@@ -49,8 +56,8 @@ export function cmdlineToolsPresent(root) {
   for (const name of dirNames(base)) {
     const bin = path.join(base, name, "bin");
     if (
-      fs.existsSync(path.join(bin, "sdkmanager.bat"))
-      || fs.existsSync(path.join(bin, "sdkmanager"))
+      fs.existsSync(path.join(bin, "sdkmanager.bat")) ||
+      fs.existsSync(path.join(bin, "sdkmanager"))
     ) {
       return true;
     }
@@ -66,7 +73,8 @@ export function findSdkmanager(root) {
     ...names.filter((name) => name === "latest"),
     ...names.filter((name) => name !== "latest"),
   ];
-  const fileName = process.platform === "win32" ? "sdkmanager.bat" : "sdkmanager";
+  const fileName =
+    process.platform === "win32" ? "sdkmanager.bat" : "sdkmanager";
   for (const name of ordered) {
     const candidate = path.join(base, name, "bin", fileName);
     if (fs.existsSync(candidate)) return candidate;
@@ -80,15 +88,19 @@ function inventory(root, pins, writable) {
   const buildTools = exists ? dirNames(path.join(root, "build-tools")) : [];
   const ndks = exists ? dirNames(path.join(root, "ndk")) : [];
   const cmakes = exists ? dirNames(path.join(root, "cmake")) : [];
-  const platformTools = exists && fs.existsSync(path.join(root, "platform-tools"));
+  const platformTools =
+    exists && fs.existsSync(path.join(root, "platform-tools"));
   return {
-    packages: packagesFromInventory({
-      platforms,
-      buildTools,
-      ndks,
-      cmakes,
-      platformTools,
-    }, pins.android),
+    packages: packagesFromInventory(
+      {
+        platforms,
+        buildTools,
+        ndks,
+        cmakes,
+        platformTools,
+      },
+      pins.android,
+    ),
     hasCmdlineTools: exists && cmdlineToolsPresent(root),
     hasPlatformAlias: platforms.includes(pins.android.platformAlias.name),
     writable,
@@ -115,7 +127,9 @@ function mtime(file) {
 }
 
 function probeSystemNode() {
-  const result = spawnSync(nodeName(), ["-p", "process.versions.node"], { encoding: "utf8" });
+  const result = spawnSync(nodeName(), ["-p", "process.versions.node"], {
+    encoding: "utf8",
+  });
   if (result.status !== 0) return null;
   const parsed = parseNodeVersion(result.stdout);
   if (!parsed) return null;
@@ -155,9 +169,18 @@ export function probeToolchain(repoRoot, pins, ndkVersion) {
   const bundledJavaMajor = readJavaMajor(bundledJava);
   const sdkRoots = [];
   if (process.env.ANDROID_HOME && fs.existsSync(process.env.ANDROID_HOME)) {
-    addRoot(sdkRoots, "android-home", process.env.ANDROID_HOME, pins, canWrite(process.env.ANDROID_HOME));
+    addRoot(
+      sdkRoots,
+      "android-home",
+      process.env.ANDROID_HOME,
+      pins,
+      canWrite(process.env.ANDROID_HOME),
+    );
   }
-  if (process.env.ANDROID_SDK_ROOT && fs.existsSync(process.env.ANDROID_SDK_ROOT)) {
+  if (
+    process.env.ANDROID_SDK_ROOT &&
+    fs.existsSync(process.env.ANDROID_SDK_ROOT)
+  ) {
     addRoot(
       sdkRoots,
       "android-sdk-root",
@@ -177,11 +200,16 @@ export function probeToolchain(repoRoot, pins, ndkVersion) {
   return {
     node: {
       system: probeSystemNode(),
-      bundled: bundledNodeVersion ? { version: bundledNodeVersion, path: bundledNodeExe } : null,
+      bundled: bundledNodeVersion
+        ? { version: bundledNodeVersion, path: bundledNodeExe }
+        : null,
     },
     jdk: {
       system: probeSystemJdk(pins.jdkMajor),
-      bundled: bundledJavaMajor == null ? null : { major: bundledJavaMajor, home: bundledJdkHome },
+      bundled:
+        bundledJavaMajor == null
+          ? null
+          : { major: bundledJavaMajor, home: bundledJdkHome },
     },
     sdkRoots,
     ndkVersion,

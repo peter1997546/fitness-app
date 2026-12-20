@@ -61,7 +61,9 @@ function isUnknownList(value: unknown): value is unknown[] {
 }
 
 function dayLabeled(source: Program, weekId: WeekId, label: string): Day {
-  const found = week(source, { weekId }).days.find((item) => item.label === label);
+  const found = week(source, { weekId }).days.find(
+    (item) => item.label === label,
+  );
   if (!found) throw new Error(label);
   return found;
 }
@@ -70,16 +72,22 @@ void test("muscles and variants match the training list", () => {
   assert.deepEqual(
     program.muscles.map((muscle) => [
       muscle.label,
-      program.categories.filter((item) => item.muscleId === muscle.id).map((item) => item.label),
+      program.categories
+        .filter((item) => item.muscleId === muscle.id)
+        .map((item) => item.label),
     ]),
     TAXONOMY,
   );
   const first = program.categories[0];
   if (!first) throw new Error("category");
   assert.equal(categoryLabel(program, { categoryId: first.id }), "胸 · 水平推");
-  const horizontal = program.categories.find((item) => item.id === "chest_horizontal");
+  const horizontal = program.categories.find(
+    (item) => item.id === "chest_horizontal",
+  );
   const fly = program.categories.find((item) => item.id === "chest_isolation");
-  const press = program.categories.find((item) => item.id === "front_delt_press");
+  const press = program.categories.find(
+    (item) => item.id === "front_delt_press",
+  );
   if (!horizontal || !fly || !press) throw new Error("category");
   assert.deepEqual(horizontal.reps, [6, 10]);
   assert.deepEqual(fly.reps, [10, 15]);
@@ -114,12 +122,23 @@ void test("catalog weeks keep day names and start empty", () => {
 
 void test("seed movements keep the worked name and land on the new variant", () => {
   const lat = program.seedMovements.find((item) => item.id === "lat_pulldown");
-  const row = program.seedMovements.find((item) => item.id === "close_grip_row");
-  const pulldown = program.seedMovements.find((item) => item.id === "straight_arm_pulldown");
-  const skull = program.seedMovements.find((item) => item.id === "skull_crusher");
-  const lying = program.seedMovements.find((item) => item.id === "lying_leg_curl");
-  const press = program.seedMovements.find((item) => item.id === "barbell_shoulder_press");
-  if (!lat || !row || !pulldown || !skull || !lying || !press) throw new Error("missing seed");
+  const row = program.seedMovements.find(
+    (item) => item.id === "close_grip_row",
+  );
+  const pulldown = program.seedMovements.find(
+    (item) => item.id === "straight_arm_pulldown",
+  );
+  const skull = program.seedMovements.find(
+    (item) => item.id === "skull_crusher",
+  );
+  const lying = program.seedMovements.find(
+    (item) => item.id === "lying_leg_curl",
+  );
+  const press = program.seedMovements.find(
+    (item) => item.id === "barbell_shoulder_press",
+  );
+  if (!lat || !row || !pulldown || !skull || !lying || !press)
+    throw new Error("missing seed");
   assert.equal(lat.name, "高位下拉");
   assert.equal(lat.categoryId, "lat_vertical");
   assert.equal(lat.bias, "match");
@@ -141,10 +160,16 @@ void test("loadProgram rejects a bad generated source", () => {
   const raw: unknown = JSON.parse(JSON.stringify(programSource));
   if (!isRecord(raw) || !isUnknownList(raw.weeks)) throw new Error("weeks");
   const firstWeek = raw.weeks[0];
-  if (!isRecord(firstWeek) || !isUnknownList(firstWeek.days)) throw new Error("days");
+  if (!isRecord(firstWeek) || !isUnknownList(firstWeek.days))
+    throw new Error("days");
   const firstDay = firstWeek.days[0];
-  if (!isRecord(firstDay) || !isUnknownList(firstDay.blocks)) throw new Error("blocks");
-  firstDay.blocks.push({ categoryId: "chest_horizontal", sets: 3, exercise: "lat_pulldown" });
+  if (!isRecord(firstDay) || !isUnknownList(firstDay.blocks))
+    throw new Error("blocks");
+  firstDay.blocks.push({
+    categoryId: "chest_horizontal",
+    sets: 3,
+    exercise: "lat_pulldown",
+  });
   assert.throws(() => loadProgram(raw));
 });
 
@@ -152,9 +177,11 @@ void test("a bundled block gets the next id and the category reps, and a repeate
   const raw: unknown = JSON.parse(JSON.stringify(programSource));
   if (!isRecord(raw) || !isUnknownList(raw.weeks)) throw new Error("weeks");
   const firstWeek = raw.weeks[0];
-  if (!isRecord(firstWeek) || !isUnknownList(firstWeek.days)) throw new Error("days");
+  if (!isRecord(firstWeek) || !isUnknownList(firstWeek.days))
+    throw new Error("days");
   const firstDay = firstWeek.days[0];
-  if (!isRecord(firstDay) || !isUnknownList(firstDay.blocks)) throw new Error("blocks");
+  if (!isRecord(firstDay) || !isUnknownList(firstDay.blocks))
+    throw new Error("blocks");
   firstDay.blocks.push({ categoryId: "chest_horizontal", sets: 4 });
   firstDay.blocks.push({ categoryId: "chest_incline", sets: 2 });
   const loaded = loadProgram(raw);
@@ -181,11 +208,17 @@ void test("week ids and day counts convert both ways", () => {
   assert.equal(dayCountForWeek("four_day"), 4);
   assert.equal(dayCountForWeek("five_day"), 5);
   assert.equal(dayCountForWeek("six_day"), 6);
-  assert.throws(() => categoryLabel(program, { categoryId: "missing" as typeof program.categories[0]["id"] }));
+  assert.throws(() =>
+    categoryLabel(program, {
+      categoryId: "missing" as (typeof program.categories)[0]["id"],
+    }),
+  );
 });
 
 function containsExercise(value: unknown): boolean {
   if (isUnknownList(value)) return value.some((item) => containsExercise(item));
   if (!isRecord(value)) return false;
-  return Object.entries(value).some(([key, child]) => key === "exercise" || containsExercise(child));
+  return Object.entries(value).some(
+    ([key, child]) => key === "exercise" || containsExercise(child),
+  );
 }

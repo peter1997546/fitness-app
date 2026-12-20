@@ -3,14 +3,22 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { evaluateGates, loadBaseline, loadGates } from "./line-coverage-gates.mjs";
+import {
+  evaluateGates,
+  linePercent,
+  loadBaseline,
+  loadGates,
+} from "./line-coverage-gates.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const gates = loadGates();
 const baseline = loadBaseline();
 
 test("the committed baseline meets the drop gate against itself", () => {
-  assert.deepEqual(evaluateGates({ report: baseline, previous: baseline, gates }), []);
+  assert.deepEqual(
+    evaluateGates({ report: baseline, previous: baseline, gates }),
+    [],
+  );
 });
 
 test("a drop of exactly maxDrop stays inside the allowance", () => {
@@ -20,33 +28,81 @@ test("a drop of exactly maxDrop stays inside the allowance", () => {
   assert.deepEqual(evaluateGates({ report: current, previous, gates }), []);
 });
 
-test("adding 21 uncovered lines stays inside the allowance", () => {
-  const current = { covered: baseline.covered, total: baseline.total + 21 };
-  assert.deepEqual(evaluateGates({ report: current, previous: baseline, gates }), []);
+function firstFailingAdd() {
+  const before = linePercent(baseline.covered, baseline.total);
+  for (let added = 1; added < baseline.total; added += 1) {
+    const current = linePercent(baseline.covered, baseline.total + added);
+    if (before - current > gates.maxDrop) return added;
+  }
+  throw new Error("no failing add");
+}
+
+function firstFailingLoss() {
+  const before = linePercent(baseline.covered, baseline.total);
+  for (let lost = 1; lost <= baseline.covered; lost += 1) {
+    const current = linePercent(baseline.covered - lost, baseline.total);
+    if (before - current > gates.maxDrop) return lost;
+  }
+  throw new Error("no failing loss");
+}
+
+test("adding uncovered lines up to maxDrop stays inside the allowance", () => {
+  const current = {
+    covered: baseline.covered,
+    total: baseline.total + firstFailingAdd() - 1,
+  };
+  assert.deepEqual(
+    evaluateGates({ report: current, previous: baseline, gates }),
+    [],
+  );
 });
 
-test("adding 22 uncovered lines fails the drop gate", () => {
-  const current = { covered: baseline.covered, total: baseline.total + 22 };
-  const failures = evaluateGates({ report: current, previous: baseline, gates });
+test("adding enough uncovered lines fails the drop gate", () => {
+  const current = {
+    covered: baseline.covered,
+    total: baseline.total + firstFailingAdd(),
+  };
+  const failures = evaluateGates({
+    report: current,
+    previous: baseline,
+    gates,
+  });
   assert.match(failures.join("\n"), /line coverage dropped/);
 });
 
-test("losing 20 covered lines stays inside the allowance", () => {
-  const current = { covered: baseline.covered - 20, total: baseline.total };
-  assert.deepEqual(evaluateGates({ report: current, previous: baseline, gates }), []);
+test("losing covered lines up to maxDrop stays inside the allowance", () => {
+  const current = {
+    covered: baseline.covered - (firstFailingLoss() - 1),
+    total: baseline.total,
+  };
+  assert.deepEqual(
+    evaluateGates({ report: current, previous: baseline, gates }),
+    [],
+  );
 });
 
-test("losing 21 covered lines fails the drop gate", () => {
-  const current = { covered: baseline.covered - 21, total: baseline.total };
-  const failures = evaluateGates({ report: current, previous: baseline, gates });
+test("losing enough covered lines fails the drop gate", () => {
+  const current = {
+    covered: baseline.covered - firstFailingLoss(),
+    total: baseline.total,
+  };
+  const failures = evaluateGates({
+    report: current,
+    previous: baseline,
+    gates,
+  });
   assert.match(failures.join("\n"), /line coverage dropped/);
 });
 
 test("the current tree matches the committed baseline", () => {
-  const result = spawnSync(process.execPath, ["scripts/check-line-coverage.mjs"], {
-    cwd: repoRoot,
-    encoding: "utf8",
-  });
+  const result = spawnSync(
+    process.execPath,
+    ["scripts/check-line-coverage.mjs"],
+    {
+      cwd: repoRoot,
+      encoding: "utf8",
+    },
+  );
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /check:line-coverage gates pass/);
   assert.match(

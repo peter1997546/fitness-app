@@ -4,7 +4,13 @@ import { movementsForLog } from "../../domain/gym";
 import { categoryLabel, isGymId } from "../../domain/program";
 import { useTraining } from "../../state/training";
 import { AddMovement } from "../../ui/add-movement";
-import { catalogRegions, categoriesIn, regionLabel, retreatCatalog, type CatalogStep } from "../../ui/catalog";
+import {
+  catalogRegions,
+  categoriesIn,
+  regionLabel,
+  retreatCatalog,
+  type CatalogStep,
+} from "../../ui/catalog";
 import { Choice } from "../../ui/choice";
 import { MovementPhotos } from "../../ui/movement-photos";
 import { Field } from "../../ui/field";
@@ -18,8 +24,11 @@ export default function GymScreen() {
   const params = useLocalSearchParams<{ gymId?: string | string[] }>();
   const rawId = one(params.gymId);
   const gymId = isGymId(rawId) ? rawId : null;
-  const { program, state, setMembership, moveInRank, renameGym, removeGym } = useTraining();
-  const gym = gymId ? (state.gyms.find((item) => item.id === gymId) ?? null) : null;
+  const { program, state, setMembership, moveInRank, renameGym, removeGym } =
+    useTraining();
+  const gym = gymId
+    ? (state.gyms.find((item) => item.id === gymId) ?? null)
+    : null;
   const [step, setStep] = useState<CatalogStep>({ kind: "region" });
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
@@ -57,14 +66,30 @@ export default function GymScreen() {
 
   const detailId = step.kind === "detail" ? step.categoryId : null;
   const members = detailId
-    ? movementsForLog(state, { categoryId: detailId, gymId: current.id, lastUsedId: null })
+    ? movementsForLog(state, {
+        categoryId: detailId,
+        gymId: current.id,
+        lastUsedId: null,
+      })
     : [];
   const others = detailId
-    ? state.movements.filter((item) => item.categoryId === detailId && !item.gymIds.includes(current.id))
+    ? state.movements.filter(
+        (item) =>
+          item.categoryId === detailId && !item.gymIds.includes(current.id),
+      )
     : [];
 
   return (
-    <Screen back={prior ? () => setStep(prior) : true} avoidKeyboard>
+    <Screen
+      back={
+        prior
+          ? () => {
+              setStep(prior);
+            }
+          : true
+      }
+      avoidKeyboard
+    >
       <Text role="largeTitle">{current.name}</Text>
       {step.kind === "region" ? (
         <>
@@ -81,7 +106,12 @@ export default function GymScreen() {
                 />
               </PeerCell>
               <PeerCell>
-                <BorderButton label="刪除" onPress={() => setDeleting(true)} />
+                <BorderButton
+                  label="刪除"
+                  onPress={() => {
+                    setDeleting(true);
+                  }}
+                />
               </PeerCell>
             </PeerRow>
           ) : null}
@@ -102,7 +132,12 @@ export default function GymScreen() {
                   <PrimaryButton label="完成" onPress={submitRename} />
                 </PeerCell>
                 <PeerCell>
-                  <BorderButton label="取消" onPress={() => setRenaming(false)} />
+                  <BorderButton
+                    label="取消"
+                    onPress={() => {
+                      setRenaming(false);
+                    }}
+                  />
                 </PeerCell>
               </PeerRow>
             </>
@@ -117,13 +152,24 @@ export default function GymScreen() {
                   if (result.ok) router.back();
                 }}
               />
-              <BorderButton label="取消" onPress={() => setDeleting(false)} />
+              <BorderButton
+                label="取消"
+                onPress={() => {
+                  setDeleting(false);
+                }}
+              />
             </>
           ) : null}
           {!renaming && !deleting ? (
             <FillBoard>
               {catalogRegions(program).map((region) => (
-                <Surface key={region.id} fill onPress={() => setStep({ kind: "category", regionId: region.id })}>
+                <Surface
+                  key={region.id}
+                  fill
+                  onPress={() => {
+                    setStep({ kind: "category", regionId: region.id });
+                  }}
+                >
                   <Text role="title">{region.label}</Text>
                 </Surface>
               ))}
@@ -137,7 +183,11 @@ export default function GymScreen() {
           <PeerRow>
             {categoriesIn(program, step.regionId).map((category) => (
               <PeerCell key={category.id}>
-                <Surface onPress={() => setStep({ kind: "detail", categoryId: category.id })}>
+                <Surface
+                  onPress={() => {
+                    setStep({ kind: "detail", categoryId: category.id });
+                  }}
+                >
                   <Text role="title">{category.label}</Text>
                 </Surface>
               </PeerCell>
@@ -147,7 +197,9 @@ export default function GymScreen() {
       ) : null}
       {detailId ? (
         <Stack gap="sm">
-          <Text role="title">{categoryLabel(program, { categoryId: detailId })}</Text>
+          <Text role="title">
+            {categoryLabel(program, { categoryId: detailId })}
+          </Text>
           {[...members, ...others].map((movement) => {
             const member = movement.gymIds.includes(current.id);
             const index = members.findIndex((item) => item.id === movement.id);
@@ -159,7 +211,13 @@ export default function GymScreen() {
                 <Choice
                   label={member ? "已在這間" : "在這間"}
                   selected={member}
-                  onPress={() => setMembership({ movementId: movement.id, gymId: current.id, member: !member })}
+                  onPress={() =>
+                    setMembership({
+                      movementId: movement.id,
+                      gymId: current.id,
+                      member: !member,
+                    })
+                  }
                   accessibilityLabel={member ? "已在這間" : "在這間"}
                 />
                 {showMoves && index > 0 ? (

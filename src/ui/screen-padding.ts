@@ -20,7 +20,11 @@ export type ScreenPadding =
     };
 
 function reservedBottom(input: ScreenPaddingInput): number {
-  return Math.max(input.reportedBottom, input.startupBottom ?? 0, NAVIGATION_BAR);
+  return Math.max(
+    input.reportedBottom,
+    input.startupBottom ?? 0,
+    NAVIGATION_BAR,
+  );
 }
 
 export function screenPadding(input: ScreenPaddingInput): ScreenPadding {
