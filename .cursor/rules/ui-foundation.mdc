@@ -9,3 +9,4 @@ alwaysApply: true
 - Follow the system appearance.
 - Do not add a tab bar until two destinations exist. Do not put a control on screen that has no effect.
 - After a UI edit, run `npm run check:ui`.
+- After a UI/UX change request, run the measure-uiux skill and compare before and after.

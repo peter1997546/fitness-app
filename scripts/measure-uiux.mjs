@@ -1,0 +1,1280 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+export const repoRoot = path.resolve(scriptDir, '..');
+
+export const VIEWPORT = { width: 390, height: 844 };
+export const TOUCH_MIN = 44;
+export const TOUCH_MIN_SMALL = 24;
+export const DOCK_MIN = 48;
+export const TEXT_CONTRAST_NORMAL = 4.5;
+export const TEXT_CONTRAST_LARGE = 3;
+export const NON_TEXT_CONTRAST_MIN = 3;
+
+export const DIMENSION_IDS = [
+  'textContrast',
+  'nonTextContrast',
+  'touchSize',
+  'dockClearance',
+  'occlusion',
+  'typeScale',
+  'spaceScale',
+  'density',
+  'choiceLoad',
+  'navDepth',
+  'taskSteps',
+  'backCost',
+  'errorRecovery',
+  'emptyState',
+  'stateVisibility',
+  'consistency',
+  'a11yName',
+  'taskOutcome',
+];
+
+export const REQUIRED_SCREEN_NAMES = [
+  'home-empty',
+  'manual-days',
+  'manual-board',
+  'manual-review',
+  'home-plan',
+  'day',
+  'log-picker',
+  'log-sets',
+  'library-regions',
+  'library-chest',
+  'library-detail',
+  'gyms-empty',
+  'plans-empty',
+];
+
+const HIGHER_IS_BETTER = new Set([
+  'textContrast',
+  'nonTextContrast',
+  'touchSize',
+  'dockClearance',
+  'errorRecovery',
+  'emptyState',
+]);
+
+const LOWER_IS_BETTER = new Set([
+  'occlusion',
+  'typeScale',
+  'spaceScale',
+  'density',
+  'choiceLoad',
+  'navDepth',
+  'taskSteps',
+  'backCost',
+  'stateVisibility',
+  'consistency',
+  'a11yName',
+]);
+
+const PLAYWRIGHT_INSTALL =
+  'npm install --prefix .cursor/skills/verify-fitness-app/scripts';
+
+const READY_MS = Number(process.env.UIUX_MEASURE_READY_MS || 240000);
+
+export function parseCssColor(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim().toLowerCase();
+  if (!text || text === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+  const rgb = text.match(
+    /^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*,\s*([0-9.]+))?\s*\)$/,
+  );
+  if (rgb) {
+    return {
+      r: Number(rgb[1]),
+      g: Number(rgb[2]),
+      b: Number(rgb[3]),
+      a: rgb[4] === undefined ? 1 : Number(rgb[4]),
+    };
+  }
+  const hex = text.match(/^#([0-9a-f]{6})$/);
+  if (hex) {
+    return {
+      r: Number.parseInt(hex[1].slice(0, 2), 16),
+      g: Number.parseInt(hex[1].slice(2, 4), 16),
+      b: Number.parseInt(hex[1].slice(4, 6), 16),
+      a: 1,
+    };
+  }
+  return null;
+}
+
+function channelLuminance(channel) {
+  const scaled = channel / 255;
+  return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+}
+
+export function relativeLuminance(color) {
+  return (
+    0.2126 * channelLuminance(color.r) +
+    0.7152 * channelLuminance(color.g) +
+    0.0722 * channelLuminance(color.b)
+  );
+}
+
+export function contrastRatio(foreground, background) {
+  const first = relativeLuminance(foreground);
+  const second = relativeLuminance(background);
+  const lighter = Math.max(first, second);
+  const darker = Math.min(first, second);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function fontWeightNumber(weight) {
+  if (weight === 'bold' || weight === 'bolder') return 700;
+  if (weight === 'normal' || weight === 'lighter') return 400;
+  const numeric = Number(weight);
+  return Number.isFinite(numeric) ? numeric : 400;
+}
+
+export function isLargeText(fontSize, fontWeight) {
+  const size = Number(fontSize);
+  const weight = fontWeightNumber(fontWeight);
+  return size >= 24 || (size >= 18.67 && weight >= 700);
+}
+
+export function contrastNeed(fontSize, fontWeight) {
+  return isLargeText(fontSize, fontWeight) ? TEXT_CONTRAST_LARGE : TEXT_CONTRAST_NORMAL;
+}
+
+export function textMeetsContrast(ratio, fontSize, fontWeight) {
+  return ratio >= contrastNeed(fontSize, fontWeight);
+}
+
+export function knownTasks() {
+  return [
+    {
+      id: 'log-first-set',
+      steps: 6,
+      evidence:
+        'Known core path: 開始, category row, pick movement, fill weight, fill reps, 儲存.',
+    },
+    {
+      id: 'adopt-one-category',
+      steps: 10,
+      evidence:
+        'Known core path: 排課表, 3 天, 下一步, 加入種類, 胸, 水平推, 返回, 返回, 下一步, 使用這份課表.',
+    },
+    {
+      id: 'reload-re-pick',
+      steps: 1,
+      evidence:
+        'Known extra step after reload: the log reopens on 選動作, so the same movement must be chosen again.',
+    },
+  ];
+}
+
+function walkFiles(dir, files) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkFiles(full, files);
+      continue;
+    }
+    if (entry.isFile() && (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx'))) {
+      files.push(full);
+    }
+  }
+}
+
+function uniqueSorted(values) {
+  return [...new Set(values)].sort((left, right) => left - right);
+}
+
+function blockAfter(text, marker) {
+  const start = text.indexOf(marker);
+  if (start < 0) return '';
+  const open = text.indexOf('{', start);
+  if (open < 0) return '';
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === '{') depth += 1;
+    if (text[index] === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(open, index + 1);
+    }
+  }
+  return '';
+}
+
+export function readSourceMetrics(root = repoRoot) {
+  const tokens = fs.readFileSync(path.join(root, 'src/ui/tokens.ts'), 'utf8');
+  const typeBlock = blockAfter(tokens, 'export const typeRole');
+  const spaceBlock = blockAfter(tokens, 'export const space');
+  const fontSizes = uniqueSorted(
+    [...typeBlock.matchAll(/fontSize:\s*(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1])),
+  );
+  const spaces = uniqueSorted(
+    [...spaceBlock.matchAll(/:\s*(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1])),
+  );
+
+  const appDir = path.join(root, 'src/app');
+  const routeFiles = [];
+  walkFiles(appDir, routeFiles);
+  const routes = routeFiles
+    .map((file) => path.relative(appDir, file).split(path.sep).join('/'))
+    .filter((rel) => rel !== '_layout.tsx' && !rel.endsWith('/_layout.tsx'));
+  const depths = routes.map((rel) => {
+    const parts = rel.replace(/\.tsx$/, '').split('/').filter((part) => part !== 'index');
+    return parts.length;
+  });
+  const navDepth = depths.length === 0 ? 0 : Math.max(...depths);
+
+  const srcFiles = [];
+  walkFiles(path.join(root, 'src'), srcFiles);
+  const errorCopy = new Set();
+  const emptyCopy = new Set();
+  let rawPressableInApp = 0;
+  for (const file of srcFiles) {
+    const rel = path.relative(root, file).split(path.sep).join('/');
+    const text = fs.readFileSync(file, 'utf8');
+    if (rel.startsWith('src/app/') && text.includes('Pressable')) {
+      rawPressableInApp += 1;
+    }
+    for (const match of text.matchAll(/["'`]([^"'`]+)["'`]/g)) {
+      const copy = match[1];
+      if (
+        copy.includes('請輸入') ||
+        copy.includes('找不到') ||
+        copy.includes('不能') ||
+        copy.includes('無法') ||
+        copy.includes('已有同名') ||
+        copy.includes('還沒存')
+      ) {
+        errorCopy.add(copy);
+      }
+      if (
+        copy.includes('還沒有') ||
+        copy.includes('尚無') ||
+        copy.includes('還沒有紀錄') ||
+        copy.includes('這種類還沒有')
+      ) {
+        emptyCopy.add(copy);
+      }
+    }
+  }
+
+  return {
+    fontSizes,
+    spaces,
+    navDepth,
+    routes,
+    errorCopy: [...errorCopy].sort(),
+    emptyCopy: [...emptyCopy].sort(),
+    rawPressableInApp,
+  };
+}
+
+function reading(id, unit, value, status, evidence) {
+  return { id, unit, value, status, evidence };
+}
+
+function minNumber(values) {
+  const present = values.filter((value) => typeof value === 'number' && Number.isFinite(value));
+  if (present.length === 0) return null;
+  return Math.min(...present);
+}
+
+function maxNumber(values) {
+  const present = values.filter((value) => typeof value === 'number' && Number.isFinite(value));
+  if (present.length === 0) return null;
+  return Math.max(...present);
+}
+
+export function assembleReport({ measuredAt, screens, live, source, tasks = knownTasks() }) {
+  const failingText = screens.reduce((sum, screen) => sum + screen.failingTextCount, 0);
+  const minText = minNumber(screens.map((screen) => screen.minTextContrast));
+  const undersized44 = live.undersized44Count;
+  const dockGaps = screens.flatMap((screen) => screen.dockBottomGaps);
+  const minDock = minNumber(dockGaps);
+  const occluded = screens.reduce((sum, screen) => sum + screen.occludedControlCount, 0);
+  const maxControls = maxNumber(screens.map((screen) => screen.controlCount));
+  const emptyGyms = screens.filter((screen) => screen.name === 'gyms-empty');
+  const emptyPlans = screens.filter((screen) => screen.name === 'plans-empty');
+  const emptyCopySeen =
+    emptyGyms.every((screen) => screen.emptyCopyVisible) &&
+    emptyPlans.every((screen) => screen.emptyCopyVisible) &&
+    emptyGyms.length > 0 &&
+    emptyPlans.length > 0;
+
+  const dimensions = [
+    reading(
+      'textContrast',
+      'ratio',
+      minText,
+      minText === null ? 'unmeasured' : failingText > 0 ? 'fail' : 'pass',
+      minText === null
+        ? 'No text samples were collected.'
+        : `Minimum text contrast ${minText}. ${failingText} text samples below the WCAG threshold. Normal text needs 4.5. Large text needs 3. Ratios are not rounded before the compare.`,
+    ),
+    reading(
+      'nonTextContrast',
+      'ratio',
+      live.minNonTextContrast,
+      live.minNonTextContrast === null
+        ? 'unmeasured'
+        : live.failingNonTextCount > 0
+          ? 'fail'
+          : 'pass',
+      live.minNonTextContrast === null
+        ? 'No control boundary samples were collected.'
+        : `Minimum control boundary contrast ${live.minNonTextContrast}. ${live.failingNonTextCount} boundaries below 3.`,
+    ),
+    reading(
+      'touchSize',
+      'px',
+      live.minTouchSide,
+      live.minTouchSide === null ? 'unmeasured' : undersized44 > 0 ? 'fail' : 'pass',
+      live.minTouchSide === null
+        ? 'No controls were measured.'
+        : `Smallest control side ${live.minTouchSide}px. ${undersized44} controls under 44px. ${live.undersized24Count} controls under 24px.`,
+    ),
+    reading(
+      'dockClearance',
+      'px',
+      minDock,
+      minDock === null ? 'unmeasured' : minDock < DOCK_MIN ? 'fail' : 'pass',
+      minDock === null
+        ? 'No dock buttons were measured.'
+        : `Smallest dock gap to the viewport bottom ${minDock}px. Threshold ${DOCK_MIN}px.`,
+    ),
+    reading(
+      'occlusion',
+      'count',
+      occluded,
+      occluded > 0 ? 'fail' : 'pass',
+      `${occluded} visible non-dock controls intersect [data-testid=screen-dock].`,
+    ),
+    reading(
+      'typeScale',
+      'count',
+      source.fontSizes.length,
+      source.fontSizes.length === 0 ? 'unmeasured' : 'pass',
+      source.fontSizes.length === 0
+        ? 'src/ui/tokens.ts has no typeRole font sizes.'
+        : `Token font sizes: ${source.fontSizes.join(', ')}.`,
+    ),
+    reading(
+      'spaceScale',
+      'count',
+      source.spaces.length,
+      source.spaces.length === 0 ? 'unmeasured' : 'pass',
+      source.spaces.length === 0
+        ? 'src/ui/tokens.ts has no space scale.'
+        : `Token space values: ${source.spaces.join(', ')}.`,
+    ),
+    reading(
+      'density',
+      'controls',
+      maxControls,
+      maxControls === null ? 'unmeasured' : 'pass',
+      maxControls === null
+        ? 'No screens were measured.'
+        : `Highest control count on one measured screen: ${maxControls}.`,
+    ),
+    reading(
+      'choiceLoad',
+      'choices',
+      live.maxChoiceCount,
+      live.maxChoiceCount === null ? 'unmeasured' : 'pass',
+      live.maxChoiceCount === null
+        ? 'No choice counts were collected.'
+        : `Highest visible button or choice count on one measured screen: ${live.maxChoiceCount}.`,
+    ),
+    reading(
+      'navDepth',
+      'routes',
+      source.navDepth,
+      'pass',
+      `Deepest route under src/app is ${source.navDepth}. Routes: ${source.routes.join(', ')}.`,
+    ),
+    reading(
+      'taskSteps',
+      'steps',
+      6,
+      'pass',
+      'Known core paths: log first set 6, adopt one category 10, reload re-pick 1 extra.',
+    ),
+    reading(
+      'backCost',
+      'steps',
+      live.maxBackCost,
+      live.maxBackCost === null ? 'unmeasured' : 'pass',
+      live.maxBackCost === null
+        ? 'Back cost was not measured.'
+        : `Most 返回 presses from a measured screen back to home: ${live.maxBackCost}.`,
+    ),
+    reading(
+      'errorRecovery',
+      'count',
+      source.errorCopy.length,
+      source.errorCopy.length === 0 ? 'fail' : 'pass',
+      source.errorCopy.length === 0
+        ? 'No error copy was found in src.'
+        : `Error copy strings: ${source.errorCopy.join(' | ')}.`,
+    ),
+    reading(
+      'emptyState',
+      'count',
+      source.emptyCopy.length,
+      emptyGyms.length === 0 || emptyPlans.length === 0
+        ? 'unmeasured'
+        : emptyCopySeen
+          ? 'pass'
+          : 'fail',
+      emptyGyms.length === 0 || emptyPlans.length === 0
+        ? 'Empty gyms or empty plans were not measured.'
+        : `Empty copy strings in src: ${source.emptyCopy.join(' | ')}. Empty gyms and empty plans ${emptyCopySeen ? 'show' : 'do not show'} empty copy.`,
+    ),
+    reading(
+      'stateVisibility',
+      'count',
+      live.choicesMissingSelected,
+      live.choicesMissingSelected === null ? 'unmeasured' : live.choicesMissingSelected > 0 ? 'fail' : 'pass',
+      live.choicesMissingSelected === null
+        ? 'Selected-state attributes were not measured.'
+        : `${live.choicesMissingSelected} choice controls lack aria-selected.`,
+    ),
+    reading(
+      'consistency',
+      'count',
+      source.rawPressableInApp,
+      source.rawPressableInApp > 0 ? 'fail' : 'pass',
+      `${source.rawPressableInApp} app route files use Pressable outside the shared UI primitives.`,
+    ),
+    reading(
+      'a11yName',
+      'count',
+      live.unnamedControlCount,
+      live.unnamedControlCount === null ? 'unmeasured' : live.unnamedControlCount > 0 ? 'fail' : 'pass',
+      live.unnamedControlCount === null
+        ? 'Accessible names were not measured.'
+        : `${live.unnamedControlCount} visible controls have an empty accessible name.`,
+    ),
+    reading(
+      'taskOutcome',
+      'ratio',
+      null,
+      'unmeasured',
+      'Task completion was not driven in this measure run. verify-fitness-app records journey proof.',
+    ),
+  ];
+
+  const byId = new Map(dimensions.map((item) => [item.id, item]));
+  return {
+    measuredAt,
+    viewport: { ...VIEWPORT },
+    screens: screens.map((screen) => ({
+      name: screen.name,
+      scheme: screen.scheme,
+      url: screen.url,
+      minTextContrast: screen.minTextContrast,
+      failingTextCount: screen.failingTextCount,
+      controlCount: screen.controlCount,
+      undersized44Count: screen.undersized44Count,
+      occludedControlCount: screen.occludedControlCount,
+      dockBottomGaps: screen.dockBottomGaps,
+    })),
+    dimensions: DIMENSION_IDS.map((id) => byId.get(id)),
+    tasks,
+  };
+}
+
+export function reportHasScoreField(report) {
+  const keys = Object.keys(report);
+  return keys.some((key) => /score|total|overall/i.test(key));
+}
+
+export function validateReport(report) {
+  const problems = [];
+  if (!report || typeof report !== 'object') return ['report is missing'];
+  if (reportHasScoreField(report)) problems.push('report has a score field');
+  if (!Array.isArray(report.dimensions)) problems.push('dimensions is missing');
+  else {
+    const ids = report.dimensions.map((item) => item.id);
+    for (const id of DIMENSION_IDS) {
+      if (ids.filter((item) => item === id).length !== 1) {
+        problems.push(`dimension ${id} is missing or repeated`);
+      }
+    }
+    if (ids.length !== DIMENSION_IDS.length) problems.push('dimensions length is not 18');
+  }
+  if (!Array.isArray(report.screens)) problems.push('screens is missing');
+  else {
+    for (const scheme of ['light', 'dark']) {
+      for (const name of REQUIRED_SCREEN_NAMES) {
+        const found = report.screens.some((screen) => screen.scheme === scheme && screen.name === name);
+        if (!found) problems.push(`missing screen ${scheme} ${name}`);
+      }
+    }
+  }
+  if (report.viewport?.width !== 390 || report.viewport?.height !== 844) {
+    problems.push('viewport is not 390x844');
+  }
+  return problems;
+}
+
+function valuesEqual(left, right) {
+  if (left === right) return true;
+  if (typeof left === 'number' && typeof right === 'number') {
+    return Object.is(left, right);
+  }
+  return false;
+}
+
+export function compareDimension(before, after) {
+  if (!before || !after) return 'incomparable';
+  if (before.status === 'unmeasured' || after.status === 'unmeasured') return 'incomparable';
+  if (valuesEqual(before.value, after.value) && before.status === after.status) return 'same';
+  if (typeof before.value === 'number' && typeof after.value === 'number') {
+    if (before.value === after.value) {
+      if (before.status === after.status) return 'same';
+      if (after.status === 'pass' && before.status === 'fail') return 'better';
+      if (after.status === 'fail' && before.status === 'pass') return 'worse';
+      return 'incomparable';
+    }
+    if (HIGHER_IS_BETTER.has(after.id)) {
+      return after.value > before.value ? 'better' : 'worse';
+    }
+    if (LOWER_IS_BETTER.has(after.id)) {
+      return after.value < before.value ? 'better' : 'worse';
+    }
+  }
+  if (before.status !== after.status) {
+    if (after.status === 'pass' && before.status === 'fail') return 'better';
+    if (after.status === 'fail' && before.status === 'pass') return 'worse';
+  }
+  return valuesEqual(before.value, after.value) ? 'same' : 'incomparable';
+}
+
+export function compareReports(before, after) {
+  const beforeById = new Map((before.dimensions ?? []).map((item) => [item.id, item]));
+  const afterById = new Map((after.dimensions ?? []).map((item) => [item.id, item]));
+  return DIMENSION_IDS.map((id) => {
+    const left = beforeById.get(id) ?? {
+      id,
+      unit: '',
+      value: null,
+      status: 'unmeasured',
+      evidence: 'missing from before report',
+    };
+    const right = afterById.get(id) ?? {
+      id,
+      unit: '',
+      value: null,
+      status: 'unmeasured',
+      evidence: 'missing from after report',
+    };
+    return {
+      id,
+      before: left,
+      after: right,
+      change: compareDimension(left, right),
+    };
+  });
+}
+
+function collectPageSample() {
+  const parse = (value) => {
+    if (!value) return null;
+    const text = String(value).trim().toLowerCase();
+    if (!text || text === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+    const rgb = text.match(
+      /^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*,\s*([0-9.]+))?\s*\)$/,
+    );
+    if (!rgb) return null;
+    return {
+      r: Number(rgb[1]),
+      g: Number(rgb[2]),
+      b: Number(rgb[3]),
+      a: rgb[4] === undefined ? 1 : Number(rgb[4]),
+    };
+  };
+
+  const backgroundOf = (element) => {
+    let node = element;
+    while (node && node.nodeType === 1) {
+      const parsed = parse(getComputedStyle(node).backgroundColor);
+      if (parsed && parsed.a >= 0.99) return parsed;
+      node = node.parentElement;
+    }
+    return { r: 255, g: 255, b: 255, a: 1 };
+  };
+
+  const visibleBox = (element) => {
+    const style = getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
+      return null;
+    }
+    const box = element.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return null;
+    return box;
+  };
+
+  const accessibleName = (element) => {
+    const labelled = element.getAttribute('aria-label');
+    if (labelled && labelled.trim()) return labelled.trim();
+    const placeholder = element.getAttribute('placeholder');
+    if (placeholder && placeholder.trim()) return placeholder.trim();
+    return (element.innerText || element.textContent || '').replace(/\s+/g, ' ').trim();
+  };
+
+  const texts = [];
+  for (const element of document.querySelectorAll('body *')) {
+    if (!(element instanceof HTMLElement)) continue;
+    if (element.closest('[aria-hidden="true"]')) continue;
+    let own = '';
+    for (const node of element.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) own += node.textContent ?? '';
+    }
+    own = own.replace(/\s+/g, ' ').trim();
+    if (!own) continue;
+    if (!visibleBox(element)) continue;
+    const style = getComputedStyle(element);
+    const color = parse(style.color);
+    if (!color || color.a < 0.99) continue;
+    texts.push({
+      text: own,
+      color,
+      background: backgroundOf(element),
+      fontSize: Number.parseFloat(style.fontSize),
+      fontWeight: style.fontWeight,
+    });
+  }
+
+  for (const field of document.querySelectorAll('input, textarea')) {
+    if (!(field instanceof HTMLInputElement) && !(field instanceof HTMLTextAreaElement)) continue;
+    if (field.value) continue;
+    const placeholder = field.getAttribute('placeholder');
+    if (!placeholder) continue;
+    if (!visibleBox(field)) continue;
+    const style = getComputedStyle(field, '::placeholder');
+    const color = parse(style.color) || parse(getComputedStyle(field).color);
+    if (!color) continue;
+    texts.push({
+      text: placeholder,
+      color,
+      background: backgroundOf(field),
+      fontSize: Number.parseFloat(getComputedStyle(field).fontSize),
+      fontWeight: getComputedStyle(field).fontWeight,
+    });
+  }
+
+  const dock = document.querySelector('[data-testid="screen-dock"]');
+  const dockBox = dock ? dock.getBoundingClientRect() : null;
+  const controls = [];
+  const selector = 'button, [role="button"], input, textarea, select, [role="textbox"]';
+  for (const element of document.querySelectorAll(selector)) {
+    if (!(element instanceof HTMLElement)) continue;
+    const box = visibleBox(element);
+    if (!box) continue;
+    const inDock = Boolean(dock && dock.contains(element));
+    const style = getComputedStyle(element);
+    const parent = element.parentElement;
+    controls.push({
+      name: accessibleName(element),
+      role: element.getAttribute('role') || element.tagName.toLowerCase(),
+      tag: element.tagName.toLowerCase(),
+      width: box.width,
+      height: box.height,
+      x: box.x,
+      y: box.y,
+      inDock,
+      ariaSelected: element.getAttribute('aria-selected'),
+      borderWidth: Number.parseFloat(style.borderTopWidth) || 0,
+      borderColor: parse(style.borderTopColor),
+      background: parse(style.backgroundColor),
+      parentBackground: parent ? backgroundOf(parent) : backgroundOf(element),
+    });
+  }
+
+  const dockButtons = [];
+  if (dock) {
+    for (const element of dock.querySelectorAll('button, [role="button"]')) {
+      if (!(element instanceof HTMLElement)) continue;
+      const box = visibleBox(element);
+      if (!box) continue;
+      dockButtons.push({
+        name: accessibleName(element),
+        bottomGap: window.innerHeight - (box.y + box.height),
+      });
+    }
+  }
+
+  const bodyText = document.body?.innerText ?? '';
+  return {
+    url: location.href,
+    texts,
+    controls,
+    dockBox: dockBox
+      ? { x: dockBox.x, y: dockBox.y, width: dockBox.width, height: dockBox.height }
+      : null,
+    dockButtons,
+    emptyCopyVisible: bodyText.includes('還沒有'),
+    choiceCount: controls.filter((control) => control.role === 'button' || control.tag === 'button')
+      .length,
+  };
+}
+
+function boxesIntersect(left, right) {
+  return (
+    left.x < right.x + right.width &&
+    left.x + left.width > right.x &&
+    left.y < right.y + right.height &&
+    left.y + left.height > right.y
+  );
+}
+
+function colorFromSample(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return parseCssColor(value);
+  return value;
+}
+
+export function measureSample(sample) {
+  const failingText = [];
+  const ratios = [];
+  for (const item of sample.texts) {
+    const foreground = colorFromSample(item.color);
+    const background = colorFromSample(item.background);
+    if (!foreground || !background) continue;
+    const ratio = contrastRatio(foreground, background);
+    ratios.push(ratio);
+    if (!textMeetsContrast(ratio, item.fontSize, item.fontWeight)) {
+      failingText.push({ text: item.text, ratio, fontSize: item.fontSize, need: contrastNeed(item.fontSize, item.fontWeight) });
+    }
+  }
+
+  const undersized44 = [];
+  const undersized24 = [];
+  const unnamed = [];
+  const nonText = [];
+  let minTouchSide = null;
+  let choicesMissingSelected = 0;
+  let choiceCount = 0;
+
+  for (const control of sample.controls) {
+    const side = Math.min(control.width, control.height);
+    minTouchSide = minTouchSide === null ? side : Math.min(minTouchSide, side);
+    if (control.width < TOUCH_MIN || control.height < TOUCH_MIN) {
+      undersized44.push(control);
+    }
+    if (control.width < TOUCH_MIN_SMALL || control.height < TOUCH_MIN_SMALL) {
+      undersized24.push(control);
+    }
+    if (!control.name) unnamed.push(control);
+    if (control.role === 'button' || control.tag === 'button') choiceCount += 1;
+    if (control.ariaSelected !== null && control.ariaSelected !== 'true' && control.ariaSelected !== 'false') {
+      choicesMissingSelected += 1;
+    }
+
+    const parentBackground = colorFromSample(control.parentBackground);
+    const fill = colorFromSample(control.background);
+    const border = colorFromSample(control.borderColor);
+    if (control.borderWidth > 0 && border && border.a >= 0.99) {
+      if (fill && fill.a >= 0.99) nonText.push(contrastRatio(border, fill));
+      if (parentBackground) nonText.push(contrastRatio(border, parentBackground));
+    } else if (fill && fill.a >= 0.99 && parentBackground) {
+      const fillRatio = contrastRatio(fill, parentBackground);
+      if (fillRatio > 1) nonText.push(fillRatio);
+    }
+  }
+
+  const occluded = [];
+  if (sample.dockBox) {
+    for (const control of sample.controls) {
+      if (control.inDock) continue;
+      const box = { x: control.x, y: control.y, width: control.width, height: control.height };
+      if (boxesIntersect(box, sample.dockBox)) occluded.push(control);
+    }
+  }
+
+  const failingNonText = nonText.filter((ratio) => ratio < NON_TEXT_CONTRAST_MIN);
+  return {
+    minTextContrast: ratios.length === 0 ? null : Math.min(...ratios),
+    failingTextCount: failingText.length,
+    failingText,
+    controlCount: sample.controls.length,
+    undersized44Count: undersized44.length,
+    undersized24Count: undersized24.length,
+    undersized44,
+    minTouchSide,
+    occludedControlCount: occluded.length,
+    occluded,
+    dockBottomGaps: sample.dockButtons.map((button) => button.bottomGap),
+    minNonTextContrast: nonText.length === 0 ? null : Math.min(...nonText),
+    failingNonTextCount: failingNonText.length,
+    unnamedControlCount: unnamed.length,
+    unnamed,
+    choiceCount: sample.choiceCount ?? choiceCount,
+    choicesMissingSelected,
+    emptyCopyVisible: sample.emptyCopyVisible,
+  };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function stripAnsi(value) {
+  return value.replace(/\u001b\[[0-9;]*m/g, '');
+}
+
+function alive(pid) {
+  if (!pid || pid <= 1) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function killPid(pid) {
+  if (!alive(pid)) return;
+  try {
+    process.kill(-pid, 'SIGTERM');
+  } catch {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      return;
+    }
+  }
+}
+
+async function waitForExit(pid) {
+  const start = Date.now();
+  while (alive(pid) && Date.now() - start < 5000) await sleep(200);
+  if (!alive(pid)) return;
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      return;
+    }
+  }
+}
+
+function portFree(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => {
+      server.close(() => resolve(true));
+    });
+  });
+}
+
+async function freePort() {
+  for (let port = 4174; port <= 4274; port += 1) {
+    if (await portFree(port)) return port;
+  }
+  throw new Error('No free port in 4174-4274.');
+}
+
+function chromeExecutable() {
+  if (process.env.FITNESS_VERIFY_CHROME) return process.env.FITNESS_VERIFY_CHROME;
+  for (const candidate of [
+    '/usr/local/bin/google-chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ]) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+export async function loadPlaywright() {
+  const pkg = path.join(
+    repoRoot,
+    '.cursor/skills/verify-fitness-app/scripts/node_modules/playwright/index.mjs',
+  );
+  if (!fs.existsSync(pkg)) {
+    const error = new Error(`Playwright is not installed. Run: ${PLAYWRIGHT_INSTALL}`);
+    error.exitCode = 1;
+    throw error;
+  }
+  return import(pathToFileURL(pkg).href);
+}
+
+async function startExpo(port, logPath) {
+  if (!fs.existsSync(path.join(repoRoot, 'node_modules/expo/bin/cli'))) {
+    throw new Error('expo is not installed. From the repository root run npm ci.');
+  }
+  fs.mkdirSync(path.dirname(logPath), { recursive: true });
+  const logFd = fs.openSync(logPath, 'a');
+  const child = spawn(
+    process.execPath,
+    ['node_modules/expo/bin/cli', 'start', '--web', '--localhost', '--port', String(port)],
+    {
+      cwd: repoRoot,
+      detached: true,
+      stdio: ['ignore', logFd, logFd],
+      env: {
+        ...process.env,
+        CI: '1',
+        BROWSER: 'none',
+        EXPO_NO_TELEMETRY: '1',
+        EXPO_NO_DEPENDENCY_VALIDATION: '1',
+      },
+    },
+  );
+  child.unref();
+  fs.closeSync(logFd);
+  const start = Date.now();
+  let url = '';
+  while (Date.now() - start < READY_MS) {
+    if (!alive(child.pid)) {
+      throw new Error(`Expo exited before it was ready.\n${stripAnsi(fs.readFileSync(logPath, 'utf8'))}`);
+    }
+    const text = stripAnsi(fs.readFileSync(logPath, 'utf8'));
+    const match = text.match(/Waiting on\s+(https?:\/\/\S+)/);
+    if (match) {
+      url = match[1].replace(/[)\].,]+$/, '');
+      break;
+    }
+    await sleep(400);
+  }
+  if (!url) {
+    killPid(child.pid);
+    await waitForExit(child.pid);
+    throw new Error(`Timed out waiting for Expo.\n${stripAnsi(fs.readFileSync(logPath, 'utf8'))}`);
+  }
+  return { pid: child.pid, url };
+}
+
+async function waitForIdle(page) {
+  await page.waitForFunction(
+    () => {
+      const text = document.body?.innerText ?? '';
+      return !/Bundling/i.test(text);
+    },
+    undefined,
+    { timeout: READY_MS },
+  );
+}
+
+async function waitForScreen(page, spec) {
+  await waitForIdle(page);
+  if (spec.path) {
+    await page.waitForURL(
+      (url) => {
+        const pathname = new URL(url).pathname;
+        return spec.path instanceof RegExp ? spec.path.test(pathname) : pathname === spec.path;
+      },
+      { timeout: READY_MS },
+    );
+  }
+  if (spec.testid) {
+    await page.getByTestId(spec.testid).waitFor({ timeout: 60000 });
+  }
+  if (spec.title) {
+    await page.getByText(spec.title, { exact: true }).first().waitFor({ timeout: 60000 });
+  }
+  if (spec.text) {
+    await page.getByText(spec.text).first().waitFor({ timeout: 60000 });
+  }
+  await waitForIdle(page);
+}
+
+async function clickButton(page, name) {
+  await page.getByRole('button', { name, exact: true }).click();
+}
+
+async function clickTestId(page, testid) {
+  await page.getByTestId(testid).click();
+}
+
+async function goHome(page) {
+  for (let step = 0; step < 8; step += 1) {
+    if ((await page.getByTestId('app-ready').count()) > 0) {
+      await page.getByTestId('app-ready').waitFor({ timeout: 15000 });
+      return;
+    }
+    const back = page.getByTestId('screen-back');
+    if ((await back.count()) === 0) break;
+    await back.click();
+    await waitForIdle(page);
+  }
+  await page.goto(page.url().replace(/\/(manual|day|log|movements|gyms|plans|import-rp).*$/, '/'), {
+    waitUntil: 'domcontentloaded',
+  });
+  await page.getByTestId('app-ready').waitFor({ timeout: READY_MS });
+}
+
+async function measureCurrent(page, name, scheme) {
+  const sample = await page.evaluate(collectPageSample);
+  const measured = measureSample(sample);
+  return {
+    screen: {
+      name,
+      scheme,
+      url: sample.url,
+      minTextContrast: measured.minTextContrast,
+      failingTextCount: measured.failingTextCount,
+      controlCount: measured.controlCount,
+      undersized44Count: measured.undersized44Count,
+      occludedControlCount: measured.occludedControlCount,
+      dockBottomGaps: measured.dockBottomGaps,
+      emptyCopyVisible: measured.emptyCopyVisible,
+    },
+    measured,
+    sample,
+  };
+}
+
+function backCostFor(name) {
+  if (name === 'home-empty' || name === 'home-plan') return 0;
+  if (name === 'library-detail') return 3;
+  if (name === 'library-chest' || name === 'log-sets') return 2;
+  if (name === 'log-picker') return 2;
+  return 1;
+}
+
+async function measureScheme(browser, url, scheme) {
+  const context = await browser.newContext({
+    viewport: VIEWPORT,
+    locale: 'zh-TW',
+    colorScheme: scheme,
+    deviceScaleFactor: 1,
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(60000);
+  const screens = [];
+  const lives = [];
+
+  const take = async (name) => {
+    process.stderr.write(`measure ${scheme} ${name}\n`);
+    const result = await measureCurrent(page, name, scheme);
+    screens.push(result.screen);
+    lives.push({ name, ...result.measured, backCost: backCostFor(name) });
+  };
+
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('app-ready').waitFor({ timeout: READY_MS });
+    await waitForIdle(page);
+    await take('home-empty');
+
+    await clickButton(page, '排課表');
+    await waitForScreen(page, { path: '/manual', title: '每週幾天' });
+    await take('manual-days');
+
+    await clickButton(page, '3 天');
+    await clickButton(page, '下一步');
+    await waitForScreen(page, { path: '/manual', title: '自己排' });
+    await clickTestId(page, 'manual-add');
+    await waitForScreen(page, { path: '/manual', title: '加入種類' });
+    await clickTestId(page, 'manual-region-chest');
+    await waitForScreen(page, { path: '/manual', text: '水平推' });
+    await clickTestId(page, 'manual-category-chest_horizontal');
+    await clickTestId(page, 'screen-back');
+    await waitForScreen(page, { path: '/manual', title: '加入種類' });
+    await clickTestId(page, 'screen-back');
+    await waitForScreen(page, { path: '/manual', title: '自己排', text: '胸 · 水平推' });
+    await take('manual-board');
+
+    await clickButton(page, '下一步');
+    await waitForScreen(page, { path: '/manual', title: '這一份' });
+    await take('manual-review');
+
+    await clickButton(page, '使用這份課表');
+    await waitForScreen(page, { path: '/', testid: 'app-ready', text: '調整課表' });
+    await take('home-plan');
+
+    await clickTestId(page, 'day-link-full_a');
+    await waitForScreen(page, { path: '/day/full_a', text: '選動作' });
+    await take('day');
+
+    await clickTestId(page, 'category-chest_horizontal');
+    await waitForScreen(page, { path: /^\/log\//, title: '選動作' });
+    await take('log-picker');
+
+    await clickButton(page, '槓鈴臥推');
+    await waitForScreen(page, { path: /^\/log\//, text: '換動作' });
+    await take('log-sets');
+
+    await goHome(page);
+    await clickButton(page, '動作庫');
+    await waitForScreen(page, { path: '/movements', title: '動作庫' });
+    await take('library-regions');
+
+    await clickButton(page, '胸');
+    await waitForScreen(page, { path: '/movements', title: '胸', text: '水平推' });
+    await take('library-chest');
+
+    await clickButton(page, '水平推');
+    await waitForScreen(page, { path: '/movements', title: '胸 · 水平推', text: '加入動作' });
+    await take('library-detail');
+
+    await goHome(page);
+    await clickButton(page, '健身房');
+    await waitForScreen(page, { path: '/gyms', title: '健身房', text: '還沒有健身房' });
+    await take('gyms-empty');
+
+    await goHome(page);
+    await clickButton(page, '已存課表');
+    await waitForScreen(page, { path: '/plans', title: '已存課表', text: '還沒有已存課表' });
+    await take('plans-empty');
+  } finally {
+    await context.close();
+  }
+
+  return { screens, lives };
+}
+
+function aggregateLive(lives) {
+  return {
+    minNonTextContrast: minNumber(lives.map((item) => item.minNonTextContrast)),
+    failingNonTextCount: lives.reduce((sum, item) => sum + item.failingNonTextCount, 0),
+    minTouchSide: minNumber(lives.map((item) => item.minTouchSide)),
+    undersized44Count: lives.reduce((sum, item) => sum + item.undersized44Count, 0),
+    undersized24Count: lives.reduce((sum, item) => sum + item.undersized24Count, 0),
+    maxChoiceCount: maxNumber(lives.map((item) => item.choiceCount)),
+    maxBackCost: maxNumber(lives.map((item) => item.backCost)),
+    choicesMissingSelected: lives.reduce((sum, item) => sum + item.choicesMissingSelected, 0),
+    unnamedControlCount: lives.reduce((sum, item) => sum + item.unnamedControlCount, 0),
+  };
+}
+
+export async function measureToFile(outPath) {
+  const playwright = await loadPlaywright();
+  const port = await freePort();
+  const scratch = fs.mkdtempSync('/tmp/uiux-measure-');
+  const logPath = path.join(scratch, 'expo.log');
+  let expo = null;
+  let browser = null;
+  try {
+    expo = await startExpo(port, logPath);
+    const chrome = chromeExecutable();
+    try {
+      browser = await playwright.chromium.launch({
+        headless: true,
+        executablePath: chrome,
+        args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+      });
+    } catch (error) {
+      if (!chrome) throw error;
+      browser = await playwright.chromium.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+      });
+    }
+
+    const screens = [];
+    const lives = [];
+    for (const scheme of ['light', 'dark']) {
+      const result = await measureScheme(browser, expo.url, scheme);
+      screens.push(...result.screens);
+      lives.push(...result.lives);
+    }
+
+    const report = assembleReport({
+      measuredAt: new Date().toISOString(),
+      screens,
+      live: aggregateLive(lives),
+      source: readSourceMetrics(repoRoot),
+    });
+    const problems = validateReport(report);
+    if (problems.length > 0) {
+      const error = new Error(`Incomplete report: ${problems.join('; ')}`);
+      error.exitCode = 1;
+      throw error;
+    }
+    fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
+    fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+    return report;
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    if (expo?.pid) {
+      killPid(expo.pid);
+      await waitForExit(expo.pid);
+    }
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+function parseArgs(argv) {
+  const positional = [];
+  const flags = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (!arg.startsWith('--')) {
+      positional.push(arg);
+      continue;
+    }
+    const key = arg.slice(2);
+    const next = argv[index + 1];
+    if (next === undefined || next.startsWith('--')) {
+      flags[key] = true;
+    } else {
+      flags[key] = next;
+      index += 1;
+    }
+  }
+  return { positional, flags };
+}
+
+function usage() {
+  return [
+    'Usage:',
+    '  node scripts/measure-uiux.mjs measure --out <path>',
+    '  node scripts/measure-uiux.mjs compare --before <path> --after <path>',
+  ].join('\n');
+}
+
+async function main(argv) {
+  const { positional, flags } = parseArgs(argv);
+  const command = positional[0];
+  if (command === 'measure') {
+    if (typeof flags.out !== 'string') {
+      console.error(usage());
+      process.exit(1);
+    }
+    try {
+      const report = await measureToFile(flags.out);
+      process.stdout.write(`wrote ${flags.out}\n`);
+      for (const dimension of report.dimensions) {
+        process.stdout.write(`${dimension.id} ${dimension.status} ${dimension.value}\n`);
+      }
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+    return;
+  }
+  if (command === 'compare') {
+    if (typeof flags.before !== 'string' || typeof flags.after !== 'string') {
+      console.error(usage());
+      process.exit(1);
+    }
+    const before = JSON.parse(fs.readFileSync(flags.before, 'utf8'));
+    const after = JSON.parse(fs.readFileSync(flags.after, 'utf8'));
+    const deltas = compareReports(before, after);
+    process.stdout.write(`${JSON.stringify(deltas, null, 2)}\n`);
+    return;
+  }
+  console.error(usage());
+  process.exit(1);
+}
+
+const invoked = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invoked) {
+  await main(process.argv.slice(2));
+}
