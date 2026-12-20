@@ -55,6 +55,8 @@ HEADINGS = [
     "## Verification",
 ]
 
+REQUIRED_JOBS = ("hygiene", "mobile", "client", "boot")
+
 ADVISORY_URL = "https://github.com/peter1997546/fitness-app/security/advisories/new"
 CONDUCT_EMAIL = "peter1997546@gmail.com"
 
@@ -152,8 +154,10 @@ def workflow_problems(name, data):
     if data.get("permissions") != {"contents": "read"}:
         problems.append(f"{name}: permissions must set contents to read")
     jobs = data.get("jobs")
-    if not isinstance(jobs, dict) or "hygiene" not in jobs:
-        problems.append(f"{name}: missing job hygiene")
+    present = jobs if isinstance(jobs, dict) else {}
+    for job in REQUIRED_JOBS:
+        if job not in present:
+            problems.append(f"{name}: missing job {job}")
     return problems
 
 
@@ -397,10 +401,23 @@ def self_test():
     )
     assert props_for(sections, "README.md")["trim_trailing_whitespace"] == "false"
     assert props_for(sections, "notes.txt")["indent_style"] == "space"
+    complete_jobs = {job: {} for job in REQUIRED_JOBS}
     assert workflow_problems("ci.yml", {"permissions": {"contents": "read"}, "jobs": {}})
     assert workflow_problems(
         "ci.yml",
         {"permissions": {"contents": "read"}, "jobs": {"hygiene": {}}},
+    )
+    for missing in REQUIRED_JOBS:
+        jobs = dict(complete_jobs)
+        del jobs[missing]
+        problems = workflow_problems(
+            "ci.yml",
+            {"permissions": {"contents": "read"}, "jobs": jobs},
+        )
+        assert problems == [f"ci.yml: missing job {missing}"]
+    assert workflow_problems(
+        "ci.yml",
+        {"permissions": {"contents": "read"}, "jobs": complete_jobs},
     ) == []
     assert template_problems("\n".join(HEADINGS) + "\n") == []
     assert gitignore_problems(".env\n.env.*\n!.env.example\n") == []
