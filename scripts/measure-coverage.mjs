@@ -12,7 +12,7 @@ function walkTs(dir, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walkTs(full, acc);
-    else if (entry.name.endsWith(".ts")) acc.push(full);
+    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) acc.push(full);
   }
   return acc;
 }
@@ -22,7 +22,7 @@ function relativePosix(filePath) {
 }
 
 function excluded(rel, gates) {
-  if (rel.endsWith(".test.ts")) return true;
+  if (rel.endsWith(".test.ts") || rel.endsWith(".test.tsx")) return true;
   return gates.exclude.includes(rel);
 }
 
@@ -31,11 +31,15 @@ function parseLcov(text) {
   let current = null;
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
-      current = { path: line.slice(3), covered: 0, total: 0 };
+      current = { path: line.slice(3), covered: 0, total: 0, branchCovered: 0, branchTotal: 0 };
     } else if (current && line.startsWith("FNH:")) {
       current.covered = Number(line.slice(4));
     } else if (current && line.startsWith("FNF:")) {
       current.total = Number(line.slice(4));
+    } else if (current && line.startsWith("BRH:")) {
+      current.branchCovered = Number(line.slice(4));
+    } else if (current && line.startsWith("BRF:")) {
+      current.branchTotal = Number(line.slice(4));
     } else if (line === "end_of_record" && current) {
       files.push(current);
       current = null;
@@ -97,7 +101,7 @@ function loadFileFunctions(rel) {
   if (!match || match.total <= 0) {
     throw new Error(`${rel} produced no function coverage`);
   }
-  return match.total;
+  return match;
 }
 
 export function measureCoverage(gates = loadGates()) {
@@ -119,7 +123,13 @@ export function measureCoverage(gates = loadGates()) {
   for (const file of measured) {
     const rel = file.path.replace(/\\/g, "/");
     if (!rel.startsWith("src/") || rel.endsWith(".test.ts") || rel.endsWith(".test.tsx")) continue;
-    byPath.set(rel, { path: rel, covered: file.covered, total: file.total });
+    byPath.set(rel, {
+      path: rel,
+      covered: file.covered,
+      total: file.total,
+      branchCovered: file.branchCovered,
+      branchTotal: file.branchTotal,
+    });
   }
 
   const included = walkTs(path.join(repoRoot, "src"))
@@ -134,7 +144,14 @@ export function measureCoverage(gates = loadGates()) {
       files.push(hit);
       continue;
     }
-    files.push({ path: rel, covered: 0, total: loadFileFunctions(rel) });
+    const loaded = loadFileFunctions(rel);
+    files.push({
+      path: rel,
+      covered: 0,
+      total: loaded.total,
+      branchCovered: 0,
+      branchTotal: loaded.branchTotal,
+    });
   }
 
   const covered = files.reduce((sum, file) => sum + file.covered, 0);
@@ -143,5 +160,11 @@ export function measureCoverage(gates = loadGates()) {
   if (functions === null) {
     throw new Error("function coverage is unmeasured");
   }
-  return { covered, total, functions, files };
+  const branchCovered = files.reduce((sum, file) => sum + file.branchCovered, 0);
+  const branchTotal = files.reduce((sum, file) => sum + file.branchTotal, 0);
+  const branches = functionPercent(branchCovered, branchTotal);
+  if (branches === null) {
+    throw new Error("branch coverage is unmeasured");
+  }
+  return { covered, total, functions, branchCovered, branchTotal, branches, files };
 }

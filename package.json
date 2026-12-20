@@ -21,7 +21,7 @@
     "test:uiux": "node --test scripts/measure-uiux.test.mjs scripts/uiux-gates.test.mjs",
     "test:coverage": "node --test scripts/coverage-gates.test.mjs",
     "test:line-coverage": "node --test scripts/line-coverage-gates.test.mjs",
-    "check:unit-coverage": "c8 --all --include 'src/**/*.ts' --include 'src/**/*.tsx' --exclude '**/*.test.ts' --exclude '**/*.test.tsx' --reporter=text --reporter=text-summary --check-coverage --lines 95 --statements 95 --functions 0 --branches 0 npm test",
+    "check:unit-coverage": "c8 --all --include 'src/**/*.ts' --include 'src/**/*.tsx' --exclude '**/*.test.ts' --exclude '**/*.test.tsx' --reporter=text --reporter=text-summary --check-coverage --lines 95 --statements 95 --functions 95 --branches 80 npm test",
     "test": "node --import ./scripts/unit/register.mjs --import tsx --test 'src/**/*.test.ts' 'src/**/*.test.tsx'",
     "verify:training-save": "node --import tsx .cursor/skills/verify-training-save/scripts/check.ts",
     "test:apk-plan": "node --test scripts/apk/*.test.mjs"

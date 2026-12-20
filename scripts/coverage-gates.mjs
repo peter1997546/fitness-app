@@ -36,6 +36,11 @@ export function evaluateGates({ report, previous = null, gates }) {
     failures.push("function coverage is unmeasured");
     return failures;
   }
+  const currentBranches = functionPercent(report?.branchCovered, report?.branchTotal);
+  if (currentBranches === null) {
+    failures.push("branch coverage is unmeasured");
+    return failures;
+  }
   if (!previous) return failures;
   const before = functionPercent(previous.covered, previous.total);
   if (before === null) {
@@ -46,6 +51,17 @@ export function evaluateGates({ report, previous = null, gates }) {
   if (drop > gates.maxDrop) {
     failures.push(
       `function coverage dropped ${drop} from ${before} to ${current}, maxDrop ${gates.maxDrop}`,
+    );
+  }
+  const beforeBranches = functionPercent(previous.branchCovered, previous.branchTotal);
+  if (beforeBranches === null) {
+    failures.push("branch coverage cannot compare with the previous report");
+    return failures;
+  }
+  const branchDrop = beforeBranches - currentBranches;
+  if (branchDrop > gates.maxDrop) {
+    failures.push(
+      `branch coverage dropped ${branchDrop} from ${beforeBranches} to ${currentBranches}, maxDrop ${gates.maxDrop}`,
     );
   }
   return failures;
