@@ -61,5 +61,5 @@ Preconditions:
 - The training date is the computer's local date, not UTC.
 - `peakBefore` excludes the current visit, and `openVisit` continues the same visit for 60 minutes, so a same-day reload of day 1 does not show `最佳`. Drive the reset path on day 2 after a day 1 save.
 - `重設最佳` is absent while the caption is `沒有最佳`.
-- `歷史紀錄` lists earlier sessions for this plan, day, and block, and it excludes the current visit. A same-day reset on day 2 leaves day 2 history at `還沒有紀錄`. The day 1 visit is still in storage, and reopening day 1 still shows `40`.
+- `歷史紀錄` lists earlier sessions for this plan, day, block, and selected movement, and it excludes the current visit. A same-day reset on day 2 leaves day 2 history at `還沒有紀錄`. The day 1 visit is still in storage, and reopening day 1 still shows `40`.
 - The first open of a day or log route can still be bundling. Wait for the category or movement text before the next click.

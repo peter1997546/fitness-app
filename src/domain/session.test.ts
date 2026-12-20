@@ -633,6 +633,7 @@ test("resetPeak clears the saved peak and keeps the earlier session", () => {
       planId,
       dayId: fullA.id,
       blockId: firstBlock,
+      movementId: lat.id,
       excludingVisitId: second.visitId,
     }).map((session) => session.sets),
     [[{ index: 0, weight: 40, reps: 8 }]],
