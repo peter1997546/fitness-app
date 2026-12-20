@@ -239,10 +239,13 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     (input: { movementId: MovementId; visitId: VisitId; blockId: BlockId }) => {
       const current = stateRef.current;
       if (!current) return;
-      commit(resetPeakInState(current, { ...input, now: new Date().toISOString() }));
-      void save();
+      const now = new Date().toISOString();
+      commit(resetPeakInState(current, { ...input, now }));
+      const baseline = pendingRef.current ?? savedStateRef.current;
+      if (!baseline) return;
+      writeDisk(resetPeakInState(baseline, { ...input, now }));
     },
-    [commit, save],
+    [commit, writeDisk],
   );
 
   const addMovement = useCallback(
