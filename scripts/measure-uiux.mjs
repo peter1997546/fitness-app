@@ -98,7 +98,7 @@ const LOWER_IS_BETTER = new Set([
 ]);
 
 const PLAYWRIGHT_INSTALL =
-  "npm install --prefix .cursor/skills/verify-fitness-app/scripts";
+  "npm ci --prefix .cursor/skills/verify-fitness-app/scripts";
 
 const READY_MS = Number(process.env.UIUX_MEASURE_READY_MS || 240000);
 

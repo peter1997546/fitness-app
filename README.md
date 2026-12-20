@@ -50,6 +50,8 @@ python3 scripts/check-repo.py
 
 The command reads `.editorconfig` and checks the contributor files, the editor defaults, the CI files, and `src/`. It parses the YAML under `.github`.
 
+Unit test line coverage stays at or above 98%. Branch coverage stays at or above 85%. Statement coverage stays at or above 98%. Function coverage stays at 100%.
+
 CI has five jobs.
 
 - `hygiene` runs that command, `python3 scripts/check-program-docs.py`, `python3 scripts/emit-program.py --check`, and `bash scripts/run-actionlint.sh`.
