@@ -397,3 +397,140 @@ void test("a zip64 locator that is missing or truncated returns null", () => {
   smashed[locator] = 0;
   assert.equal(readRpManifest(tracked(smashed).reader), null);
 });
+
+void test("zip64 can replace only the offset, only the size, or only the count", () => {
+  const manifest = text("zip64-part");
+  for (const mode of ["offset", "size", "count"] as const) {
+    assert.deepEqual(
+      readRpManifest(tracked(zip64Partial(manifest, mode)).reader),
+      manifest,
+    );
+  }
+});
+
+void test("a zip64 directory with a bad header or a short extra field returns null", () => {
+  const manifest = text("zip64");
+  const full = zip64Manifest(manifest);
+  const badHeader = Uint8Array.from(full);
+  const header = badHeader.length - 22 - 20 - 56;
+  badHeader[header] = 0;
+  assert.equal(readRpManifest(tracked(badHeader).reader), null);
+
+  const shortExtra = Uint8Array.from(full);
+  const central = manifestLocalLength(manifest);
+  shortExtra[central + 30] = 4;
+  shortExtra[central + 31] = 0;
+  assert.equal(readRpManifest(tracked(shortExtra).reader), null);
+});
+
+void test("a central header with the wrong signature returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const smashed = Uint8Array.from(built.bytes);
+  const central = built.payloads[0];
+  if (!central) throw new Error("payload");
+  const directory = central.start + central.length;
+  smashed[directory] = 0;
+  assert.equal(readRpManifest(tracked(smashed).reader), null);
+});
+
+void test("a deflated payload whose inflated length disagrees returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest-bytes"), method: 8 },
+  ]);
+  const smashed = Uint8Array.from(built.bytes);
+  const central = built.payloads[0];
+  if (!central) throw new Error("payload");
+  const directory = central.start + central.length;
+  smashed[directory + 24] = 1;
+  smashed[directory + 25] = 0;
+  smashed[directory + 26] = 0;
+  smashed[directory + 27] = 0;
+  assert.equal(readRpManifest(tracked(smashed).reader), null);
+});
+
+function manifestLocalLength(data: Uint8Array): number {
+  return 30 + "manifest.json".length + data.length;
+}
+
+function zip64Partial(
+  data: Uint8Array,
+  mode: "offset" | "size" | "count",
+): Uint8Array {
+  const name = Buffer.from("manifest.json");
+  const checksum = crc32(data);
+  const local = Buffer.concat([
+    le32(0x04034b50),
+    le16(45),
+    le16(0),
+    le16(0),
+    le16(0),
+    le16(0),
+    le32(checksum),
+    le32(data.length),
+    le32(data.length),
+    le16(name.length),
+    le16(0),
+    name,
+    data,
+  ]);
+  const extraParts = [le16(1), le16(mode === "size" ? 16 : 8)];
+  if (mode === "size") {
+    extraParts.push(le64(data.length), le64(data.length));
+  } else if (mode === "offset") {
+    extraParts.push(le64(0));
+  }
+  const extra = mode === "count" ? Buffer.alloc(0) : Buffer.concat(extraParts);
+  const central = Buffer.concat([
+    le32(0x02014b50),
+    le16(45),
+    le16(45),
+    le16(0),
+    le16(0),
+    le16(0),
+    le16(0),
+    le32(checksum),
+    le32(mode === "size" ? 0xffffffff : data.length),
+    le32(mode === "size" ? 0xffffffff : data.length),
+    le16(name.length),
+    le16(extra.length),
+    le16(0),
+    le16(0),
+    le16(0),
+    le32(0),
+    le32(mode === "offset" ? 0xffffffff : 0),
+    name,
+    extra,
+  ]);
+  const eocd64Offset = local.length + central.length;
+  const eocd64 = Buffer.concat([
+    le32(0x06064b50),
+    le64(44),
+    le16(45),
+    le16(45),
+    le32(0),
+    le32(0),
+    le64(1),
+    le64(1),
+    le64(central.length),
+    le64(local.length),
+  ]);
+  const locator = Buffer.concat([
+    le32(0x07064b50),
+    le32(0),
+    le64(eocd64Offset),
+    le32(1),
+  ]);
+  const end = Buffer.concat([
+    le32(0x06054b50),
+    le16(0),
+    le16(0),
+    le16(mode === "count" ? 0xffff : 1),
+    le16(mode === "count" ? 0xffff : 1),
+    le32(0xffffffff),
+    le32(0xffffffff),
+    le16(0),
+  ]);
+  return Buffer.concat([local, central, eocd64, locator, end]);
+}

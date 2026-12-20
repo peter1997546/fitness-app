@@ -241,6 +241,78 @@ void test("removeGym drops that gym from a member and leaves a non-member", () =
   );
 });
 
+function mustMove(
+  state: AppState,
+  input: {
+    gymId: Parameters<typeof moveInRank>[1]["gymId"];
+    categoryId: CategoryId;
+    movementId: Parameters<typeof moveInRank>[1]["movementId"];
+  },
+): AppState {
+  const down = moveInRank(state, { ...input, direction: "down" });
+  if (down.ok) return down.state;
+  const up = moveInRank(state, { ...input, direction: "up" });
+  if (!up.ok) throw new Error(up.reason);
+  return up.state;
+}
+
+void test("removeGym drops that gym's rank and keeps the other gym's rank", () => {
+  const first = addGym(initialState(program), { name: "北館" });
+  if (!first.ok) throw new Error(first.reason);
+  const second = addGym(first.state, { name: "南館" });
+  if (!second.ok) throw new Error(second.reason);
+  const category = program.categories[0];
+  if (!category) throw new Error("category");
+  const north = addMovement(program, second.state, {
+    categoryId: category.id,
+    name: "北推",
+    gymId: first.gymId,
+  });
+  if (!north.ok) throw new Error(north.reason);
+  const northPair = addMovement(program, north.state, {
+    categoryId: category.id,
+    name: "北飛",
+    gymId: first.gymId,
+  });
+  if (!northPair.ok) throw new Error(northPair.reason);
+  const south = addMovement(program, northPair.state, {
+    categoryId: category.id,
+    name: "南推",
+    gymId: second.gymId,
+  });
+  if (!south.ok) throw new Error(south.reason);
+  const southPair = addMovement(program, south.state, {
+    categoryId: category.id,
+    name: "南飛",
+    gymId: second.gymId,
+  });
+  if (!southPair.ok) throw new Error(southPair.reason);
+  const rankedNorth = mustMove(southPair.state, {
+    gymId: first.gymId,
+    categoryId: category.id,
+    movementId: north.movementId,
+  });
+  const ranked = mustMove(rankedNorth, {
+    gymId: second.gymId,
+    categoryId: category.id,
+    movementId: south.movementId,
+  });
+  assert.equal(
+    ranked.ranks.some((item) => item.gymId === first.gymId),
+    true,
+  );
+  assert.equal(
+    ranked.ranks.some((item) => item.gymId === second.gymId),
+    true,
+  );
+  const removed = removeGym(ranked, { gymId: first.gymId });
+  if (!removed.ok) throw new Error(removed.reason);
+  assert.deepEqual(
+    removed.state.ranks.map((item) => item.gymId),
+    [second.gymId],
+  );
+});
+
 void test("a rank is created by a move, not by at_edge, and a new member appends", () => {
   const added = mustOk(addGym(initialState(program), { name: "健身房" }));
   const category = present(program.categories[0], "category");

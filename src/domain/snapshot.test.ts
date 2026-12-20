@@ -973,3 +973,85 @@ void test("a version 1 visit keeps known slots when the day is not in the catalo
   assert.equal(visit.dayId, "missing_day");
   assert.equal(visit.slots[0]?.rows[0]?.weight, "80");
 });
+
+void test("a stored rank appends a member the saved order omitted", () => {
+  const category = present(program.categories[0], "category");
+  const gym = mustOk(addGym(initialState(program), { name: "北館" }));
+  const first = mustOk(
+    addMovement(program, gym.state, {
+      categoryId: category.id,
+      name: "甲",
+      gymId: gym.gymId,
+    }),
+  );
+  const second = mustOk(
+    addMovement(program, first.state, {
+      categoryId: category.id,
+      name: "乙",
+      gymId: gym.gymId,
+    }),
+  );
+  const raw = jsonOf(second.state);
+  raw.ranks = [
+    {
+      gymId: gym.gymId,
+      categoryId: category.id,
+      movementIds: [first.movementId],
+    },
+  ];
+  const parsed = parseSnapshot(raw, program);
+  assert.deepEqual(parsed.ranks[0]?.movementIds, [
+    first.movementId,
+    second.movementId,
+  ]);
+});
+
+void test("a visit on a saved plan keeps that plan's day after another plan is adopted", () => {
+  const saved = mustOk(
+    savePlan(adoptPlan(initialState(program), planFor(4)), {
+      name: "四天",
+      overwrite: false,
+      plan: planFor(4),
+    }),
+  );
+  const upper = saved.state.plan?.week.days.find(
+    (item) => item.label === "上肢 A",
+  );
+  if (!upper) throw new Error("day");
+  const opened = mustOpen(
+    openVisit(saved.state, {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const switched = adoptPlan(opened.state, planFor(3));
+  const parsed = parseSnapshot(toSnapshot(switched), program);
+  const visit = parsed.visits[0];
+  if (!visit) throw new Error("visit");
+  assert.equal(visit.planId, saved.planId);
+  assert.equal(visit.dayId, upper.id);
+  assert.equal(visit.slots.length, upper.blocks.length);
+  assert.equal(parsed.plan?.week.id, "three_day");
+  assert.equal(parsed.library[0]?.id, saved.planId);
+});
+
+void test("a visit whose day is gone clears rows that have no movement", () => {
+  const opened = loggedUpper(initialState(program));
+  const raw = jsonOf(opened);
+  raw.version = 1;
+  delete raw.plan;
+  delete raw.library;
+  if (!isUnknownList(raw.visits) || !isRecord(raw.visits[0]))
+    throw new Error("visit");
+  raw.visits[0].dayId = "missing_day";
+  const slots = raw.visits[0].slots;
+  if (!isUnknownList(slots) || !isRecord(slots[0])) throw new Error("slot");
+  slots[0].movementId = null;
+  slots[0].rows = [{ weight: "80", reps: "5" }];
+  const parsed = parseSnapshot(raw, program);
+  const slot = parsed.visits[0]?.slots[0];
+  if (!slot) throw new Error("slot");
+  assert.equal(slot.movementId, null);
+  assert.deepEqual(slot.rows, [{ weight: "", reps: "" }]);
+});
