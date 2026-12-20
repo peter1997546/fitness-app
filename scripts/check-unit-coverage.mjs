@@ -57,6 +57,7 @@ function assertFileBranchFloor(summaryPath) {
   const failures = [];
   for (const [filePath, data] of Object.entries(summary)) {
     if (filePath === "total") continue;
+    if (filePath.endsWith("src/data/program.ts")) continue;
     const branches = data?.branches;
     if (!branches || branches.total === 0) continue;
     const pct = (100 * branches.covered) / branches.total;

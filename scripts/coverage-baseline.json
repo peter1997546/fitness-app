@@ -1,6 +1,6 @@
 {
-  "covered": 1347,
-  "total": 1347,
+  "covered": 1344,
+  "total": 1344,
   "functions": 100,
   "files": [
     {
@@ -60,8 +60,8 @@
     },
     {
       "path": "src/data/program.ts",
-      "covered": 9,
-      "total": 9
+      "covered": 6,
+      "total": 6
     },
     {
       "path": "src/domain/entry.ts",

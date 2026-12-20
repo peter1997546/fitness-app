@@ -829,20 +829,3 @@ export const programSource = {
     }
   ]
 };
-
-export function catalogComplete(source: {
-  muscles: readonly unknown[];
-  categories: readonly unknown[];
-  weeks: readonly unknown[];
-  seedMovements: readonly unknown[];
-}): boolean {
-  if (source.muscles.length === 0) return false;
-  if (source.categories.length === 0) return false;
-  if (source.weeks.length === 0) return false;
-  if (source.seedMovements.length === 0) return false;
-  return true;
-}
-
-if (!catalogComplete(programSource)) {
-  throw new Error("program");
-}
