@@ -384,6 +384,7 @@ export function recentSessions(
     planId: PlanId;
     dayId: DayId;
     blockId: BlockId;
+    movementId: MovementId;
     excludingVisitId: VisitId;
     limit?: number;
   },
@@ -396,7 +397,7 @@ export function recentSessions(
     if (visit.planId !== input.planId || visit.dayId !== input.dayId) continue;
     for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
       const log = visit.slots[slotIndex];
-      if (!log || log.blockId !== input.blockId || log.movementId === null) continue;
+      if (!log || log.blockId !== input.blockId || log.movementId !== input.movementId) continue;
       const sets = completedSets(log.rows);
       if (sets.length === 0) continue;
       found.push({
