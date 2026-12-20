@@ -442,6 +442,36 @@ export function resetPeak(
   );
 }
 
+function considerPeakSet(
+  bestByIndex: Map<number, Recency & { readonly set: PositionalSet }>,
+  candidate: Recency & { readonly set: PositionalSet },
+): void {
+  const current = bestByIndex.get(candidate.set.index);
+  if (!current || betterSet(candidate, current)) {
+    bestByIndex.set(candidate.set.index, candidate);
+  }
+}
+
+function collectPeakSets(
+  visit: Visit,
+  visitIndex: number,
+  movementId: MovementId,
+  bestByIndex: Map<number, Recency & { readonly set: PositionalSet }>,
+): void {
+  for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+    const log = visit.slots[slotIndex];
+    if (!log || log.movementId !== movementId) continue;
+    for (const set of completedSets(log.rows)) {
+      considerPeakSet(bestByIndex, {
+        updatedAt: visit.updatedAt,
+        visitIndex,
+        slotIndex,
+        set,
+      });
+    }
+  }
+}
+
 export function peakBefore(
   state: AppState,
   input: { movementId: MovementId; excludingVisitId: VisitId },
@@ -455,21 +485,7 @@ export function peakBefore(
     const visit = state.visits[visitIndex];
     if (!visit || visit.id === input.excludingVisitId) continue;
     if (!visitCountsTowardPeak(visit, peakResetAt)) continue;
-    for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
-      const log = visit.slots[slotIndex];
-      if (!log || log.movementId !== input.movementId) continue;
-      for (const set of completedSets(log.rows)) {
-        const candidate = {
-          updatedAt: visit.updatedAt,
-          visitIndex,
-          slotIndex,
-          set,
-        };
-        const current = bestByIndex.get(set.index);
-        if (!current || betterSet(candidate, current))
-          bestByIndex.set(set.index, candidate);
-      }
-    }
+    collectPeakSets(visit, visitIndex, input.movementId, bestByIndex);
   }
   return [...bestByIndex.values()]
     .map((item) => item.set)
@@ -483,6 +499,47 @@ export type SlotSession = {
   readonly movementId: MovementId;
   readonly sets: readonly PositionalSet[];
 };
+
+function visitMatchesSession(
+  visit: Visit | undefined,
+  input: {
+    planId: PlanId;
+    dayId: DayId;
+    excludingVisitId: VisitId;
+  },
+): visit is Visit {
+  if (!visit || visit.id === input.excludingVisitId) return false;
+  return visit.planId === input.planId && visit.dayId === input.dayId;
+}
+
+function collectSlotSessions(
+  visit: Visit,
+  visitIndex: number,
+  input: { blockId: BlockId; movementId: MovementId },
+  found: (Recency & SlotSession)[],
+): void {
+  for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+    const log = visit.slots[slotIndex];
+    if (
+      !log ||
+      log.blockId !== input.blockId ||
+      log.movementId !== input.movementId
+    ) {
+      continue;
+    }
+    const sets = completedSets(log.rows);
+    if (sets.length === 0) continue;
+    found.push({
+      updatedAt: visit.updatedAt,
+      visitIndex,
+      slotIndex,
+      visitId: visit.id,
+      trainingDate: visit.trainingDate,
+      movementId: log.movementId,
+      sets,
+    });
+  }
+}
 
 export function recentSessions(
   state: AppState,
@@ -499,28 +556,8 @@ export function recentSessions(
   const found: (Recency & SlotSession)[] = [];
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
     const visit = state.visits[visitIndex];
-    if (!visit || visit.id === input.excludingVisitId) continue;
-    if (visit.planId !== input.planId || visit.dayId !== input.dayId) continue;
-    for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
-      const log = visit.slots[slotIndex];
-      if (
-        !log ||
-        log.blockId !== input.blockId ||
-        log.movementId !== input.movementId
-      )
-        continue;
-      const sets = completedSets(log.rows);
-      if (sets.length === 0) continue;
-      found.push({
-        updatedAt: visit.updatedAt,
-        visitIndex,
-        slotIndex,
-        visitId: visit.id,
-        trainingDate: visit.trainingDate,
-        movementId: log.movementId,
-        sets,
-      });
-    }
+    if (!visitMatchesSession(visit, input)) continue;
+    collectSlotSessions(visit, visitIndex, input, found);
   }
   found.sort((left, right) => {
     if (laterThan(left, right)) return -1;
@@ -600,6 +637,36 @@ export function movementProgress(
   return winningPeak(state, movementId, null);
 }
 
+function laterMovement(
+  best: (Recency & { readonly movementId: MovementId }) | null,
+  candidate: Recency & { readonly movementId: MovementId },
+): Recency & { readonly movementId: MovementId } {
+  if (!best || laterThan(candidate, best)) return candidate;
+  return best;
+}
+
+function lastInVisit(
+  visit: Visit,
+  visitIndex: number,
+  categoryId: CategoryId,
+  best: (Recency & { readonly movementId: MovementId }) | null,
+): (Recency & { readonly movementId: MovementId }) | null {
+  let current = best;
+  for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+    const log = visit.slots[slotIndex];
+    if (!log || log.categoryId !== categoryId || log.movementId === null) {
+      continue;
+    }
+    current = laterMovement(current, {
+      updatedAt: visit.updatedAt,
+      visitIndex,
+      slotIndex,
+      movementId: log.movementId,
+    });
+  }
+  return current;
+}
+
 export function lastMovementForCategory(
   state: AppState,
   input: { categoryId: CategoryId; excludingVisitId: VisitId },
@@ -608,22 +675,7 @@ export function lastMovementForCategory(
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
     const visit = state.visits[visitIndex];
     if (!visit || visit.id === input.excludingVisitId) continue;
-    for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
-      const log = visit.slots[slotIndex];
-      if (
-        !log ||
-        log.categoryId !== input.categoryId ||
-        log.movementId === null
-      )
-        continue;
-      const candidate = {
-        updatedAt: visit.updatedAt,
-        visitIndex,
-        slotIndex,
-        movementId: log.movementId,
-      };
-      if (!best || laterThan(candidate, best)) best = candidate;
-    }
+    best = lastInVisit(visit, visitIndex, input.categoryId, best);
   }
   return best ? best.movementId : null;
 }
@@ -645,26 +697,51 @@ function winningPeak(
     | null = null;
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
     const visit = state.visits[visitIndex];
-    if (!visit || (excludingVisitId !== null && visit.id === excludingVisitId))
-      continue;
-    if (!visitCountsTowardPeak(visit, peakResetAt)) continue;
-    for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
-      const log = visit.slots[slotIndex];
-      if (!log || log.movementId !== movementId) continue;
-      const sets = completedSets(log.rows);
-      if (sets.length === 0) continue;
-      const candidate = {
-        updatedAt: visit.updatedAt,
-        visitIndex,
-        slotIndex,
-        trainingDate: visit.trainingDate,
-        sets,
-      };
-      if (!best || laterThan(candidate, best)) best = candidate;
-    }
+    if (!peakVisitOpen(visit, excludingVisitId, peakResetAt)) continue;
+    best = winningPeakInVisit(visit, visitIndex, movementId, best);
   }
   if (!best) return null;
   return { trainingDate: best.trainingDate, sets: best.sets };
+}
+
+function peakVisitOpen(
+  visit: Visit | undefined,
+  excludingVisitId: VisitId | null,
+  peakResetAt: string | null,
+): visit is Visit {
+  if (!visit) return false;
+  if (excludingVisitId !== null && visit.id === excludingVisitId) return false;
+  return visitCountsTowardPeak(visit, peakResetAt);
+}
+
+function winningPeakInVisit(
+  visit: Visit,
+  visitIndex: number,
+  movementId: MovementId,
+  best: {
+    updatedAt: string;
+    visitIndex: number;
+    slotIndex: number;
+    trainingDate: string;
+    sets: PositionalSet[];
+  } | null,
+) {
+  let current = best;
+  for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+    const log = visit.slots[slotIndex];
+    if (!log || log.movementId !== movementId) continue;
+    const sets = completedSets(log.rows);
+    if (sets.length === 0) continue;
+    const candidate = {
+      updatedAt: visit.updatedAt,
+      visitIndex,
+      slotIndex,
+      trainingDate: visit.trainingDate,
+      sets,
+    };
+    if (!current || laterThan(candidate, current)) current = candidate;
+  }
+  return current;
 }
 
 function betterSet(
@@ -869,6 +946,79 @@ export function savePlan(
   return { ok: true, state: dropDraft(saved.state), planId: saved.planId };
 }
 
+function adoptPlanBody(
+  state: AppState,
+  plan: PlanBody,
+): {
+  adopted: Plan;
+  planned: AppState;
+} {
+  const adopted: Plan =
+    state.plan && samePlanBody(state.plan, plan)
+      ? state.plan
+      : { id: nextPlanId(state), week: plan.week };
+  const planned = state.plan === adopted ? state : { ...state, plan: adopted };
+  return { adopted, planned };
+}
+
+function insertNamedPlan(
+  planned: AppState,
+  adopted: Plan,
+  name: string,
+  adoptedIndex: number,
+): SavePlanResult {
+  if (adoptedIndex < 0) {
+    const entry: SavedPlan = { id: adopted.id, week: adopted.week, name };
+    return {
+      ok: true,
+      state: { ...planned, library: [...planned.library, entry] },
+      planId: adopted.id,
+    };
+  }
+  const copyId = nextPlanId(planned);
+  const entry: SavedPlan = { id: copyId, week: adopted.week, name };
+  return {
+    ok: true,
+    state: { ...planned, library: [...planned.library, entry] },
+    planId: copyId,
+  };
+}
+
+function replaceNamedPlan(
+  state: AppState,
+  planned: AppState,
+  adopted: Plan,
+  name: string,
+  namedIndex: number,
+): SavePlanResult {
+  const otherHasId = planned.library.some(
+    (item, index) => index !== namedIndex && item.id === adopted.id,
+  );
+  if (otherHasId) {
+    const copyId = nextPlanId(planned);
+    const entry: SavedPlan = { id: copyId, week: adopted.week, name };
+    const library = planned.library.map((item, index) =>
+      index === namedIndex ? entry : item,
+    );
+    return { ok: true, state: { ...planned, library }, planId: copyId };
+  }
+  const entry: SavedPlan = { id: adopted.id, week: adopted.week, name };
+  const current = planned.library[namedIndex];
+  if (
+    planned === state &&
+    current &&
+    current.id === entry.id &&
+    current.name === entry.name &&
+    samePlanBody(current, entry)
+  ) {
+    return { ok: true, state, planId: adopted.id };
+  }
+  const library = planned.library.map((item, index) =>
+    index === namedIndex ? entry : item,
+  );
+  return { ok: true, state: { ...planned, library }, planId: adopted.id };
+}
+
 function saveNamedPlan(
   state: AppState,
   input: { name: string; overwrite: boolean; plan: PlanBody },
@@ -877,63 +1027,17 @@ function saveNamedPlan(
   if (!cleaned.ok) return { ok: false, reason: cleaned.reason };
   const name = cleaned.name;
   const namedIndex = state.library.findIndex((item) => item.name === name);
-  if (namedIndex >= 0 && !input.overwrite)
+  if (namedIndex >= 0 && !input.overwrite) {
     return { ok: false, reason: "needs_overwrite" };
-
-  const adopted: Plan =
-    state.plan && samePlanBody(state.plan, input.plan)
-      ? state.plan
-      : { id: nextPlanId(state), week: input.plan.week };
-  const planned = state.plan === adopted ? state : { ...state, plan: adopted };
+  }
+  const { adopted, planned } = adoptPlanBody(state, input.plan);
   const adoptedIndex = planned.library.findIndex(
     (item) => item.id === adopted.id,
   );
-
   if (namedIndex < 0) {
-    if (adoptedIndex < 0) {
-      const entry: SavedPlan = { id: adopted.id, week: adopted.week, name };
-      return {
-        ok: true,
-        state: { ...planned, library: [...planned.library, entry] },
-        planId: adopted.id,
-      };
-    }
-    const copyId = nextPlanId(planned);
-    const entry: SavedPlan = { id: copyId, week: adopted.week, name };
-    return {
-      ok: true,
-      state: { ...planned, library: [...planned.library, entry] },
-      planId: copyId,
-    };
+    return insertNamedPlan(planned, adopted, name, adoptedIndex);
   }
-
-  const otherHasId = planned.library.some(
-    (item, index) => index !== namedIndex && item.id === adopted.id,
-  );
-  if (!otherHasId) {
-    const entry: SavedPlan = { id: adopted.id, week: adopted.week, name };
-    const current = planned.library[namedIndex];
-    if (
-      planned === state &&
-      current &&
-      current.id === entry.id &&
-      current.name === entry.name &&
-      samePlanBody(current, entry)
-    ) {
-      return { ok: true, state, planId: adopted.id };
-    }
-    const library = planned.library.map((item, index) =>
-      index === namedIndex ? entry : item,
-    );
-    return { ok: true, state: { ...planned, library }, planId: adopted.id };
-  }
-
-  const copyId = nextPlanId(planned);
-  const entry: SavedPlan = { id: copyId, week: adopted.week, name };
-  const library = planned.library.map((item, index) =>
-    index === namedIndex ? entry : item,
-  );
-  return { ok: true, state: { ...planned, library }, planId: copyId };
+  return replaceNamedPlan(state, planned, adopted, name, namedIndex);
 }
 
 export function loadPlan(

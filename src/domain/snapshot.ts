@@ -26,6 +26,7 @@ import {
   type PlanId,
   type Program,
   type Range,
+  type VisitId,
   type Week,
   type WeekId,
 } from "./program";
@@ -410,6 +411,30 @@ function readIds<T extends string>(
   return ids;
 }
 
+function liveMovementId(
+  value: unknown,
+  live: ReadonlySet<string>,
+): MovementId | null {
+  if (typeof value !== "string" || !isMovementId(value) || !live.has(value)) {
+    return null;
+  }
+  return value;
+}
+
+function parseRpLink(
+  item: unknown,
+  live: ReadonlySet<string>,
+  seen: Set<string>,
+): RpLink | null {
+  if (!isRecord(item)) return null;
+  const rpId = item.rpId;
+  if (typeof rpId !== "string" || rpId.length === 0) return null;
+  const movementId = liveMovementId(item.movementId, live);
+  if (!movementId || seen.has(rpId)) return null;
+  seen.add(rpId);
+  return { rpId, movementId };
+}
+
 function parseRpLinks(
   value: unknown,
   movements: readonly Movement[],
@@ -420,19 +445,8 @@ function parseRpLinks(
   const seen = new Set<string>();
   const links: RpLink[] = [];
   for (const item of value) {
-    if (!isRecord(item)) continue;
-    const rpId = item.rpId;
-    const movementId = item.movementId;
-    if (typeof rpId !== "string" || rpId.length === 0) continue;
-    if (
-      typeof movementId !== "string" ||
-      !isMovementId(movementId) ||
-      !live.has(movementId)
-    )
-      continue;
-    if (seen.has(rpId)) continue;
-    seen.add(rpId);
-    links.push({ rpId, movementId });
+    const link = parseRpLink(item, live, seen);
+    if (link) links.push(link);
   }
   return links;
 }
@@ -505,6 +519,70 @@ function alignLibrary(
   );
 }
 
+function listedRankIds(
+  value: unknown,
+  memberIds: ReadonlySet<string>,
+): { listed: MovementId[]; used: Set<string> } {
+  const listed: MovementId[] = [];
+  const used = new Set<string>();
+  if (!isUnknownList(value)) return { listed, used };
+  for (const id of value) {
+    if (
+      typeof id !== "string" ||
+      !isMovementId(id) ||
+      !memberIds.has(id) ||
+      used.has(id)
+    ) {
+      continue;
+    }
+    used.add(id);
+    listed.push(id);
+  }
+  return { listed, used };
+}
+
+function rankMembers(
+  movements: readonly Movement[],
+  categoryId: CategoryId,
+  gymId: GymId,
+): Movement[] {
+  return movements.filter(
+    (movement) =>
+      movement.categoryId === categoryId && movement.gymIds.includes(gymId),
+  );
+}
+
+function parseRankItem(
+  item: unknown,
+  program: Program,
+  gymIds: ReadonlySet<string>,
+  movements: readonly Movement[],
+  seen: Set<string>,
+): CategoryRank | null {
+  if (!isRecord(item)) return null;
+  const gymId = item.gymId;
+  const categoryId = item.categoryId;
+  if (typeof gymId !== "string" || !isGymId(gymId) || !gymIds.has(gymId)) {
+    return null;
+  }
+  if (typeof categoryId !== "string") return null;
+  const resolved = resolveCategory(program, categoryId, null);
+  if (!resolved) return null;
+  const key = `${gymId}\0${resolved}`;
+  if (seen.has(key)) return null;
+  seen.add(key);
+  const members = rankMembers(movements, resolved, gymId);
+  const memberIds = new Set<string>(members.map((movement) => movement.id));
+  const { listed, used } = listedRankIds(item.movementIds, memberIds);
+  const missing = members
+    .filter((movement) => !used.has(movement.id))
+    .slice()
+    .sort(compareMovements);
+  const movementIds = [...listed, ...missing.map((movement) => movement.id)];
+  if (movementIds.length === 0) return null;
+  return { gymId, categoryId: resolved, movementIds };
+}
+
 function parseRanks(
   value: unknown,
   program: Program,
@@ -516,44 +594,8 @@ function parseRanks(
   const seen = new Set<string>();
   const ranks: CategoryRank[] = [];
   for (const item of value) {
-    if (!isRecord(item)) continue;
-    const gymId = item.gymId;
-    const categoryId = item.categoryId;
-    if (typeof gymId !== "string" || !isGymId(gymId) || !gymIds.has(gymId))
-      continue;
-    if (typeof categoryId !== "string") continue;
-    const resolved = resolveCategory(program, categoryId, null);
-    if (!resolved) continue;
-    const key = `${gymId}\0${resolved}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const members = movements.filter(
-      (movement) =>
-        movement.categoryId === resolved && movement.gymIds.includes(gymId),
-    );
-    const memberIds = new Set<string>(members.map((movement) => movement.id));
-    const listed: MovementId[] = [];
-    const used = new Set<string>();
-    if (isUnknownList(item.movementIds)) {
-      for (const id of item.movementIds) {
-        if (
-          typeof id !== "string" ||
-          !isMovementId(id) ||
-          !memberIds.has(id) ||
-          used.has(id)
-        )
-          continue;
-        used.add(id);
-        listed.push(id);
-      }
-    }
-    const missing = members
-      .filter((movement) => !used.has(movement.id))
-      .slice()
-      .sort(compareMovements);
-    const movementIds = [...listed, ...missing.map((movement) => movement.id)];
-    if (movementIds.length === 0) continue;
-    ranks.push({ gymId, categoryId: resolved, movementIds });
+    const rank = parseRankItem(item, program, gymIds, movements, seen);
+    if (rank) ranks.push(rank);
   }
   return ranks;
 }
@@ -576,13 +618,13 @@ function parseStoredVisits(
   return visits;
 }
 
-function parseStoredVisit(
-  value: unknown,
-  program: Program,
-  movements: readonly Movement[],
-  plan: PlanBody | null,
-): StoredVisit | null {
-  if (!isRecord(value)) return null;
+function storedVisitIds(value: Record<string, unknown>): {
+  id: VisitId;
+  weekId: WeekId;
+  dayId: DayId;
+  trainingDate: string;
+  updatedAt: string;
+} | null {
   const id = value.id;
   const weekId = value.weekId;
   const dayId = value.dayId;
@@ -591,16 +633,25 @@ function parseStoredVisit(
   if (typeof id !== "string" || !isVisitId(id)) return null;
   if (typeof weekId !== "string" || !isWeekId(weekId)) return null;
   if (typeof dayId !== "string" || !isDayId(dayId)) return null;
-  if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate))
+  if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate)) {
     return null;
+  }
   if (typeof updatedAt !== "string") return null;
-  const dayPlan = dayForLegacyVisit(program, plan, weekId, dayId);
+  return { id, weekId, dayId, trainingDate, updatedAt };
+}
+
+function parseStoredVisit(
+  value: unknown,
+  program: Program,
+  movements: readonly Movement[],
+  plan: PlanBody | null,
+): StoredVisit | null {
+  if (!isRecord(value)) return null;
+  const ids = storedVisitIds(value);
+  if (!ids) return null;
+  const dayPlan = dayForLegacyVisit(program, plan, ids.weekId, ids.dayId);
   return {
-    id,
-    weekId,
-    dayId,
-    trainingDate,
-    updatedAt,
+    ...ids,
     slots: dayPlan
       ? repairSlots(value.slots, dayPlan, program, movements)
       : keepKnownSlots(value.slots, program, movements),
@@ -629,6 +680,21 @@ function parseVisitsV3(
   return visits;
 }
 
+function visitV3Ids(value: Record<string, unknown>): {
+  id: VisitId;
+  planId: PlanId;
+  weekId: WeekId;
+  dayId: DayId;
+  trainingDate: string;
+  updatedAt: string;
+} | null {
+  const stored = storedVisitIds(value);
+  if (!stored) return null;
+  const storedPlanId = value.planId;
+  if (typeof storedPlanId !== "string" || !isPlanId(storedPlanId)) return null;
+  return { ...stored, planId: storedPlanId };
+}
+
 function parseVisitV3(
   value: unknown,
   program: Program,
@@ -637,35 +703,24 @@ function parseVisitV3(
   library: readonly SavedPlan[],
 ): Visit | null {
   if (!isRecord(value)) return null;
-  const id = value.id;
-  const storedPlanId = value.planId;
-  const weekId = value.weekId;
-  const dayId = value.dayId;
-  const trainingDate = value.trainingDate;
-  const updatedAt = value.updatedAt;
-  if (typeof id !== "string" || !isVisitId(id)) return null;
-  if (typeof storedPlanId !== "string" || !isPlanId(storedPlanId)) return null;
-  if (typeof weekId !== "string" || !isWeekId(weekId)) return null;
-  if (typeof dayId !== "string" || !isDayId(dayId)) return null;
-  if (typeof trainingDate !== "string" || !isTrainingDate(trainingDate))
-    return null;
-  if (typeof updatedAt !== "string") return null;
+  const ids = visitV3Ids(value);
+  if (!ids) return null;
   const rpLogId = readRpLogId(value.rpLogId);
   const dayPlan = dayForStoredVisit(
     program,
     plan,
     library,
-    storedPlanId,
-    weekId,
-    dayId,
+    ids.planId,
+    ids.weekId,
+    ids.dayId,
   );
   const visit: Visit = {
-    id,
-    planId: storedPlanId,
-    weekId,
-    dayId,
-    trainingDate,
-    updatedAt,
+    id: ids.id,
+    planId: ids.planId,
+    weekId: ids.weekId,
+    dayId: ids.dayId,
+    trainingDate: ids.trainingDate,
+    updatedAt: ids.updatedAt,
     slots: dayPlan
       ? repairSlots(value.slots, dayPlan, program, movements)
       : keepKnownSlots(value.slots, program, movements),
@@ -717,17 +772,15 @@ function catalogDay(
   return found;
 }
 
-function keepKnownSlots(
-  value: unknown,
-  program: Program,
-  movements: readonly Movement[],
-): VisitSlot[] {
+type KeptSlot = {
+  categoryId: CategoryId;
+  blockId: BlockId | null;
+  item: Record<string, unknown>;
+};
+
+function collectKnownSlots(value: unknown, program: Program): KeptSlot[] {
   if (!isUnknownList(value)) return [];
-  const kept: {
-    categoryId: CategoryId;
-    blockId: BlockId | null;
-    item: Record<string, unknown>;
-  }[] = [];
+  const kept: KeptSlot[] = [];
   const seenBlock = new Set<string>();
   const seenCategory = new Set<string>();
   for (const item of value) {
@@ -745,27 +798,42 @@ function keepKnownSlots(
     seenCategory.add(categoryId);
     kept.push({ categoryId, blockId: null, item });
   }
+  return kept;
+}
+
+function slotFromKept(
+  slot: KeptSlot,
+  ids: string[],
+  movements: readonly Movement[],
+): VisitSlot {
+  const blockId = slot.blockId ?? takeBlockId(ids);
+  const movement = movementOnSlot(
+    slot.item.movementId,
+    slot.categoryId,
+    movements,
+  );
+  const rows = isUnknownList(slot.item.rows) ? slot.item.rows : [];
+  return {
+    blockId,
+    categoryId: slot.categoryId,
+    movementId: movement?.id ?? null,
+    rows: movement
+      ? repairRows(slot.item.rows, rows.length)
+      : rows.map(() => ({ weight: "", reps: "" })),
+  };
+}
+
+function keepKnownSlots(
+  value: unknown,
+  program: Program,
+  movements: readonly Movement[],
+): VisitSlot[] {
+  const kept = collectKnownSlots(value, program);
   const ids: string[] = [];
   for (const slot of kept) {
     if (slot.blockId) ids.push(slot.blockId);
   }
-  return kept.map((slot) => {
-    const blockId = slot.blockId ?? takeBlockId(ids);
-    const movement = movementOnSlot(
-      slot.item.movementId,
-      slot.categoryId,
-      movements,
-    );
-    const rows = isUnknownList(slot.item.rows) ? slot.item.rows : [];
-    return {
-      blockId,
-      categoryId: slot.categoryId,
-      movementId: movement?.id ?? null,
-      rows: movement
-        ? repairRows(slot.item.rows, rows.length)
-        : rows.map(() => ({ weight: "", reps: "" })),
-    };
-  });
+  return kept.map((slot) => slotFromKept(slot, ids, movements));
 }
 
 function repairSlots(
@@ -936,6 +1004,13 @@ function placedSets(week: Week): boolean {
   return true;
 }
 
+const STORED_WEEKS = [
+  { id: "three_day", dayCount: 3 },
+  { id: "four_day", dayCount: 4 },
+  { id: "five_day", dayCount: 5 },
+  { id: "six_day", dayCount: 6 },
+] as const;
+
 function parseStoredWeek(
   value: unknown,
   program: Program,
@@ -944,19 +1019,26 @@ function parseStoredWeek(
   if (!isRecord(value)) return null;
   const days = parseStoredDays(value.days, program, manual);
   if (!days) return null;
-  if (value.id === "three_day" && value.dayCount === 3 && days.length === 3) {
-    return { id: "three_day", dayCount: 3, days };
-  }
-  if (value.id === "four_day" && value.dayCount === 4 && days.length === 4) {
-    return { id: "four_day", dayCount: 4, days };
-  }
-  if (value.id === "five_day" && value.dayCount === 5 && days.length === 5) {
-    return { id: "five_day", dayCount: 5, days };
-  }
-  if (value.id === "six_day" && value.dayCount === 6 && days.length === 6) {
-    return { id: "six_day", dayCount: 6, days };
+  for (const shape of STORED_WEEKS) {
+    if (
+      value.id === shape.id &&
+      value.dayCount === shape.dayCount &&
+      days.length === shape.dayCount
+    ) {
+      return storedWeek(shape.id, days);
+    }
   }
   return null;
+}
+
+function storedWeek(
+  id: (typeof STORED_WEEKS)[number]["id"],
+  days: Day[],
+): Week {
+  if (id === "three_day") return { id, dayCount: 3, days };
+  if (id === "four_day") return { id, dayCount: 4, days };
+  if (id === "five_day") return { id, dayCount: 5, days };
+  return { id: "six_day", dayCount: 6, days };
 }
 
 type StoredBlockDraft = {

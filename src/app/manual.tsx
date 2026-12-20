@@ -102,11 +102,7 @@ export default function Manual() {
       plan: { week: step.week },
     });
     if (!result.ok) {
-      if (result.reason === "empty_name") setPlanMessage("請輸入課表名稱");
-      else {
-        setPlanMessage("已有同名課表");
-        setNeedsOverwrite(true);
-      }
+      applySaveFailure(result.reason, setPlanMessage, setNeedsOverwrite);
       return;
     }
     popRoute();
@@ -138,17 +134,6 @@ export default function Manual() {
     },
   });
 
-  const selected =
-    step.kind === "board" ? step.board.days[step.dayIndex] : null;
-  const regions =
-    step.kind === "region"
-      ? offeredRegions(program, step.board, step.dayIndex)
-      : [];
-  const categories =
-    step.kind === "category"
-      ? offeredCategories(program, step.board, step.dayIndex, step.regionId)
-      : [];
-
   return (
     <Screen
       back={
@@ -164,6 +149,61 @@ export default function Manual() {
       dock={dock}
     >
       <Text role="largeTitle">{titleFor(program, step)}</Text>
+      <ManualBody
+        program={program}
+        step={step}
+        repDrafts={repDrafts}
+        planName={planName}
+        planMessage={planMessage}
+        publish={publish}
+        loadSheet={loadSheet}
+        changeReps={changeReps}
+        onPlanName={(value) => {
+          setPlanName(value);
+          setPlanMessage(null);
+          setNeedsOverwrite(false);
+        }}
+      />
+    </Screen>
+  );
+}
+
+function applySaveFailure(
+  reason: string,
+  setPlanMessage: (value: string) => void,
+  setNeedsOverwrite: (value: boolean) => void,
+) {
+  if (reason === "empty_name") {
+    setPlanMessage("請輸入課表名稱");
+    return;
+  }
+  setPlanMessage("已有同名課表");
+  setNeedsOverwrite(true);
+}
+
+function ManualBody({
+  program,
+  step,
+  repDrafts,
+  planName,
+  planMessage,
+  publish,
+  loadSheet,
+  changeReps,
+  onPlanName,
+}: {
+  program: Program;
+  step: ManualStep;
+  repDrafts: Readonly<Record<string, RepDraft>>;
+  planName: string;
+  planMessage: string | null;
+  publish: (next: ManualStep) => void;
+  loadSheet: () => void;
+  changeReps: (blockId: BlockId, low: string, high: string) => void;
+  onPlanName: (value: string) => void;
+}) {
+  return (
+    <>
       {step.kind === "board" ? (
         <Text role="body" tone="secondary">
           排的是種類。進場再選動作。
@@ -177,234 +217,430 @@ export default function Manual() {
         />
       ) : null}
       {step.kind === "days" ? (
-        <PeerRow>
-          {DAY_COUNTS.map((count) => (
-            <PeerCell key={count}>
-              <Choice
-                label={`${String(count)} 天`}
-                selected={step.dayCount === count}
-                onPress={() => {
-                  publish(chooseDayCount(step, count));
-                }}
-                accessibilityLabel={`${String(count)} 天`}
-              />
-            </PeerCell>
-          ))}
-        </PeerRow>
+        <DayCountChoices step={step} publish={publish} />
       ) : null}
       {step.kind === "board" ? (
-        <PeerRow>
-          {step.board.days.map((day, index) => (
-            <PeerCell key={day.id}>
-              <Choice
-                label={`第${String(index + 1)}天\n${day.label}`}
-                selected={step.dayIndex === index}
-                onPress={() => {
-                  publish(selectDay(step, index));
-                }}
-                accessibilityLabel={`第${String(index + 1)}天 ${day.label}`}
-                testID={`manual-day-${day.id}`}
-              />
-            </PeerCell>
-          ))}
-        </PeerRow>
-      ) : null}
-      {step.kind === "board" && selected ? (
-        <Stack gap="sm">
-          {selected.blocks.map((block, index) => {
-            const found = category(program, { categoryId: block.categoryId });
-            if (!found) return null;
-            const controlKey = blockControlKey(selected.blocks, block);
-            const label = categoryLabel(program, { categoryId: found.id });
-            const draft = repDrafts[block.id];
-            const low = draft?.low ?? String(block.reps[0]);
-            const high = draft?.high ?? String(block.reps[1]);
-            return (
-              <Surface key={block.id}>
-                <Text role="title">{`第${String(index + 1)}個\n${label}`}</Text>
-                <Text role="body" testID={`manual-sets-${controlKey}`}>
-                  {`${String(block.sets)} 組`}
-                </Text>
-                <Stack direction="row" gap="sm">
-                  <Stack gap="xs" grow>
-                    <Text role="caption">最少次數</Text>
-                    <Field
-                      accessibilityLabel={`第${String(index + 1)}個 ${label} 最少次數`}
-                      testID={`rep-low-${block.id}`}
-                      value={low}
-                      onChangeText={(next) => {
-                        changeReps(block.id, next, high);
-                      }}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                    />
-                  </Stack>
-                  <Stack gap="xs" grow>
-                    <Text role="caption">最多次數</Text>
-                    <Field
-                      accessibilityLabel={`第${String(index + 1)}個 ${label} 最多次數`}
-                      testID={`rep-high-${block.id}`}
-                      value={high}
-                      onChangeText={(next) => {
-                        changeReps(block.id, low, next);
-                      }}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                    />
-                  </Stack>
-                </Stack>
-                <PeerRow>
-                  {block.sets > MANUAL_SETS.min ? (
-                    <PeerCell>
-                      <BorderButton
-                        label="少一組"
-                        testID={`manual-sets-down-${controlKey}`}
-                        onPress={() => {
-                          publish(adjustSets(step, block.id, -1));
-                        }}
-                      />
-                    </PeerCell>
-                  ) : null}
-                  {block.sets < MANUAL_SETS.max ? (
-                    <PeerCell>
-                      <BorderButton
-                        label="多一組"
-                        testID={`manual-sets-up-${controlKey}`}
-                        onPress={() => {
-                          publish(adjustSets(step, block.id, 1));
-                        }}
-                      />
-                    </PeerCell>
-                  ) : null}
-                  {index > 0 ? (
-                    <PeerCell>
-                      <BorderButton
-                        label="上移"
-                        testID={`manual-up-${controlKey}`}
-                        onPress={() => {
-                          publish(moveCategory(step, block.id, -1));
-                        }}
-                      />
-                    </PeerCell>
-                  ) : null}
-                  {index < selected.blocks.length - 1 ? (
-                    <PeerCell>
-                      <BorderButton
-                        label="下移"
-                        testID={`manual-down-${controlKey}`}
-                        onPress={() => {
-                          publish(moveCategory(step, block.id, 1));
-                        }}
-                      />
-                    </PeerCell>
-                  ) : null}
-                  <PeerCell>
-                    <BorderButton
-                      label="移除"
-                      testID={`manual-remove-${controlKey}`}
-                      onPress={() => {
-                        publish(dropCategory(step, block.id));
-                      }}
-                    />
-                  </PeerCell>
-                </PeerRow>
-              </Surface>
-            );
-          })}
-        </Stack>
-      ) : null}
-      {step.kind === "board" ? (
-        <BorderButton
-          label="加入種類"
-          testID="manual-add"
-          onPress={() => {
-            publish(openRegions(step));
-          }}
+        <BoardEditor
+          program={program}
+          step={step}
+          repDrafts={repDrafts}
+          publish={publish}
+          changeReps={changeReps}
         />
       ) : null}
-      {step.kind === "board" ? (
-        <BorderButton
-          label="改天數"
-          onPress={() => {
-            publish(changeDays(step));
-          }}
-        />
-      ) : null}
-      {step.kind === "region" && regions.length > 0 ? (
-        <FillBoard>
-          {regions.map((region) => (
-            <Surface
-              key={region.id}
-              fill
-              testID={`manual-region-${region.id}`}
-              onPress={() => {
-                publish(openCategories(program, step, region.id));
-              }}
-            >
-              <Text role="title">{region.label}</Text>
-            </Surface>
-          ))}
-        </FillBoard>
+      {step.kind === "region" ? (
+        <RegionPicker program={program} step={step} publish={publish} />
       ) : null}
       {step.kind === "category" ? (
-        <PeerRow>
-          {categories.map((category) => (
-            <PeerCell key={category.id}>
-              <Surface
-                testID={`manual-category-${category.id}`}
-                onPress={() => {
-                  publish(placeCategory(program, step, category.id));
-                }}
-              >
-                <Text role="title">{category.label}</Text>
-              </Surface>
-            </PeerCell>
-          ))}
-        </PeerRow>
+        <CategoryPicker program={program} step={step} publish={publish} />
       ) : null}
       {step.kind === "review" ? (
-        <PeerRow>
-          {step.week.days.map((dayPlan, index) => (
-            <PeerCell key={dayPlan.id}>
-              <Surface>
-                <Text role="title">{`第${String(index + 1)}天\n${dayPlan.label}`}</Text>
-                {dayPlan.blocks.map((block) => {
-                  const found = category(program, {
-                    categoryId: block.categoryId,
-                  });
-                  if (!found) return null;
-                  return (
-                    <Text key={block.id} role="body">
-                      {categoryLabel(program, { categoryId: found.id })}{" "}
-                      {block.sets} 組 {formatReps(block.reps)}
-                    </Text>
-                  );
-                })}
-              </Surface>
-            </PeerCell>
-          ))}
-        </PeerRow>
-      ) : null}
-      {step.kind === "review" ? (
-        <Text role="body" tone="secondary">
-          已存的課表會留著
-        </Text>
-      ) : null}
-      {step.kind === "review" ? (
-        <Field
-          value={planName}
-          onChangeText={(value) => {
-            setPlanName(value);
-            setPlanMessage(null);
-            setNeedsOverwrite(false);
-          }}
-          placeholder="請輸入課表名稱"
+        <ReviewPanel
+          program={program}
+          step={step}
+          planName={planName}
+          planMessage={planMessage}
+          onPlanName={onPlanName}
         />
       ) : null}
-      {step.kind === "review" && planMessage ? (
-        <Text role="body">{planMessage}</Text>
+    </>
+  );
+}
+
+function DayCountChoices({
+  step,
+  publish,
+}: {
+  step: Extract<ManualStep, { kind: "days" }>;
+  publish: (next: ManualStep) => void;
+}) {
+  return (
+    <PeerRow>
+      {DAY_COUNTS.map((count) => (
+        <PeerCell key={count}>
+          <Choice
+            label={`${String(count)} 天`}
+            selected={step.dayCount === count}
+            onPress={() => {
+              publish(chooseDayCount(step, count));
+            }}
+            accessibilityLabel={`${String(count)} 天`}
+          />
+        </PeerCell>
+      ))}
+    </PeerRow>
+  );
+}
+
+function BoardEditor({
+  program,
+  step,
+  repDrafts,
+  publish,
+  changeReps,
+}: {
+  program: Program;
+  step: Extract<ManualStep, { kind: "board" }>;
+  repDrafts: Readonly<Record<string, RepDraft>>;
+  publish: (next: ManualStep) => void;
+  changeReps: (blockId: BlockId, low: string, high: string) => void;
+}) {
+  const selected = step.board.days[step.dayIndex] ?? null;
+  return (
+    <>
+      <PeerRow>
+        {step.board.days.map((day, index) => (
+          <PeerCell key={day.id}>
+            <Choice
+              label={`第${String(index + 1)}天\n${day.label}`}
+              selected={step.dayIndex === index}
+              onPress={() => {
+                publish(selectDay(step, index));
+              }}
+              accessibilityLabel={`第${String(index + 1)}天 ${day.label}`}
+              testID={`manual-day-${day.id}`}
+            />
+          </PeerCell>
+        ))}
+      </PeerRow>
+      {selected ? (
+        <Stack gap="sm">
+          {selected.blocks.map((block, index) => (
+            <ManualBlockCard
+              key={block.id}
+              program={program}
+              step={step}
+              selectedBlocks={selected.blocks}
+              block={block}
+              index={index}
+              blockCount={selected.blocks.length}
+              repDrafts={repDrafts}
+              publish={publish}
+              changeReps={changeReps}
+            />
+          ))}
+        </Stack>
       ) : null}
-    </Screen>
+      <BorderButton
+        label="加入種類"
+        testID="manual-add"
+        onPress={() => {
+          publish(openRegions(step));
+        }}
+      />
+      <BorderButton
+        label="改天數"
+        onPress={() => {
+          publish(changeDays(step));
+        }}
+      />
+    </>
+  );
+}
+
+function ManualBlockCard({
+  program,
+  step,
+  selectedBlocks,
+  block,
+  index,
+  blockCount,
+  repDrafts,
+  publish,
+  changeReps,
+}: {
+  program: Program;
+  step: Extract<ManualStep, { kind: "board" }>;
+  selectedBlocks: Extract<
+    ManualStep,
+    { kind: "board" }
+  >["board"]["days"][number]["blocks"];
+  block: Extract<
+    ManualStep,
+    { kind: "board" }
+  >["board"]["days"][number]["blocks"][number];
+  index: number;
+  blockCount: number;
+  repDrafts: Readonly<Record<string, RepDraft>>;
+  publish: (next: ManualStep) => void;
+  changeReps: (blockId: BlockId, low: string, high: string) => void;
+}) {
+  const found = category(program, { categoryId: block.categoryId });
+  if (!found) return null;
+  const controlKey = blockControlKey(selectedBlocks, block);
+  const label = categoryLabel(program, { categoryId: found.id });
+  const draft = repDrafts[block.id];
+  const low = draft?.low ?? String(block.reps[0]);
+  const high = draft?.high ?? String(block.reps[1]);
+  return (
+    <Surface>
+      <Text role="title">{`第${String(index + 1)}個\n${label}`}</Text>
+      <Text role="body" testID={`manual-sets-${controlKey}`}>
+        {`${String(block.sets)} 組`}
+      </Text>
+      <RepFields
+        index={index}
+        label={label}
+        blockId={block.id}
+        low={low}
+        high={high}
+        changeReps={changeReps}
+      />
+      <BlockActions
+        step={step}
+        block={block}
+        index={index}
+        blockCount={blockCount}
+        controlKey={controlKey}
+        publish={publish}
+      />
+    </Surface>
+  );
+}
+
+function RepFields({
+  index,
+  label,
+  blockId,
+  low,
+  high,
+  changeReps,
+}: {
+  index: number;
+  label: string;
+  blockId: BlockId;
+  low: string;
+  high: string;
+  changeReps: (blockId: BlockId, low: string, high: string) => void;
+}) {
+  return (
+    <Stack direction="row" gap="sm">
+      <Stack gap="xs" grow>
+        <Text role="caption">最少次數</Text>
+        <Field
+          accessibilityLabel={`第${String(index + 1)}個 ${label} 最少次數`}
+          testID={`rep-low-${blockId}`}
+          value={low}
+          onChangeText={(next) => {
+            changeReps(blockId, next, high);
+          }}
+          keyboardType="number-pad"
+          maxLength={2}
+        />
+      </Stack>
+      <Stack gap="xs" grow>
+        <Text role="caption">最多次數</Text>
+        <Field
+          accessibilityLabel={`第${String(index + 1)}個 ${label} 最多次數`}
+          testID={`rep-high-${blockId}`}
+          value={high}
+          onChangeText={(next) => {
+            changeReps(blockId, low, next);
+          }}
+          keyboardType="number-pad"
+          maxLength={2}
+        />
+      </Stack>
+    </Stack>
+  );
+}
+
+function BlockActions({
+  step,
+  block,
+  index,
+  blockCount,
+  controlKey,
+  publish,
+}: {
+  step: Extract<ManualStep, { kind: "board" }>;
+  block: Extract<
+    ManualStep,
+    { kind: "board" }
+  >["board"]["days"][number]["blocks"][number];
+  index: number;
+  blockCount: number;
+  controlKey: string;
+  publish: (next: ManualStep) => void;
+}) {
+  return (
+    <PeerRow>
+      {block.sets > MANUAL_SETS.min ? (
+        <PeerCell>
+          <BorderButton
+            label="少一組"
+            testID={`manual-sets-down-${controlKey}`}
+            onPress={() => {
+              publish(adjustSets(step, block.id, -1));
+            }}
+          />
+        </PeerCell>
+      ) : null}
+      {block.sets < MANUAL_SETS.max ? (
+        <PeerCell>
+          <BorderButton
+            label="多一組"
+            testID={`manual-sets-up-${controlKey}`}
+            onPress={() => {
+              publish(adjustSets(step, block.id, 1));
+            }}
+          />
+        </PeerCell>
+      ) : null}
+      {index > 0 ? (
+        <PeerCell>
+          <BorderButton
+            label="上移"
+            testID={`manual-up-${controlKey}`}
+            onPress={() => {
+              publish(moveCategory(step, block.id, -1));
+            }}
+          />
+        </PeerCell>
+      ) : null}
+      {index < blockCount - 1 ? (
+        <PeerCell>
+          <BorderButton
+            label="下移"
+            testID={`manual-down-${controlKey}`}
+            onPress={() => {
+              publish(moveCategory(step, block.id, 1));
+            }}
+          />
+        </PeerCell>
+      ) : null}
+      <PeerCell>
+        <BorderButton
+          label="移除"
+          testID={`manual-remove-${controlKey}`}
+          onPress={() => {
+            publish(dropCategory(step, block.id));
+          }}
+        />
+      </PeerCell>
+    </PeerRow>
+  );
+}
+
+function RegionPicker({
+  program,
+  step,
+  publish,
+}: {
+  program: Program;
+  step: Extract<ManualStep, { kind: "region" }>;
+  publish: (next: ManualStep) => void;
+}) {
+  const regions = offeredRegions(program, step.board, step.dayIndex);
+  if (regions.length === 0) return null;
+  return (
+    <FillBoard>
+      {regions.map((region) => (
+        <Surface
+          key={region.id}
+          fill
+          testID={`manual-region-${region.id}`}
+          onPress={() => {
+            publish(openCategories(program, step, region.id));
+          }}
+        >
+          <Text role="title">{region.label}</Text>
+        </Surface>
+      ))}
+    </FillBoard>
+  );
+}
+
+function CategoryPicker({
+  program,
+  step,
+  publish,
+}: {
+  program: Program;
+  step: Extract<ManualStep, { kind: "category" }>;
+  publish: (next: ManualStep) => void;
+}) {
+  const categories = offeredCategories(
+    program,
+    step.board,
+    step.dayIndex,
+    step.regionId,
+  );
+  return (
+    <PeerRow>
+      {categories.map((item) => (
+        <PeerCell key={item.id}>
+          <Surface
+            testID={`manual-category-${item.id}`}
+            onPress={() => {
+              publish(placeCategory(program, step, item.id));
+            }}
+          >
+            <Text role="title">{item.label}</Text>
+          </Surface>
+        </PeerCell>
+      ))}
+    </PeerRow>
+  );
+}
+
+function ReviewPanel({
+  program,
+  step,
+  planName,
+  planMessage,
+  onPlanName,
+}: {
+  program: Program;
+  step: Extract<ManualStep, { kind: "review" }>;
+  planName: string;
+  planMessage: string | null;
+  onPlanName: (value: string) => void;
+}) {
+  return (
+    <>
+      <PeerRow>
+        {step.week.days.map((dayPlan, index) => (
+          <PeerCell key={dayPlan.id}>
+            <Surface>
+              <Text role="title">{`第${String(index + 1)}天\n${dayPlan.label}`}</Text>
+              {dayPlan.blocks.map((block) => (
+                <ReviewBlock key={block.id} program={program} block={block} />
+              ))}
+            </Surface>
+          </PeerCell>
+        ))}
+      </PeerRow>
+      <Text role="body" tone="secondary">
+        已存的課表會留著
+      </Text>
+      <Field
+        value={planName}
+        onChangeText={onPlanName}
+        placeholder="請輸入課表名稱"
+      />
+      {planMessage ? <Text role="body">{planMessage}</Text> : null}
+    </>
+  );
+}
+
+function ReviewBlock({
+  program,
+  block,
+}: {
+  program: Program;
+  block: Extract<
+    ManualStep,
+    { kind: "review" }
+  >["week"]["days"][number]["blocks"][number];
+}) {
+  const found = category(program, { categoryId: block.categoryId });
+  if (!found) return null;
+  return (
+    <Text role="body">
+      {categoryLabel(program, { categoryId: found.id })} {block.sets} 組{" "}
+      {formatReps(block.reps)}
+    </Text>
   );
 }
 

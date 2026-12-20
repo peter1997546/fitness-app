@@ -1,7 +1,7 @@
 {
-  "covered": 1229,
-  "total": 1239,
-  "functions": 99.19289749798224,
+  "covered": 1333,
+  "total": 1342,
+  "functions": 99.32935916542473,
   "files": [
     {
       "path": "src/app/_layout.tsx",
@@ -10,13 +10,13 @@
     },
     {
       "path": "src/app/day/[dayId].tsx",
-      "covered": 14,
-      "total": 14
+      "covered": 18,
+      "total": 18
     },
     {
       "path": "src/app/gyms/[gymId].tsx",
-      "covered": 28,
-      "total": 28
+      "covered": 37,
+      "total": 37
     },
     {
       "path": "src/app/gyms/index.tsx",
@@ -35,13 +35,13 @@
     },
     {
       "path": "src/app/log/[dayId]/[blockId].tsx",
-      "covered": 31,
-      "total": 31
+      "covered": 46,
+      "total": 46
     },
     {
       "path": "src/app/manual.tsx",
-      "covered": 44,
-      "total": 45
+      "covered": 55,
+      "total": 56
     },
     {
       "path": "src/app/movements/[movementId].tsx",
@@ -50,13 +50,13 @@
     },
     {
       "path": "src/app/movements/index.tsx",
-      "covered": 34,
-      "total": 35
+      "covered": 43,
+      "total": 43
     },
     {
       "path": "src/app/plans.tsx",
-      "covered": 26,
-      "total": 26
+      "covered": 31,
+      "total": 31
     },
     {
       "path": "src/data/program.ts",
@@ -75,8 +75,8 @@
     },
     {
       "path": "src/domain/gym.ts",
-      "covered": 61,
-      "total": 62
+      "covered": 64,
+      "total": 65
     },
     {
       "path": "src/domain/placed-week.ts",
@@ -85,8 +85,8 @@
     },
     {
       "path": "src/domain/placement.ts",
-      "covered": 44,
-      "total": 44
+      "covered": 48,
+      "total": 48
     },
     {
       "path": "src/domain/program.ts",
@@ -95,23 +95,23 @@
     },
     {
       "path": "src/domain/rp-import.ts",
-      "covered": 73,
-      "total": 73
+      "covered": 81,
+      "total": 81
     },
     {
       "path": "src/domain/session.ts",
-      "covered": 147,
-      "total": 147
+      "covered": 158,
+      "total": 158
     },
     {
       "path": "src/domain/sheet.ts",
-      "covered": 16,
-      "total": 16
+      "covered": 19,
+      "total": 19
     },
     {
       "path": "src/domain/snapshot.ts",
-      "covered": 105,
-      "total": 109
+      "covered": 115,
+      "total": 119
     },
     {
       "path": "src/state/training.tsx",
@@ -130,8 +130,8 @@
     },
     {
       "path": "src/storage/rp-zip.ts",
-      "covered": 21,
-      "total": 21
+      "covered": 30,
+      "total": 30
     },
     {
       "path": "src/storage/snapshot.ts",
@@ -180,8 +180,8 @@
     },
     {
       "path": "src/ui/movement-draft.tsx",
-      "covered": 28,
-      "total": 29
+      "covered": 31,
+      "total": 32
     },
     {
       "path": "src/ui/movement-note.tsx",

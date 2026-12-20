@@ -126,33 +126,51 @@ export function emptyBoard(program: Program, dayCount: DayCount): ManualBoard {
   };
 }
 
+function catalogMatchesWeek(catalog: Week, source: Week): boolean {
+  return (
+    catalog.dayCount === source.dayCount &&
+    catalog.days.length === source.days.length
+  );
+}
+
+function dayMatchesModel(
+  day: Week["days"][number] | undefined,
+  model: Week["days"][number] | undefined,
+): day is Week["days"][number] {
+  if (!day || !model) return false;
+  return day.id === model.id && day.label === model.label;
+}
+
+function validManualSets(sets: number): boolean {
+  return (
+    Number.isInteger(sets) && sets >= MANUAL_SETS.min && sets <= MANUAL_SETS.max
+  );
+}
+
+function boardBlockOk(
+  program: Program,
+  block: Week["days"][number]["blocks"][number],
+  seenIds: Set<string>,
+): boolean {
+  if (!category(program, { categoryId: block.categoryId })) return false;
+  if (!isBlockId(block.id) || seenIds.has(block.id)) return false;
+  seenIds.add(block.id);
+  if (!validManualSets(block.sets)) return false;
+  return manualReps(block.reps);
+}
+
 export function boardFromWeek(
   program: Program,
   source: Week,
 ): ManualBoard | null {
   const catalog = catalogWeek(program, { weekId: source.id });
-  if (
-    catalog.dayCount !== source.dayCount ||
-    catalog.days.length !== source.days.length
-  )
-    return null;
+  if (!catalogMatchesWeek(catalog, source)) return null;
   const seenIds = new Set<string>();
   for (let index = 0; index < source.days.length; index += 1) {
     const day = source.days[index];
-    const model = catalog.days[index];
-    if (!day || !model || day.id !== model.id || day.label !== model.label)
-      return null;
+    if (!dayMatchesModel(day, catalog.days[index])) return null;
     for (const block of day.blocks) {
-      if (!category(program, { categoryId: block.categoryId })) return null;
-      if (!isBlockId(block.id) || seenIds.has(block.id)) return null;
-      seenIds.add(block.id);
-      if (
-        !Number.isInteger(block.sets) ||
-        block.sets < MANUAL_SETS.min ||
-        block.sets > MANUAL_SETS.max
-      )
-        return null;
-      if (!manualReps(block.reps)) return null;
+      if (!boardBlockOk(program, block, seenIds)) return null;
     }
   }
   return { dayCount: source.dayCount, days: copyDays(source.days) };

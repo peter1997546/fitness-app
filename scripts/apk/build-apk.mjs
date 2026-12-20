@@ -253,47 +253,39 @@ function chooseBuildRoot(checkout, abi, objectPathMax) {
   return claimed;
 }
 
-async function main() {
-  const pins = loadPins(fs.readFileSync(path.join(here, "pins.json"), "utf8"));
+function requireBuildInputs(pins) {
   if (!nodeMeetsMinimum(process.versions.node, pins.nodeMajorMin)) {
     fail(`Node ${process.versions.node} is below ${pins.nodeMajorMin}.`);
   }
   const abiPlan = planAbi(process.argv.slice(2), pins);
   if (!abiPlan.ok) fail(abiPlan.message);
-  const checkout = repoRoot;
-  const buildRoot = chooseBuildRoot(
-    checkout,
-    abiPlan.abi,
-    pins.android.cmakeObjectPathMax,
-  );
-  console.log(`Building a release APK for ${abiPlan.abi}.`);
-  console.log(`The APK will be copied to ${pins.apkRelativePath}.`);
+  return abiPlan;
+}
 
-  let snapshot = probeToolchain(checkout, pins, null);
-  snapshot.npm = {
+function npmSnapshot(buildRoot) {
+  return {
     nodeModulesMtimeMs: mtimeMs(path.join(buildRoot, "node_modules")),
     lockfileMtimeMs: mtimeMs(path.join(buildRoot, "package-lock.json")),
   };
-  let plan = planToolchain(snapshot, pins);
-  if (plan.npm.error) fail(plan.npm.error);
-  if (plan.sdk.error) fail(plan.sdk.error);
+}
 
-  const jdkHome = await ensureJdk(checkout, pins, plan.jdk, snapshot);
-  const env = toolEnv(jdkHome, null);
-  if (plan.npm.run) {
-    console.log(`Running npm ci because ${plan.npm.reason}.`);
-    const npm = path.join(
-      path.dirname(process.execPath),
-      process.platform === "win32" ? "npm.cmd" : "npm",
-    );
-    run(npm, ["ci"], { cwd: buildRoot, env, stdio: "inherit" });
-  } else {
+function runNpmCi(buildRoot, env, plan) {
+  if (!plan.npm.run) {
     console.log("Skipping npm ci. node_modules is current.");
+    return;
   }
+  console.log(`Running npm ci because ${plan.npm.reason}.`);
+  const npm = path.join(
+    path.dirname(process.execPath),
+    process.platform === "win32" ? "npm.cmd" : "npm",
+  );
+  run(npm, ["ci"], { cwd: buildRoot, env, stdio: "inherit" });
+}
 
+function requireNativeFit(buildRoot, abi, pins) {
   const diskReport = nativeBuildReport(
     buildRoot,
-    abiPlan.abi,
+    abi,
     pins.android.cmakeObjectPathMax,
     diskNativeFixtures(buildRoot),
   );
@@ -302,10 +294,13 @@ async function main() {
       `Ninja cannot create the native object for ${diskReport.longest.id} (${diskReport.longest.depLength} characters).`,
     );
   }
+}
 
+function prebuildAndroid(buildRoot, env) {
   const expoCli = path.join(buildRoot, "node_modules", "expo", "bin", "cli");
-  if (!fs.existsSync(expoCli))
+  if (!fs.existsSync(expoCli)) {
     fail("expo is not installed. npm ci did not create node_modules/expo.");
+  }
   const preserved = snapshotFiles([
     path.join(buildRoot, "package.json"),
     path.join(buildRoot, "package-lock.json"),
@@ -320,28 +315,17 @@ async function main() {
     },
   );
   restoreFiles(preserved);
+}
 
-  const declared = readDeclaredNdk(buildRoot);
-  if (declared.error) fail(declared.error);
-  snapshot = probeToolchain(checkout, pins, declared.version);
-  plan = planToolchain(snapshot, pins);
-  if (plan.sdk.error) fail(plan.sdk.error);
-  const sdkRoot = await ensureSdk(checkout, pins, plan.sdk, snapshot, jdkHome);
-  const propertiesPath = path.join(buildRoot, "android", "local.properties");
-  fs.writeFileSync(propertiesPath, localPropertiesText(sdkRoot));
-
-  const gradleEnv = toolEnv(jdkHome, sdkRoot);
-  const gradlew = path.join(
+function gradleBinary(buildRoot) {
+  return path.join(
     buildRoot,
     "android",
     process.platform === "win32" ? "gradlew.bat" : "gradlew",
   );
-  run(gradlew, gradleReleaseArgs(abiPlan.abi, pins.android), {
-    cwd: path.join(buildRoot, "android"),
-    env: gradleEnv,
-    stdio: "inherit",
-  });
+}
 
+function copyReleaseApk(buildRoot, checkout, pins) {
   const releaseDir = path.join(
     buildRoot,
     "android",
@@ -358,6 +342,49 @@ async function main() {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.copyFileSync(path.join(releaseDir, chosen), dest);
   console.log(`Wrote ${dest}.`);
+}
+
+async function main() {
+  const pins = loadPins(fs.readFileSync(path.join(here, "pins.json"), "utf8"));
+  const abiPlan = requireBuildInputs(pins);
+  const checkout = repoRoot;
+  const buildRoot = chooseBuildRoot(
+    checkout,
+    abiPlan.abi,
+    pins.android.cmakeObjectPathMax,
+  );
+  console.log(`Building a release APK for ${abiPlan.abi}.`);
+  console.log(`The APK will be copied to ${pins.apkRelativePath}.`);
+
+  let snapshot = probeToolchain(checkout, pins, null);
+  snapshot.npm = npmSnapshot(buildRoot);
+  let plan = planToolchain(snapshot, pins);
+  if (plan.npm.error) fail(plan.npm.error);
+  if (plan.sdk.error) fail(plan.sdk.error);
+
+  const jdkHome = await ensureJdk(checkout, pins, plan.jdk, snapshot);
+  const env = toolEnv(jdkHome, null);
+  runNpmCi(buildRoot, env, plan);
+  requireNativeFit(buildRoot, abiPlan.abi, pins);
+  prebuildAndroid(buildRoot, env);
+
+  const declared = readDeclaredNdk(buildRoot);
+  if (declared.error) fail(declared.error);
+  snapshot = probeToolchain(checkout, pins, declared.version);
+  plan = planToolchain(snapshot, pins);
+  if (plan.sdk.error) fail(plan.sdk.error);
+  const sdkRoot = await ensureSdk(checkout, pins, plan.sdk, snapshot, jdkHome);
+  fs.writeFileSync(
+    path.join(buildRoot, "android", "local.properties"),
+    localPropertiesText(sdkRoot),
+  );
+
+  run(gradleBinary(buildRoot), gradleReleaseArgs(abiPlan.abi, pins.android), {
+    cwd: path.join(buildRoot, "android"),
+    env: toolEnv(jdkHome, sdkRoot),
+    stdio: "inherit",
+  });
+  copyReleaseApk(buildRoot, checkout, pins);
 }
 
 const calledDirectly =

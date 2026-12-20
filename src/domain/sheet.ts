@@ -22,38 +22,64 @@ export type PlanSheet = {
   }[];
 };
 
+function sheetDaysUnique(
+  catalogDays: readonly { readonly id: DayId }[],
+  sheetDays: PlanSheet["days"],
+): boolean {
+  const seen = new Set<string>();
+  for (const listed of sheetDays) {
+    if (seen.has(listed.dayId)) return false;
+    seen.add(listed.dayId);
+    if (!catalogDays.some((dayPlan) => dayPlan.id === listed.dayId)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sheetSetsOk(sets: number): boolean {
+  return (
+    Number.isInteger(sets) && sets >= MANUAL_SETS.min && sets <= MANUAL_SETS.max
+  );
+}
+
+function sheetBlocks(
+  program: Program,
+  rows: PlanSheet["days"][number]["blocks"],
+  ids: string[],
+):
+  | {
+      id: ReturnType<typeof nextBlockId>;
+      categoryId: CategoryId;
+      sets: number;
+      reps: Range;
+    }[]
+  | null {
+  const blocks = [];
+  for (const row of rows) {
+    const found = category(program, { categoryId: row.categoryId });
+    if (!found || !sheetSetsOk(row.sets)) return null;
+    const id = nextBlockId(ids);
+    ids.push(id);
+    const reps: Range = [found.reps[0], found.reps[1]];
+    blocks.push({ id, categoryId: found.id, sets: row.sets, reps });
+  }
+  return blocks;
+}
+
 export function boardFromSheet(
   program: Program,
   sheet: PlanSheet,
 ): ManualBoard | null {
   const catalog = program.weeks.find((item) => item.id === sheet.weekId);
   if (!catalog) return null;
-  const seen = new Set<string>();
-  for (const listed of sheet.days) {
-    if (seen.has(listed.dayId)) return null;
-    seen.add(listed.dayId);
-    if (!catalog.days.some((dayPlan) => dayPlan.id === listed.dayId))
-      return null;
-  }
+  if (!sheetDaysUnique(catalog.days, sheet.days)) return null;
   const ids: string[] = [];
   const days = [];
   for (const dayPlan of catalog.days) {
     const listed = sheet.days.find((item) => item.dayId === dayPlan.id);
-    const blocks = [];
-    for (const row of listed?.blocks ?? []) {
-      const found = category(program, { categoryId: row.categoryId });
-      if (!found) return null;
-      if (
-        !Number.isInteger(row.sets) ||
-        row.sets < MANUAL_SETS.min ||
-        row.sets > MANUAL_SETS.max
-      )
-        return null;
-      const id = nextBlockId(ids);
-      ids.push(id);
-      const reps: Range = [found.reps[0], found.reps[1]];
-      blocks.push({ id, categoryId: found.id, sets: row.sets, reps });
-    }
+    const blocks = sheetBlocks(program, listed?.blocks ?? [], ids);
+    if (!blocks) return null;
     days.push({ id: dayPlan.id, label: dayPlan.label, blocks });
   }
   return { dayCount: catalog.dayCount, days };

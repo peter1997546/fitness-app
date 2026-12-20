@@ -4,6 +4,7 @@ import { formatPeak, formatTrainingDate } from "../../domain/format";
 import { movementsForLog } from "../../domain/gym";
 import {
   categoryLabel,
+  type CategoryId,
   type GymId,
   type MovementId,
 } from "../../domain/program";
@@ -16,6 +17,7 @@ import {
   regionLabel,
   retreatCatalog,
   type CatalogStep,
+  type RegionId,
 } from "../../ui/catalog";
 import { MovementDraft } from "../../ui/movement-draft";
 import { MovementPhotos } from "../../ui/movement-photos";
@@ -47,128 +49,8 @@ export default function Movements() {
   }
 
   const prior = retreatCatalog(step, program);
-
-  function onRemove(movementId: MovementId) {
-    const result = removeMovement({ movementId });
-    if (!result.ok && result.reason === "logged") {
-      setBlocked(movementId);
-      return;
-    }
-    setBlocked(null);
-  }
-
   const detailId = step.kind === "detail" ? step.categoryId : null;
-  const movements = detailId
-    ? state.movements.filter((item) => item.categoryId === detailId)
-    : [];
-  const rankedGym =
-    state.gyms.find((gym) => gym.id === pickedGymId) ??
-    state.gyms.find((gym) => gym.id === state.currentGymId) ??
-    state.gyms[0] ??
-    null;
-  const members =
-    detailId && rankedGym
-      ? movementsForLog(state, {
-          categoryId: detailId,
-          gymId: rankedGym.id,
-          lastUsedId: null,
-        })
-      : [];
-  const others =
-    detailId && rankedGym
-      ? movements.filter((item) => !item.gymIds.includes(rankedGym.id))
-      : movements;
-
-  function movementCard(
-    movement: Movement,
-    rank: { readonly index: number; readonly count: number } | null,
-  ) {
-    const progress = movementProgress(state, movement.id);
-    const showMoves =
-      rank !== null &&
-      rank.count >= 2 &&
-      rankedGym !== null &&
-      detailId !== null;
-    return (
-      <Surface key={movement.id}>
-        <Text role="title">{movement.name}</Text>
-        <MovementPhotos photoIds={movement.photoIds} />
-        <Text role="caption" tone="secondary">
-          {gymCaption(movement, state.gyms)}
-        </Text>
-        {movement.bias === "shifted" ? (
-          <Text role="caption" tone="secondary">
-            偏差
-          </Text>
-        ) : null}
-        <Text role="body">
-          {progress ? formatPeak(progress.sets) : "尚無紀錄"}
-        </Text>
-        {progress ? (
-          <Text role="caption" tone="secondary">
-            {formatTrainingDate(progress.trainingDate)}
-          </Text>
-        ) : null}
-        <PeerRow>
-          {showMoves && rank.index > 0 ? (
-            <PeerCell>
-              <BorderButton
-                label="上移"
-                testID={`rank-up-${movement.id}`}
-                onPress={() =>
-                  moveInRank({
-                    gymId: rankedGym.id,
-                    categoryId: detailId,
-                    movementId: movement.id,
-                    direction: "up",
-                  })
-                }
-              />
-            </PeerCell>
-          ) : null}
-          {showMoves && rank.index < rank.count - 1 ? (
-            <PeerCell>
-              <BorderButton
-                label="下移"
-                testID={`rank-down-${movement.id}`}
-                onPress={() =>
-                  moveInRank({
-                    gymId: rankedGym.id,
-                    categoryId: detailId,
-                    movementId: movement.id,
-                    direction: "down",
-                  })
-                }
-              />
-            </PeerCell>
-          ) : null}
-          <PeerCell>
-            <BorderButton
-              label="編輯"
-              onPress={() => {
-                router.push({
-                  pathname: "/movements/[movementId]",
-                  params: { movementId: movement.id },
-                });
-              }}
-            />
-          </PeerCell>
-          <PeerCell>
-            <BorderButton
-              label="移除"
-              onPress={() => {
-                onRemove(movement.id);
-              }}
-            />
-          </PeerCell>
-        </PeerRow>
-        {blocked === movement.id ? (
-          <Text role="body">已有紀錄，不能移除</Text>
-        ) : null}
-      </Surface>
-    );
-  }
-
+  const rankedGym = rankedGymOf(state, pickedGymId);
   const dock =
     step.kind === "detail" ? (
       <PrimaryButton
@@ -192,79 +74,415 @@ export default function Movements() {
     >
       <Text role="largeTitle">{titleFor(step, program)}</Text>
       {step.kind === "region" ? (
-        <FillBoard>
-          {catalogRegions(program).map((region) => (
-            <Surface
-              key={region.id}
-              fill
-              onPress={() => {
-                setStep({ kind: "category", regionId: region.id });
-              }}
-            >
-              <Text role="title">{region.label}</Text>
-            </Surface>
-          ))}
-        </FillBoard>
+        <RegionBoard
+          program={program}
+          onPick={(regionId) => {
+            setStep({ kind: "category", regionId });
+          }}
+        />
       ) : null}
       {step.kind === "category" ? (
-        <PeerRow>
-          {categoriesIn(program, step.regionId).map((category) => (
-            <PeerCell key={category.id}>
-              <Surface
-                onPress={() => {
-                  setStep({ kind: "detail", categoryId: category.id });
-                }}
-              >
-                <Text role="title">{category.label}</Text>
-              </Surface>
-            </PeerCell>
-          ))}
-        </PeerRow>
+        <CategoryBoard
+          program={program}
+          regionId={step.regionId}
+          onPick={(categoryId) => {
+            setStep({ kind: "detail", categoryId });
+          }}
+        />
       ) : null}
-      {detailId && state.gyms.length === 0 ? (
-        <Text role="body">排名需要一間健身房</Text>
-      ) : null}
-      {detailId && rankedGym ? (
-        <PeerRow>
-          {state.gyms.map((gym) => (
-            <PeerCell key={gym.id}>
-              <Choice
-                label={gym.name}
-                selected={gym.id === rankedGym.id}
-                onPress={() => {
-                  setPickedGymId(gym.id);
-                }}
-                accessibilityLabel={gym.name}
-                testID={`library-gym-${gym.id}`}
-              />
-            </PeerCell>
-          ))}
-        </PeerRow>
-      ) : null}
-      {detailId && movements.length === 0 ? (
-        <Text role="body">這個分類還沒有動作</Text>
-      ) : null}
-      {detailId && rankedGym && members.length > 0 ? (
-        <Stack gap="sm">
-          {members.map((movement, index) =>
-            movementCard(movement, { index, count: members.length }),
-          )}
-        </Stack>
-      ) : null}
-      {detailId && rankedGym && others.length > 0 ? (
-        <Text role="body">不在這間</Text>
-      ) : null}
-      {detailId && rankedGym && others.length > 0 ? (
-        <Stack gap="sm">
-          {others.map((movement) => movementCard(movement, null))}
-        </Stack>
-      ) : null}
-      {detailId && !rankedGym && movements.length > 0 ? (
-        <Stack gap="sm">
-          {movements.map((movement) => movementCard(movement, null))}
-        </Stack>
+      {detailId ? (
+        <DetailBoard
+          detailId={detailId}
+          rankedGym={rankedGym}
+          blocked={blocked}
+          onPickGym={setPickedGymId}
+          onRemove={(movementId) => {
+            const result = removeMovement({ movementId });
+            if (!result.ok && result.reason === "logged") {
+              setBlocked(movementId);
+              return;
+            }
+            setBlocked(null);
+          }}
+          moveInRank={moveInRank}
+        />
       ) : null}
     </Screen>
+  );
+}
+
+function rankedGymOf(
+  state: ReturnType<typeof useTraining>["state"],
+  pickedGymId: GymId | null,
+) {
+  return (
+    state.gyms.find((gym) => gym.id === pickedGymId) ??
+    state.gyms.find((gym) => gym.id === state.currentGymId) ??
+    state.gyms[0] ??
+    null
+  );
+}
+
+function RegionBoard({
+  program,
+  onPick,
+}: {
+  program: ReturnType<typeof useTraining>["program"];
+  onPick: (regionId: RegionId) => void;
+}) {
+  return (
+    <FillBoard>
+      {catalogRegions(program).map((region) => (
+        <Surface
+          key={region.id}
+          fill
+          onPress={() => {
+            onPick(region.id);
+          }}
+        >
+          <Text role="title">{region.label}</Text>
+        </Surface>
+      ))}
+    </FillBoard>
+  );
+}
+
+function CategoryBoard({
+  program,
+  regionId,
+  onPick,
+}: {
+  program: ReturnType<typeof useTraining>["program"];
+  regionId: RegionId;
+  onPick: (categoryId: CategoryId) => void;
+}) {
+  return (
+    <PeerRow>
+      {categoriesIn(program, regionId).map((category) => (
+        <PeerCell key={category.id}>
+          <Surface
+            onPress={() => {
+              onPick(category.id);
+            }}
+          >
+            <Text role="title">{category.label}</Text>
+          </Surface>
+        </PeerCell>
+      ))}
+    </PeerRow>
+  );
+}
+
+function DetailBoard({
+  detailId,
+  rankedGym,
+  blocked,
+  onPickGym,
+  onRemove,
+  moveInRank,
+}: {
+  detailId: CategoryId;
+  rankedGym: ReturnType<typeof rankedGymOf>;
+  blocked: MovementId | null;
+  onPickGym: (gymId: GymId) => void;
+  onRemove: (movementId: MovementId) => void;
+  moveInRank: ReturnType<typeof useTraining>["moveInRank"];
+}) {
+  const { state } = useTraining();
+  const movements = state.movements.filter(
+    (item) => item.categoryId === detailId,
+  );
+  const members = rankedGym
+    ? movementsForLog(state, {
+        categoryId: detailId,
+        gymId: rankedGym.id,
+        lastUsedId: null,
+      })
+    : [];
+  const others = rankedGym
+    ? movements.filter((item) => !item.gymIds.includes(rankedGym.id))
+    : movements;
+  return (
+    <>
+      {state.gyms.length === 0 ? (
+        <Text role="body">排名需要一間健身房</Text>
+      ) : null}
+      {rankedGym ? (
+        <GymChoices
+          gyms={state.gyms}
+          rankedGymId={rankedGym.id}
+          onPickGym={onPickGym}
+        />
+      ) : null}
+      {movements.length === 0 ? (
+        <Text role="body">這個分類還沒有動作</Text>
+      ) : null}
+      <RankedLists
+        rankedGym={rankedGym}
+        members={members}
+        others={others}
+        movements={movements}
+        detailId={detailId}
+        blocked={blocked}
+        onRemove={onRemove}
+        moveInRank={moveInRank}
+      />
+    </>
+  );
+}
+
+function RankedLists({
+  rankedGym,
+  members,
+  others,
+  movements,
+  detailId,
+  blocked,
+  onRemove,
+  moveInRank,
+}: {
+  rankedGym: ReturnType<typeof rankedGymOf>;
+  members: readonly Movement[];
+  others: readonly Movement[];
+  movements: readonly Movement[];
+  detailId: CategoryId;
+  blocked: MovementId | null;
+  onRemove: (movementId: MovementId) => void;
+  moveInRank: ReturnType<typeof useTraining>["moveInRank"];
+}) {
+  if (!rankedGym) {
+    if (movements.length === 0) return null;
+    return (
+      <CardStack
+        movements={movements}
+        ranked={false}
+        rankedGym={rankedGym}
+        detailId={detailId}
+        blocked={blocked}
+        onRemove={onRemove}
+        moveInRank={moveInRank}
+      />
+    );
+  }
+  return (
+    <>
+      {members.length > 0 ? (
+        <CardStack
+          movements={members}
+          ranked
+          rankedGym={rankedGym}
+          detailId={detailId}
+          blocked={blocked}
+          onRemove={onRemove}
+          moveInRank={moveInRank}
+        />
+      ) : null}
+      {others.length > 0 ? <Text role="body">不在這間</Text> : null}
+      {others.length > 0 ? (
+        <CardStack
+          movements={others}
+          ranked={false}
+          rankedGym={rankedGym}
+          detailId={detailId}
+          blocked={blocked}
+          onRemove={onRemove}
+          moveInRank={moveInRank}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function CardStack({
+  movements,
+  ranked,
+  rankedGym,
+  detailId,
+  blocked,
+  onRemove,
+  moveInRank,
+}: {
+  movements: readonly Movement[];
+  ranked: boolean;
+  rankedGym: ReturnType<typeof rankedGymOf>;
+  detailId: CategoryId;
+  blocked: MovementId | null;
+  onRemove: (movementId: MovementId) => void;
+  moveInRank: ReturnType<typeof useTraining>["moveInRank"];
+}) {
+  return (
+    <Stack gap="sm">
+      {movements.map((movement, index) => (
+        <MovementCard
+          key={movement.id}
+          movement={movement}
+          rank={ranked ? { index, count: movements.length } : null}
+          rankedGym={rankedGym}
+          detailId={detailId}
+          blocked={blocked}
+          onRemove={onRemove}
+          moveInRank={moveInRank}
+        />
+      ))}
+    </Stack>
+  );
+}
+
+function GymChoices({
+  gyms,
+  rankedGymId,
+  onPickGym,
+}: {
+  gyms: ReturnType<typeof useTraining>["state"]["gyms"];
+  rankedGymId: GymId;
+  onPickGym: (gymId: GymId) => void;
+}) {
+  return (
+    <PeerRow>
+      {gyms.map((gym) => (
+        <PeerCell key={gym.id}>
+          <Choice
+            label={gym.name}
+            selected={gym.id === rankedGymId}
+            onPress={() => {
+              onPickGym(gym.id);
+            }}
+            accessibilityLabel={gym.name}
+            testID={`library-gym-${gym.id}`}
+          />
+        </PeerCell>
+      ))}
+    </PeerRow>
+  );
+}
+
+function MovementCard({
+  movement,
+  rank,
+  rankedGym,
+  detailId,
+  blocked,
+  onRemove,
+  moveInRank,
+}: {
+  movement: Movement;
+  rank: { readonly index: number; readonly count: number } | null;
+  rankedGym: ReturnType<typeof rankedGymOf>;
+  detailId: CategoryId;
+  blocked: MovementId | null;
+  onRemove: (movementId: MovementId) => void;
+  moveInRank: ReturnType<typeof useTraining>["moveInRank"];
+}) {
+  const { state } = useTraining();
+  const progress = movementProgress(state, movement.id);
+  const showMoves = rank !== null && rank.count >= 2 && rankedGym !== null;
+  return (
+    <Surface>
+      <Text role="title">{movement.name}</Text>
+      <MovementPhotos photoIds={movement.photoIds} />
+      <Text role="caption" tone="secondary">
+        {gymCaption(movement, state.gyms)}
+      </Text>
+      {movement.bias === "shifted" ? (
+        <Text role="caption" tone="secondary">
+          偏差
+        </Text>
+      ) : null}
+      <Text role="body">
+        {progress ? formatPeak(progress.sets) : "尚無紀錄"}
+      </Text>
+      {progress ? (
+        <Text role="caption" tone="secondary">
+          {formatTrainingDate(progress.trainingDate)}
+        </Text>
+      ) : null}
+      <PeerRow>
+        <RankButtons
+          showMoves={showMoves}
+          rank={rank}
+          rankedGym={rankedGym}
+          detailId={detailId}
+          movementId={movement.id}
+          moveInRank={moveInRank}
+        />
+        <PeerCell>
+          <BorderButton
+            label="編輯"
+            onPress={() => {
+              router.push({
+                pathname: "/movements/[movementId]",
+                params: { movementId: movement.id },
+              });
+            }}
+          />
+        </PeerCell>
+        <PeerCell>
+          <BorderButton
+            label="移除"
+            onPress={() => {
+              onRemove(movement.id);
+            }}
+          />
+        </PeerCell>
+      </PeerRow>
+      {blocked === movement.id ? (
+        <Text role="body">已有紀錄，不能移除</Text>
+      ) : null}
+    </Surface>
+  );
+}
+
+function RankButtons({
+  showMoves,
+  rank,
+  rankedGym,
+  detailId,
+  movementId,
+  moveInRank,
+}: {
+  showMoves: boolean;
+  rank: { readonly index: number; readonly count: number } | null;
+  rankedGym: ReturnType<typeof rankedGymOf>;
+  detailId: CategoryId;
+  movementId: MovementId;
+  moveInRank: ReturnType<typeof useTraining>["moveInRank"];
+}) {
+  if (!showMoves || !rank || !rankedGym) return null;
+  return (
+    <>
+      {rank.index > 0 ? (
+        <PeerCell>
+          <BorderButton
+            label="上移"
+            testID={`rank-up-${movementId}`}
+            onPress={() =>
+              moveInRank({
+                gymId: rankedGym.id,
+                categoryId: detailId,
+                movementId,
+                direction: "up",
+              })
+            }
+          />
+        </PeerCell>
+      ) : null}
+      {rank.index < rank.count - 1 ? (
+        <PeerCell>
+          <BorderButton
+            label="下移"
+            testID={`rank-down-${movementId}`}
+            onPress={() =>
+              moveInRank({
+                gymId: rankedGym.id,
+                categoryId: detailId,
+                movementId,
+                direction: "down",
+              })
+            }
+          />
+        </PeerCell>
+      ) : null}
+    </>
   );
 }
 

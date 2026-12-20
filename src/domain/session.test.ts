@@ -58,6 +58,20 @@ import {
 
 const program = loadProgram(programSource);
 
+function present<T>(value: T | null | undefined, label: string): T {
+  if (value == null) throw new Error(label);
+  return value;
+}
+
+function mustOk<T extends { ok: boolean }>(
+  result: T,
+): Extract<T, { ok: true }> {
+  if (!result.ok) {
+    throw new Error("reason" in result ? String(result.reason) : "failed");
+  }
+  return result as Extract<T, { ok: true }>;
+}
+
 function planFor(dayCount: DayCount, sets = 3): PlanBody {
   return { week: placedWeek(program, dayCount, { sets }) };
 }
@@ -1556,7 +1570,7 @@ void test("adopting the same week keeps the plan id", () => {
   assert.equal(replaced.plan?.week.dayCount, 3);
 });
 
-void test("two blocks of one category keep their own reps and logged sets", () => {
+function twoChestBlocks() {
   const flat = categoryNamed("chest_horizontal");
   let board = addCategory(program, emptyBoard(program, 3), {
     dayIndex: 0,
@@ -1564,31 +1578,51 @@ void test("two blocks of one category keep their own reps and logged sets", () =
   });
   board = addCategory(program, board, { dayIndex: 0, categoryId: flat });
   const created = board.days[0]?.blocks ?? [];
-  const kept = created[0];
-  const edited = created[1];
-  if (!kept || !edited) throw new Error("blocks");
-  board = setBlockReps(board, {
+  return {
+    board,
+    kept: present(created[0], "blocks"),
+    edited: present(created[1], "blocks"),
+  };
+}
+
+function shiftEditedChest(
+  board: ReturnType<typeof twoChestBlocks>["board"],
+  editedId: BlockId,
+) {
+  let next = setBlockReps(board, {
     dayIndex: 0,
-    blockId: edited.id,
+    blockId: editedId,
     reps: [8, 12],
   });
-  board = stepSets(board, { dayIndex: 0, blockId: edited.id, direction: 1 });
-  board = shiftCategory(board, {
+  next = stepSets(next, { dayIndex: 0, blockId: editedId, direction: 1 });
+  return shiftCategory(next, {
     dayIndex: 0,
-    blockId: edited.id,
+    blockId: editedId,
     direction: -1,
   });
-  const moved = board.days[0]?.blocks ?? [];
-  assert.equal(moved[0]?.id, edited.id);
-  assert.deepEqual(moved[0].reps, [8, 12]);
-  assert.equal(moved[0].sets, 4);
-  assert.equal(moved[1]?.id, kept.id);
-  assert.deepEqual(moved[1].reps, [6, 10]);
-  assert.equal(moved[1].sets, 3);
-  const weekPlan = boardWeek(board);
-  if (!weekPlan) throw new Error("week");
-  const dayId = weekPlan.days[0]?.id;
-  if (!dayId) throw new Error("day");
+}
+
+function slotRow(
+  state: AppState,
+  blockId: BlockId,
+): { weight: string; reps: string } | undefined {
+  const visit = state.visits[0];
+  if (!visit) return undefined;
+  return visit.slots.find((slot) => slot.blockId === blockId)?.rows[0];
+}
+
+void test("two blocks of one category keep their own reps and logged sets", () => {
+  const pair = twoChestBlocks();
+  const board = shiftEditedChest(pair.board, pair.edited.id);
+  const moved = present(board.days[0], "day").blocks;
+  assert.equal(present(moved[0], "moved").id, pair.edited.id);
+  assert.deepEqual(present(moved[0], "moved").reps, [8, 12]);
+  assert.equal(present(moved[0], "moved").sets, 4);
+  assert.equal(present(moved[1], "kept").id, pair.kept.id);
+  assert.deepEqual(present(moved[1], "kept").reps, [6, 10]);
+  assert.equal(present(moved[1], "kept").sets, 3);
+  const weekPlan = present(boardWeek(board), "week");
+  const dayId = present(present(weekPlan.days[0], "day").id, "day");
   const opened = mustOpen(
     openVisit(adoptPlan(initialState(program), { week: weekPlan }), {
       dayId,
@@ -1599,64 +1633,61 @@ void test("two blocks of one category keep their own reps and logged sets", () =
   const bench = movementNamed(opened.state, "槓鈴臥推");
   let state = chooseMovement(program, opened.state, {
     visitId: opened.visitId,
-    blockId: kept.id,
+    blockId: pair.kept.id,
     movementId: bench.id,
   });
   state = editSet(state, {
     visitId: opened.visitId,
-    blockId: kept.id,
+    blockId: pair.kept.id,
     index: 0,
     weight: "80",
     reps: "8",
   });
-  const slots = state.visits[0]?.slots ?? [];
-  assert.deepEqual(slots.find((slot) => slot.blockId === kept.id)?.rows[0], {
+  assert.deepEqual(slotRow(state, pair.kept.id), {
     weight: "80",
     reps: "8",
   });
-  assert.deepEqual(slots.find((slot) => slot.blockId === edited.id)?.rows[0], {
+  assert.deepEqual(slotRow(state, pair.edited.id), {
     weight: "",
     reps: "",
   });
-  const removed = removeCategory(board, { dayIndex: 0, blockId: edited.id });
-  const remaining = boardWeek(removed);
-  if (!remaining) throw new Error("week");
+  const remaining = present(
+    boardWeek(removeCategory(board, { dayIndex: 0, blockId: pair.edited.id })),
+    "week",
+  );
   assert.deepEqual(
-    remaining.days[0]?.blocks.map((block) => ({
+    present(remaining.days[0], "day").blocks.map((block) => ({
       id: block.id,
       reps: [...block.reps],
     })),
-    [{ id: kept.id, reps: [6, 10] }],
+    [{ id: pair.kept.id, reps: [6, 10] }],
   );
   const adopted = adoptPlan(state, { week: remaining });
-  const after = adopted.visits[0]?.slots.find(
-    (slot) => slot.blockId === kept.id,
-  );
-  assert.deepEqual(after?.rows[0], { weight: "80", reps: "8" });
-  assert.equal(
-    adopted.visits[0]?.slots.find((slot) => slot.blockId === edited.id)?.rows[0]
-      ?.weight,
-    "",
-  );
-  const roundTrip = parseSnapshot(toSnapshot(state), program);
-  const restored = roundTrip.visits[0]?.slots ?? [];
-  assert.deepEqual(restored.find((slot) => slot.blockId === kept.id)?.rows[0], {
+  assert.deepEqual(slotRow(adopted, pair.kept.id), {
     weight: "80",
     reps: "8",
   });
+  assert.equal(present(slotRow(adopted, pair.edited.id), "edited").weight, "");
+  const roundTrip = parseSnapshot(toSnapshot(state), program);
+  assert.deepEqual(slotRow(roundTrip, pair.kept.id), {
+    weight: "80",
+    reps: "8",
+  });
+  assert.deepEqual(slotRow(roundTrip, pair.edited.id), {
+    weight: "",
+    reps: "",
+  });
   assert.deepEqual(
-    restored.find((slot) => slot.blockId === edited.id)?.rows[0],
-    { weight: "", reps: "" },
-  );
-  assert.deepEqual(
-    roundTrip.plan?.week.days[0]?.blocks.map((block) => ({
-      id: block.id,
-      reps: [...block.reps],
-      sets: block.sets,
-    })),
+    present(present(roundTrip.plan, "plan").week.days[0], "day").blocks.map(
+      (block) => ({
+        id: block.id,
+        reps: [...block.reps],
+        sets: block.sets,
+      }),
+    ),
     [
-      { id: edited.id, reps: [8, 12], sets: 4 },
-      { id: kept.id, reps: [6, 10], sets: 3 },
+      { id: pair.edited.id, reps: [8, 12], sets: 4 },
+      { id: pair.kept.id, reps: [6, 10], sets: 3 },
     ],
   );
 });
@@ -1709,19 +1740,21 @@ void test("save, load, and rename keep a plan", () => {
     },
   );
   const longPlan = `  ${"課".repeat(41)}  `;
-  const savedLong = savePlan(initialState(program), {
-    name: longPlan,
-    overwrite: false,
-    plan: placed,
-  });
-  if (!savedLong.ok) throw new Error(savedLong.reason);
+  const savedLong = mustOk(
+    savePlan(initialState(program), {
+      name: longPlan,
+      overwrite: false,
+      plan: placed,
+    }),
+  );
   assert.equal(savedLong.state.library[0]?.name, "課".repeat(41));
-  const saved = savePlan(initialState(program), {
-    name: "手排",
-    overwrite: false,
-    plan: placed,
-  });
-  if (!saved.ok) throw new Error(saved.reason);
+  const saved = mustOk(
+    savePlan(initialState(program), {
+      name: "手排",
+      overwrite: false,
+      plan: placed,
+    }),
+  );
   assert.equal(saved.state.library[0]?.name, "手排");
   assert.deepEqual(
     savePlan(saved.state, { name: "手排", overwrite: false, plan: other }),
@@ -1730,26 +1763,28 @@ void test("save, load, and rename keep a plan", () => {
       reason: "needs_overwrite",
     },
   );
-  const overwritten = savePlan(saved.state, {
-    name: "手排",
-    overwrite: true,
-    plan: other,
-  });
-  if (!overwritten.ok) throw new Error(overwritten.reason);
+  const overwritten = mustOk(
+    savePlan(saved.state, {
+      name: "手排",
+      overwrite: true,
+      plan: other,
+    }),
+  );
   assert.equal(overwritten.state.library.length, 1);
   assert.equal(overwritten.state.plan?.week.id, "four_day");
   const loaded = loadPlan(adoptPlan(overwritten.state, planFor(6)), {
     planId: overwritten.planId,
     replace: true,
   });
-  if (!loaded.ok) throw new Error(loaded.reason);
-  assert.equal(loaded.state.plan?.id, overwritten.planId);
-  assert.equal(loaded.state.plan.week.id, "four_day");
-  const renamed = renameSavedPlan(loaded.state, {
-    planId: overwritten.planId,
-    name: "新手排",
-  });
-  if (!renamed.ok) throw new Error(renamed.reason);
+  const loadedOk = mustOk(loaded);
+  assert.equal(loadedOk.state.plan?.id, overwritten.planId);
+  assert.equal(present(loadedOk.state.plan, "plan").week.id, "four_day");
+  const renamed = mustOk(
+    renameSavedPlan(loadedOk.state, {
+      planId: overwritten.planId,
+      name: "新手排",
+    }),
+  );
   assert.equal(renamed.state.library[0]?.name, "新手排");
   assert.equal(renamed.state.plan?.week.id, "four_day");
 });
@@ -1928,8 +1963,7 @@ void test("recentSessions returns the newest ten and drops another day, plan, or
   const otherDay = dayLabeled(4, "上肢 B");
   let state = adoptPlan(initialState(program), planFor(4));
   const lat = movementNamed(state, "高位下拉");
-  const planId = state.plan?.id;
-  if (!planId) throw new Error("plan");
+  const planId = present(state.plan?.id, "plan");
   const start = Date.parse("2026-12-04T08:00:00.000Z");
   const step = SESSION_WINDOW_MS + 1;
   const ids: VisitId[] = [];
@@ -1954,8 +1988,7 @@ void test("recentSessions returns the newest ten and drops another day, plan, or
     });
     ids.push(opened.visitId);
   }
-  const firstId = ids[0];
-  if (!firstId) throw new Error("visit");
+  const firstId = present(ids[0], "visit");
   const blockId = pullBlockId(state, firstId);
   const unfinishedAt = new Date(start + 11 * step).toISOString();
   const unfinished = mustOpen(
@@ -2102,15 +2135,13 @@ void test("recentSessions drops a different block on the same day", () => {
     categoryId: flat,
   });
   board = addCategory(program, board, { dayIndex: 0, categoryId: flat });
-  const kept = board.days[0]?.blocks[0];
-  const other = board.days[0]?.blocks[1];
-  const weekPlan = boardWeek(board);
-  const dayId = weekPlan?.days[0]?.id;
-  if (!kept || !other || !weekPlan || !dayId) throw new Error("board");
+  const kept = present(board.days[0]?.blocks[0], "board");
+  const other = present(board.days[0]?.blocks[1], "board");
+  const weekPlan = present(boardWeek(board), "board");
+  const dayId = present(weekPlan.days[0]?.id, "board");
   let state = adoptPlan(initialState(program), { week: weekPlan });
   const bench = movementNamed(state, "槓鈴臥推");
-  const planId = state.plan?.id;
-  if (!planId) throw new Error("plan");
+  const planId = present(state.plan?.id, "plan");
   const opened = mustOpen(
     openVisit(state, {
       dayId,

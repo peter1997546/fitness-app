@@ -151,6 +151,55 @@ export function setMembership(
   };
 }
 
+function rankMoveBlock(
+  state: AppState,
+  input: {
+    gymId: GymId;
+    categoryId: CategoryId;
+    movementId: MovementId;
+  },
+): MoveInRankResult | null {
+  if (!state.gyms.some((item) => item.id === input.gymId)) {
+    return { ok: false, reason: "unknown_gym" };
+  }
+  const movement = state.movements.find((item) => item.id === input.movementId);
+  if (!movement) return { ok: false, reason: "unknown_movement" };
+  if (movement.categoryId !== input.categoryId) {
+    return { ok: false, reason: "not_in_category" };
+  }
+  if (!movement.gymIds.includes(input.gymId)) {
+    return { ok: false, reason: "not_member" };
+  }
+  return null;
+}
+
+function rankOrder(
+  state: AppState,
+  gymId: GymId,
+  categoryId: CategoryId,
+  existing: CategoryRank | undefined,
+): readonly MovementId[] {
+  if (existing) return existing.movementIds;
+  return membersOf(state, gymId, categoryId)
+    .slice()
+    .sort(compareMovements)
+    .map((item) => item.id);
+}
+
+function swappedIds(
+  order: readonly MovementId[],
+  index: number,
+  nextIndex: number,
+): MovementId[] | null {
+  const movementIds = order.slice();
+  const current = movementIds[index];
+  const neighbor = movementIds[nextIndex];
+  if (current === undefined || neighbor === undefined) return null;
+  movementIds[index] = neighbor;
+  movementIds[nextIndex] = current;
+  return movementIds;
+}
+
 export function moveInRank(
   state: AppState,
   input: {
@@ -160,37 +209,21 @@ export function moveInRank(
     direction: "up" | "down";
   },
 ): MoveInRankResult {
-  if (!state.gyms.some((item) => item.id === input.gymId))
-    return { ok: false, reason: "unknown_gym" };
-  const movement = state.movements.find((item) => item.id === input.movementId);
-  if (!movement) return { ok: false, reason: "unknown_movement" };
-  if (movement.categoryId !== input.categoryId)
-    return { ok: false, reason: "not_in_category" };
-  if (!movement.gymIds.includes(input.gymId))
-    return { ok: false, reason: "not_member" };
-
+  const blocked = rankMoveBlock(state, input);
+  if (blocked) return blocked;
   const existing = state.ranks.find(
     (item) =>
       item.gymId === input.gymId && item.categoryId === input.categoryId,
   );
-  const order = existing
-    ? existing.movementIds
-    : membersOf(state, input.gymId, input.categoryId)
-        .slice()
-        .sort(compareMovements)
-        .map((item) => item.id);
+  const order = rankOrder(state, input.gymId, input.categoryId, existing);
   const index = order.indexOf(input.movementId);
   if (index < 0) return { ok: false, reason: "not_member" };
   const nextIndex = input.direction === "up" ? index - 1 : index + 1;
-  if (nextIndex < 0 || nextIndex >= order.length)
+  if (nextIndex < 0 || nextIndex >= order.length) {
     return { ok: false, reason: "at_edge" };
-  const movementIds = order.slice();
-  const current = movementIds[index];
-  const neighbor = movementIds[nextIndex];
-  if (current === undefined || neighbor === undefined)
-    return { ok: false, reason: "not_member" };
-  movementIds[index] = neighbor;
-  movementIds[nextIndex] = current;
+  }
+  const movementIds = swappedIds(order, index, nextIndex);
+  if (!movementIds) return { ok: false, reason: "not_member" };
   const rank: CategoryRank = {
     gymId: input.gymId,
     categoryId: input.categoryId,

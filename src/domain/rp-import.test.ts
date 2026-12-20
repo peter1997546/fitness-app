@@ -100,6 +100,20 @@ function movementFor(state: AppState, rpId: string) {
   return state.movements.find((item) => item.id === link?.movementId);
 }
 
+function present<T>(value: T | null | undefined, label: string): T {
+  if (value == null) throw new Error(label);
+  return value;
+}
+
+function mustOk<T extends { ok: boolean }>(
+  result: T,
+): Extract<T, { ok: true }> {
+  if (!result.ok) {
+    throw new Error("reason" in result ? String(result.reason) : "failed");
+  }
+  return result as Extract<T, { ok: true }>;
+}
+
 function categoryNamed(id: string): CategoryId {
   if (!isCategoryId(id)) throw new Error(id);
   return id;
@@ -427,21 +441,22 @@ void test("a second read keeps memberships in gyms that are not in this backup",
 });
 
 void test("a new membership is appended to an existing rank", () => {
-  const addedGym = addGym(initialState(program), { name: "北館" });
-  if (!addedGym.ok) throw new Error(addedGym.reason);
+  const addedGym = mustOk(addGym(initialState(program), { name: "北館" }));
   const categoryId = categoryNamed("chest_horizontal");
-  const joined = setMembership(addedGym.state, {
-    movementId: movementNamed("barbell_bench"),
-    gymId: addedGym.gymId,
-    member: true,
-  });
-  if (!joined.ok) throw new Error(joined.reason);
-  const added = addMovement(program, joined.state, {
-    categoryId,
-    name: "乙",
-    gymId: addedGym.gymId,
-  });
-  if (!added.ok) throw new Error(added.reason);
+  const joined = mustOk(
+    setMembership(addedGym.state, {
+      movementId: movementNamed("barbell_bench"),
+      gymId: addedGym.gymId,
+      member: true,
+    }),
+  );
+  const added = mustOk(
+    addMovement(program, joined.state, {
+      categoryId,
+      name: "乙",
+      gymId: addedGym.gymId,
+    }),
+  );
   const up = moveInRank(added.state, {
     gymId: addedGym.gymId,
     categoryId,
@@ -456,17 +471,19 @@ void test("a new membership is appended to an existing rank", () => {
         movementId: added.movementId,
         direction: "down",
       });
-  if (!down.ok) throw new Error(down.reason);
-  const beforeIds = down.state.ranks.find(
-    (item) => item.gymId === addedGym.gymId && item.categoryId === categoryId,
-  )?.movementIds;
-  if (!beforeIds) throw new Error("rank");
+  const downOk = mustOk(down);
+  const beforeIds = present(
+    downOk.state.ranks.find(
+      (item) => item.gymId === addedGym.gymId && item.categoryId === categoryId,
+    )?.movementIds,
+    "rank",
+  );
   const planned = plan(
     backup(
       [exercise({ id: "press", name: "自訂平推", tags: [chestPress] })],
       [gym("home", "北館", ["press"])],
     ),
-    down.state,
+    downOk.state,
   );
   const afterIds = planned.state.ranks.find(
     (item) => item.gymId === addedGym.gymId && item.categoryId === categoryId,

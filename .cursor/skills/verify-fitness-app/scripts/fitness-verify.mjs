@@ -131,38 +131,61 @@ function processTree(rootPid) {
   return seen;
 }
 
-function listeningPids(port) {
-  const suffix = `:${port.toString(16).toUpperCase().padStart(4, "0")}`;
+function listenSuffix(port) {
+  return `:${port.toString(16).toUpperCase().padStart(4, "0")}`;
+}
+
+function listeningInodes(port) {
+  const suffix = listenSuffix(port);
   const inodes = new Set();
   for (const file of ["/proc/net/tcp", "/proc/net/tcp6"]) {
     if (!fs.existsSync(file)) continue;
     for (const line of fs.readFileSync(file, "utf8").split("\n").slice(1)) {
       const parts = line.trim().split(/\s+/);
-      if (parts.length < 10 || parts[3] !== "0A" || !parts[1].endsWith(suffix))
+      if (
+        parts.length < 10 ||
+        parts[3] !== "0A" ||
+        !parts[1].endsWith(suffix)
+      ) {
         continue;
+      }
       inodes.add(parts[9]);
     }
   }
+  return inodes;
+}
+
+function socketInode(pid, fd) {
+  try {
+    const link = fs.readlinkSync(`/proc/${pid}/fd/${fd}`);
+    const match = link.match(/^socket:\[(\d+)\]$/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+function processOwnsInode(pid, inodes) {
+  let fds;
+  try {
+    fds = fs.readdirSync(`/proc/${pid}/fd`);
+  } catch {
+    return false;
+  }
+  for (const fd of fds) {
+    const inode = socketInode(pid, fd);
+    if (inode && inodes.has(inode)) return true;
+  }
+  return false;
+}
+
+function listeningPids(port) {
+  const inodes = listeningInodes(port);
   const pids = new Set();
   if (inodes.size === 0) return pids;
   for (const entry of fs.readdirSync("/proc")) {
     if (!/^\d+$/.test(entry)) continue;
-    let fds;
-    try {
-      fds = fs.readdirSync(`/proc/${entry}/fd`);
-    } catch {
-      continue;
-    }
-    for (const fd of fds) {
-      let link;
-      try {
-        link = fs.readlinkSync(`/proc/${entry}/fd/${fd}`);
-      } catch {
-        continue;
-      }
-      const match = link.match(/^socket:\[(\d+)\]$/);
-      if (match && inodes.has(match[1])) pids.add(Number(entry));
-    }
+    if (processOwnsInode(entry, inodes)) pids.add(Number(entry));
   }
   return pids;
 }
@@ -738,13 +761,16 @@ async function runDriver() {
   process.on("SIGINT", shutdown);
 }
 
-async function commandLaunch() {
-  const home = requireHome();
+function requireLaunchPort() {
   const portText = process.env.FITNESS_VERIFY_PORT;
   const port = Number(portText);
   if (!portText || !Number.isInteger(port) || port < 1024 || port > 65535) {
     fail("Set FITNESS_VERIFY_PORT to an integer from 1024 through 65535.");
   }
+  return port;
+}
+
+function refuseBusyHome(home) {
   if (
     fs.existsSync(sessionPath(home)) ||
     fs.existsSync(path.join(home, "expo.pid"))
@@ -753,12 +779,9 @@ async function commandLaunch() {
       `Refusing to launch into ${home}. Run cleanup, or choose a new FITNESS_VERIFY_HOME.`,
     );
   }
-  if (!(await portFree(port)))
-    fail(`Port ${port} is already in use. Choose another FITNESS_VERIFY_PORT.`);
-  fs.mkdirSync(home, { recursive: true });
-  const logPath = path.join(home, "expo.log");
-  const profile = path.join(home, "chrome-profile");
-  fs.mkdirSync(profile, { recursive: true });
+}
+
+function spawnExpo(port, logPath) {
   const logFd = fs.openSync(logPath, "a");
   const child = spawn(
     process.execPath,
@@ -785,22 +808,38 @@ async function commandLaunch() {
   );
   child.unref();
   fs.closeSync(logFd);
-  fs.writeFileSync(path.join(home, "expo.pid"), String(child.pid));
-  let url = "";
+  return child;
+}
+
+async function waitForExpoUrl(child, logPath) {
   const start = Date.now();
-  try {
-    while (Date.now() - start < readyMs) {
-      if (!alive(child.pid))
-        fail(`Expo exited before it was ready.\n${tail(logPath)}`);
-      const text = stripAnsi(fs.readFileSync(logPath, "utf8"));
-      const match = text.match(/Waiting on\s+(https?:\/\/\S+)/);
-      if (match) {
-        url = match[1].replace(/[)\].,]+$/, "");
-        break;
-      }
-      await sleep(400);
+  while (Date.now() - start < readyMs) {
+    if (!alive(child.pid)) {
+      fail(`Expo exited before it was ready.\n${tail(logPath)}`);
     }
-    if (!url) fail(`Timed out waiting for Expo.\n${tail(logPath)}`);
+    const text = stripAnsi(fs.readFileSync(logPath, "utf8"));
+    const match = text.match(/Waiting on\s+(https?:\/\/\S+)/);
+    if (match) return match[1].replace(/[)\].,]+$/, "");
+    await sleep(400);
+  }
+  fail(`Timed out waiting for Expo.\n${tail(logPath)}`);
+}
+
+async function commandLaunch() {
+  const home = requireHome();
+  const port = requireLaunchPort();
+  refuseBusyHome(home);
+  if (!(await portFree(port))) {
+    fail(`Port ${port} is already in use. Choose another FITNESS_VERIFY_PORT.`);
+  }
+  fs.mkdirSync(home, { recursive: true });
+  const logPath = path.join(home, "expo.log");
+  const profile = path.join(home, "chrome-profile");
+  fs.mkdirSync(profile, { recursive: true });
+  const child = spawnExpo(port, logPath);
+  fs.writeFileSync(path.join(home, "expo.pid"), String(child.pid));
+  try {
+    const url = await waitForExpoUrl(child, logPath);
     const session = {
       pid: child.pid,
       port,
@@ -825,6 +864,42 @@ async function commandLaunch() {
   await commandDoctor();
 }
 
+function installedExpoVersion() {
+  try {
+    return expoVersion();
+  } catch {
+    return "missing";
+  }
+}
+
+async function doctorHttp(url) {
+  try {
+    const response = await fetch(url);
+    return String(response.status);
+  } catch {
+    return "down";
+  }
+}
+
+async function doctorAppReady(home, processUp, httpStatus) {
+  if (!processUp || httpStatus !== "200") return false;
+  try {
+    await ensureDriver(home);
+    const response = await rpc(home, { action: "ready" });
+    if (!response.ok) console.error(response.error || "app-ready failed");
+    return response.ok === true;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return false;
+  }
+}
+
+function doctorPortOwned(session, processUp) {
+  const listeners = processUp ? listeningPids(session.port) : new Set();
+  const tree = processUp ? processTree(session.pid) : new Set();
+  return [...listeners].some((pid) => tree.has(pid));
+}
+
 async function commandDoctor() {
   const home = requireHome();
   const session = readSession(home);
@@ -842,44 +917,19 @@ async function commandDoctor() {
   mark("git", session.git || "missing");
   const processUp = alive(session.pid);
   mark("processUp", processUp);
-  const installed = (() => {
-    try {
-      return expoVersion();
-    } catch {
-      return "missing";
-    }
-  })();
+  const installed = installedExpoVersion();
   mark("expoInstalled", installed);
   if (installed !== session.expoVersion) ok = false;
   const sha = gitSha();
   mark("gitNow", sha || "missing");
   if (session.git && sha !== session.git) ok = false;
-  const listeners = processUp ? listeningPids(session.port) : new Set();
-  const tree = processUp ? processTree(session.pid) : new Set();
-  const owned = [...listeners].some((pid) => tree.has(pid));
+  const owned = doctorPortOwned(session, processUp);
   mark("portOwned", owned);
   if (!owned) ok = false;
-  let httpStatus;
-  try {
-    const response = await fetch(session.url);
-    httpStatus = String(response.status);
-  } catch {
-    httpStatus = "down";
-  }
+  const httpStatus = await doctorHttp(session.url);
   mark("http", httpStatus);
   if (httpStatus !== "200") ok = false;
-  let appReady = false;
-  if (processUp && httpStatus === "200") {
-    try {
-      await ensureDriver(home);
-      const response = await rpc(home, { action: "ready" });
-      appReady = response.ok === true;
-      if (!response.ok) console.error(response.error || "app-ready failed");
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      appReady = false;
-    }
-  }
+  const appReady = await doctorAppReady(home, processUp, httpStatus);
   mark("appReady", appReady);
   mark("ok", ok);
   console.log(lines.join("\n"));
@@ -915,117 +965,139 @@ async function commandCleanup() {
   if (evidence) console.log(`evidenceKept=${path.resolve(evidence)}`);
 }
 
+async function browserOpen(page) {
+  console.log(`url=${page.url()}`);
+}
+
+async function browserClick(page, flags) {
+  const locator = await clickLocator(page, flags);
+  await locator.click();
+  console.log("clicked");
+}
+
+async function browserFill(page, flags) {
+  if (typeof flags.value !== "string") fail("fill requires --value.");
+  const locator = await fieldLocator(page, flags);
+  await locator.fill(flags.value);
+  console.log("filled");
+}
+
+async function browserValue(page, flags) {
+  const locator = await fieldLocator(page, flags);
+  const value = await locator.inputValue();
+  console.log(value);
+  if (typeof flags.expect === "string" && value !== flags.expect) {
+    fail(`Value was ${value}, expected ${flags.expect}.`);
+  }
+}
+
+async function browserSelected(page, flags) {
+  const locator = await clickLocator(page, flags);
+  const selected = await locator.getAttribute("aria-selected");
+  console.log(selected === "true" ? "true" : "false");
+  if (flags.expect === "true" && selected !== "true") {
+    fail(`aria-selected was ${selected}.`);
+  }
+  if (flags.expect === "false" && selected === "true") {
+    fail("aria-selected was true.");
+  }
+}
+
+async function browserText(page, action, flags) {
+  if (typeof flags.text !== "string") fail(`${action} requires --text.`);
+  await textState(page, flags.text, Boolean(flags.exact), action === "see");
+  console.log(`${action}=${flags.text}`);
+}
+
+async function browserReload(page) {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForPaint(page);
+  console.log(`url=${page.url()}`);
+}
+
+async function browserUrl(page) {
+  console.log(page.url());
+}
+
+async function browserSnapshot(page, flags) {
+  if (typeof flags.path !== "string") fail("snapshot requires --path.");
+  const target = evidencePath(flags.path);
+  const body = page.locator("body");
+  const snapshot =
+    typeof body.ariaSnapshot === "function"
+      ? await body.ariaSnapshot()
+      : JSON.stringify(await page.accessibility.snapshot(), null, 2);
+  fs.writeFileSync(target, snapshot);
+  console.log(`wrote=${target}`);
+}
+
+async function browserScreenshot(page, flags) {
+  if (typeof flags.path !== "string") fail("screenshot requires --path.");
+  const target = evidencePath(flags.path);
+  await page.screenshot({ path: target, fullPage: true });
+  console.log(`wrote=${target}`);
+}
+
+async function browserClearance(page, flags) {
+  const min = Number(flags.min);
+  if (!Number.isFinite(min)) fail("clearance requires --min.");
+  const locator = await clickLocator(page, flags);
+  const box = await locator.boundingBox();
+  if (!box) fail("clearance could not measure the control.");
+  const viewport = page.viewportSize();
+  if (!viewport) fail("clearance has no viewport.");
+  const gap = viewport.height - (box.y + box.height);
+  console.log(`gap=${gap}`);
+  if (gap < min) {
+    fail(
+      `The control ends ${gap}px above the viewport, which is under ${min}px.`,
+    );
+  }
+}
+
+async function browserPick(page, flags) {
+  if (typeof flags.name !== "string") fail("pick requires --name.");
+  if (typeof flags.file !== "string") fail("pick requires --file.");
+  const file = path.resolve(flags.file);
+  if (!fs.existsSync(file)) fail(`No file at ${file}.`);
+  const locator = await clickLocator(page, {
+    role: flags.role || "button",
+    name: flags.name,
+    contains: flags.contains,
+  });
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser", { timeout: actionMs }),
+    locator.click(),
+  ]);
+  await chooser.setFiles(file);
+  console.log(`picked=${file}`);
+}
+
+const browserActions = {
+  open: (page) => browserOpen(page),
+  click: (page, flags) => browserClick(page, flags),
+  fill: (page, flags) => browserFill(page, flags),
+  value: (page, flags) => browserValue(page, flags),
+  selected: (page, flags) => browserSelected(page, flags),
+  see: (page, flags) => browserText(page, "see", flags),
+  absent: (page, flags) => browserText(page, "absent", flags),
+  reload: (page) => browserReload(page),
+  url: (page) => browserUrl(page),
+  snapshot: (page, flags) => browserSnapshot(page, flags),
+  screenshot: (page, flags) => browserScreenshot(page, flags),
+  clearance: (page, flags) => browserClearance(page, flags),
+  pick: (page, flags) => browserPick(page, flags),
+};
+
 async function runBrowserAction(page, action, flags) {
   try {
-    if (action === "open") {
-      console.log(`url=${page.url()}`);
-      return;
-    }
-    if (action === "click") {
-      const locator = await clickLocator(page, flags);
-      await locator.click();
-      console.log("clicked");
-      return;
-    }
-    if (action === "fill") {
-      if (typeof flags.value !== "string") fail("fill requires --value.");
-      const locator = await fieldLocator(page, flags);
-      await locator.fill(flags.value);
-      console.log("filled");
-      return;
-    }
-    if (action === "value") {
-      const locator = await fieldLocator(page, flags);
-      const value = await locator.inputValue();
-      console.log(value);
-      if (typeof flags.expect === "string" && value !== flags.expect) {
-        fail(`Value was ${value}, expected ${flags.expect}.`);
-      }
-      return;
-    }
-    if (action === "selected") {
-      const locator = await clickLocator(page, flags);
-      const selected = await locator.getAttribute("aria-selected");
-      console.log(selected === "true" ? "true" : "false");
-      if (flags.expect === "true" && selected !== "true")
-        fail(`aria-selected was ${selected}.`);
-      if (flags.expect === "false" && selected === "true")
-        fail("aria-selected was true.");
-      return;
-    }
-    if (action === "see" || action === "absent") {
-      if (typeof flags.text !== "string") fail(`${action} requires --text.`);
-      await textState(page, flags.text, Boolean(flags.exact), action === "see");
-      console.log(`${action}=${flags.text}`);
-      return;
-    }
-    if (action === "reload") {
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await waitForPaint(page);
-      console.log(`url=${page.url()}`);
-      return;
-    }
-    if (action === "url") {
-      console.log(page.url());
-      return;
-    }
-    if (action === "snapshot") {
-      if (typeof flags.path !== "string") fail("snapshot requires --path.");
-      const target = evidencePath(flags.path);
-      const body = page.locator("body");
-      const snapshot =
-        typeof body.ariaSnapshot === "function"
-          ? await body.ariaSnapshot()
-          : JSON.stringify(await page.accessibility.snapshot(), null, 2);
-      fs.writeFileSync(target, snapshot);
-      console.log(`wrote=${target}`);
-      return;
-    }
-    if (action === "screenshot") {
-      if (typeof flags.path !== "string") fail("screenshot requires --path.");
-      const target = evidencePath(flags.path);
-      await page.screenshot({ path: target, fullPage: true });
-      console.log(`wrote=${target}`);
-      return;
-    }
-    if (action === "clearance") {
-      const min = Number(flags.min);
-      if (!Number.isFinite(min)) fail("clearance requires --min.");
-      const locator = await clickLocator(page, flags);
-      const box = await locator.boundingBox();
-      if (!box) fail("clearance could not measure the control.");
-      const viewport = page.viewportSize();
-      if (!viewport) fail("clearance has no viewport.");
-      const gap = viewport.height - (box.y + box.height);
-      console.log(`gap=${gap}`);
-      if (gap < min)
-        fail(
-          `The control ends ${gap}px above the viewport, which is under ${min}px.`,
-        );
-      return;
-    }
-    if (action === "pick") {
-      if (typeof flags.name !== "string") fail("pick requires --name.");
-      if (typeof flags.file !== "string") fail("pick requires --file.");
-      const file = path.resolve(flags.file);
-      if (!fs.existsSync(file)) fail(`No file at ${file}.`);
-      const locator = await clickLocator(page, {
-        role: flags.role || "button",
-        name: flags.name,
-        contains: flags.contains,
-      });
-      const [chooser] = await Promise.all([
-        page.waitForEvent("filechooser", { timeout: actionMs }),
-        locator.click(),
-      ]);
-      await chooser.setFiles(file);
-      console.log(`picked=${file}`);
-      return;
-    }
-    fail(`Unknown browser action ${action}.`);
+    const handler = browserActions[action];
+    if (!handler) fail(`Unknown browser action ${action}.`);
+    await handler(page, flags);
   } catch (error) {
-    if (!(error instanceof Error) || !error.message.startsWith("Text "))
+    if (!(error instanceof Error) || !error.message.startsWith("Text ")) {
       await dumpPage(page).catch(() => {});
+    }
     throw error;
   }
 }
