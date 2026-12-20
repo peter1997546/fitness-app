@@ -53,7 +53,7 @@ The command reads `.editorconfig` and checks the contributor files, the editor d
 CI has four jobs.
 
 - `hygiene` runs that command, `python3 scripts/check-program-docs.py`, `python3 scripts/emit-program.py --check`, and `bash scripts/run-actionlint.sh`.
-- `mobile` runs `node --test scripts/apk/*.test.mjs`, `npm test`, `npm run lint`, `npm run test:lint`, `npm run verify:training-save`, `npm run test:coverage`, `npm run check:coverage`, `npm run typecheck`, `npm run check:ui`, and `npm run test:uiux`.
+- `mobile` runs `node --test scripts/apk/*.test.mjs`, `npm test`, `npm run lint`, `npm run test:lint`, `npm run check:unit-coverage`, `npm run verify:training-save`, `npm run test:coverage`, `npm run check:coverage`, `npm run test:line-coverage`, `npm run check:line-coverage`, `npm run typecheck`, `npm run check:ui`, and `npm run test:uiux`.
 - `client` runs `bash scripts/check-dock-clearance.sh` and `npm run check:uiux`.
 - `boot` runs `bash scripts/check-cloud-agent-boot.test.sh`, `bash scripts/check-cloud-agent-build-handoff.test.sh`, and `bash scripts/check-cloud-agent-boot.sh`.
 
