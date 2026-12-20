@@ -12,7 +12,9 @@ npm run check:ui
 npm run check:uiux
 ```
 
-`check:uiux` measures 18 dimensions. Each dimension has a formula, a value, and a unit. Compare the printed table to `scripts/uiux-baseline.json`. Put every dimension in the change summary: formula, value, baseline, and delta. Do not collapse the result to pass or fail. Do not invent a total score. Do not mark `taskOutcome` as pass.
+`check:uiux` measures 18 dimensions. Each dimension has a formula, a value, and a unit. Compare the printed table to `scripts/uiux-baseline.json`. Put every dimension in the change summary: formula, value, baseline, and delta. Do not invent a total score. Do not mark `taskOutcome` as pass.
+
+`scripts/uiux-gates.json` holds two limits for every measured dimension. The repo bound is the floor or ceiling the tree cannot cross. `maxDrop` is how far one change may worsen that dimension against the comparison report. Local `check:uiux` compares with the committed baseline. CI compares a pull request with its base commit measured on the same runner. `taskOutcome` stays skipped.
 
 The formulas are:
 
@@ -20,7 +22,7 @@ The formulas are:
 - `touchSize`: `min(width, height)`
 - `dockClearance`: `viewportHeight - (y + height)`
 - `occlusion`: count of control boxes that intersect the dock
-- `typeScale`: `min(size[i] / size[i-1])`
+- `typeScale`: `min(size[i] / size[i-1])`. A larger smallest step is better.
 - `spaceScale`: count of space tokens
 - `density`: max visible controls on one screen
 - `choiceLoad`: `log2(n)`
