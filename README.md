@@ -7,7 +7,7 @@ Mobile training app. The client is Expo, and the same project runs on iOS, Andro
 From the repository root:
 
 ```
-npm install
+npm ci
 npm run web
 ```
 
@@ -38,7 +38,7 @@ The first run downloads Node, JDK 17, or the Android SDK into `.toolchain` when 
 
 The home screen is the week of categories. The log screen stores weight and reps for the exercise chosen in the gym against the previous session.
 
-The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene`, `mobile`, `client`, and `boot`.
+The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene`, `mobile`, `audit`, `client`, and `boot`.
 
 ## Check the repository
 
@@ -50,10 +50,11 @@ python3 scripts/check-repo.py
 
 The command reads `.editorconfig` and checks the contributor files, the editor defaults, the CI files, and `src/`. It parses the YAML under `.github`.
 
-CI has four jobs.
+CI has five jobs.
 
 - `hygiene` runs that command, `python3 scripts/check-program-docs.py`, `python3 scripts/emit-program.py --check`, and `bash scripts/run-actionlint.sh`.
-- `mobile` runs `node --test scripts/apk/*.test.mjs`, `npm test`, `npm run lint`, `npm run test:lint`, `npm run check:unit-coverage`, `npm run verify:training-save`, `npm run test:coverage`, `npm run check:coverage`, `npm run test:line-coverage`, `npm run check:line-coverage`, `npm run typecheck`, `npm run check:ui`, and `npm run test:uiux`.
+- `mobile` runs `node --test scripts/apk/*.test.mjs`, `npm test`, `npm run lint`, `npm run test:lint`, `npm run check:unit-coverage`, `npm run verify:training-save`, `npm run test:coverage`, `npm run check:coverage`, `npm run test:branch-coverage`, `npm run check:branch-coverage`, `npm run test:line-coverage`, `npm run check:line-coverage`, `npm run typecheck`, `npm run check:ui`, and `npm run test:uiux`.
+- `audit` runs `npm audit --audit-level=info` for the root lockfile and for `.cursor/skills/verify-fitness-app/scripts`.
 - `client` runs `bash scripts/check-dock-clearance.sh` and `npm run check:uiux`.
 - `boot` runs `bash scripts/check-cloud-agent-boot.test.sh`, `bash scripts/check-cloud-agent-build-handoff.test.sh`, and `bash scripts/check-cloud-agent-boot.sh`.
 

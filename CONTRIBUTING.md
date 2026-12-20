@@ -23,7 +23,7 @@ npm run typecheck
 
 `npm run lint` runs ESLint.
 
-CI jobs are `hygiene`, `mobile`, `client`, and `boot`. The steps for each job are in `.github/workflows/ci.yml`.
+CI jobs are `hygiene`, `mobile`, `audit`, `client`, and `boot`. The steps for each job are in `.github/workflows/ci.yml`.
 
 ## Report a vulnerability
 
