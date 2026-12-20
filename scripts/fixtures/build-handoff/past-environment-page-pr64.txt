@@ -1,0 +1,5 @@
+這個 build 還在跑。環境頁在這裡，進去後找 `bld-20261220-d5a8c210-47a6-4858-bc36-186aed354c4e`：
+
+[Cloud Agent environment](https://cursor.com/dashboard/cloud-agents/environments/e/ea040215-ef63-11f1-a83f-1254d1a6b4db)
+
+目前狀態是 `IN_PROGRESS`。成功後要在這一頁啟用它。

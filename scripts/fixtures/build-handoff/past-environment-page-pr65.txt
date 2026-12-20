@@ -1,0 +1,8 @@
+要 activate 的是這個 environment 頁面：
+
+https://cursor.com/dashboard/cloud-agents/environments/e/ea040215-ef63-11f1-a83f-1254d1a6b4db
+
+選 draft build `bld-20261220-2a8efcad-b813-4855-b85c-04c5487c1b98`。這個 build 已經成功，而且是合併後從 `main` 開的。
+
+已合併的 PR：
+https://github.com/peter1997546/fitness-app/pull/65

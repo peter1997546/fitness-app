@@ -1,0 +1,7 @@
+`npm run check:uiux` 本身不用改 environment build 就能跑。PR 合併後的 CI 已經跑過這條指令。
+
+要改的是下一個 Cloud Agent 能不能自動看到新的 skill 與 `ui-foundation` rule。這兩樣是 boot inputs。目前啟用中的 build 仍是 `bld-20261219-fb4c9e6b-3f9f-4775-93db-ff080870f9a6`，裡面沒有這次合併的檔案。
+
+先前那幾個 draft build 是在 #64 合併前從 `main` 建的，啟用它們也不會帶上這次的 skill。
+
+我已從現在的 `main` 開了一個新的 draft build：`bld-20261220-d5a8c210-47a6-4858-bc36-186aed354c4e`。它成功之後，需要你啟用。啟用前，下一個 Cloud Agent 不會自動看到這次的 boot inputs。

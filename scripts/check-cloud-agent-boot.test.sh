@@ -25,6 +25,7 @@ assert_fails() {
   [ "$rc" -ne 0 ] || fail "$name exited 0"
   printf '%s' "$out" | grep -F 'draft environment build' >/dev/null || fail "$name missing draft build instruction: $out"
   printf '%s' "$out" | grep -F 'user must activate' >/dev/null || fail "$name missing activate instruction: $out"
+  printf '%s' "$out" | grep -F 'cloud-agent-build-page-url.sh' >/dev/null || fail "$name missing build page URL instruction: $out"
 }
 
 new_fixture() {

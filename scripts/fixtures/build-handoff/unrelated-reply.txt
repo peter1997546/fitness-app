@@ -1,0 +1,3 @@
+選動作後，歷史紀錄現在只列出該動作在同一個 slot 的紀錄。
+
+PR https://github.com/peter1997546/fitness-app/pull/62 已 merge 進 main。

@@ -6,10 +6,15 @@
         "command": "bash .cursor/hooks/cloud-agent-boot.sh session-start"
       }
     ],
+    "afterAgentResponse": [
+      {
+        "command": "bash .cursor/hooks/cloud-agent-boot.sh after-response"
+      }
+    ],
     "stop": [
       {
         "command": "bash .cursor/hooks/cloud-agent-boot.sh stop",
-        "loop_limit": 1
+        "loop_limit": 2
       }
     ]
   }

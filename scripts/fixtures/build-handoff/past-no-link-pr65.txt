@@ -1,0 +1,3 @@
+PR https://github.com/peter1997546/fitness-app/pull/65 已合進 `main`，merge commit 是 `2dff974`。
+
+這次 skill 變更要等 environment build 啟用後，下一個 Cloud Agent 才看得到。已從現在的 `main` 開了 draft build `bld-20261220-2a8efcad-b813-4855-b85c-04c5487c1b98`。先前那幾個 draft 是合併前開的，不含這次 skill。請 activate 這個新 build。

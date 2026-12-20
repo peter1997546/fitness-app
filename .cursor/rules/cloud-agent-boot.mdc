@@ -6,4 +6,4 @@ alwaysApply: true
 
 Skills, agents, project rules, hooks, and VM files listed in `.cursor/cloud-agent/vm-manifest.txt` are boot inputs. The next Cloud Agent boots from the last activated environment build. A file written only on this VM, including `~/.cursor/rules/pstack-models.mdc`, is not on that build.
 
-When `scripts/check-cloud-agent-boot.sh` fails, trigger one draft environment build from the default branch whose install runs `scripts/install-cloud-agent-vm.sh`. Ask the user to activate that build. Do not claim the next agent can already see the change. If a draft build for this boot hash is already proposed, do not build another one.
+When `scripts/check-cloud-agent-boot.sh` fails, trigger one draft environment build from the default branch whose install runs `scripts/install-cloud-agent-vm.sh`. Agents cannot activate that build. After the build exists, run `bash scripts/cloud-agent-build-page-url.sh` with the build id and give the user that build page URL. Do not give the environment overview page. Do not claim the next agent can already see the change. If a draft build for this boot hash is already proposed, do not build another one.

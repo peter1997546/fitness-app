@@ -119,7 +119,7 @@ boot_check() {
 
   if [ "$failed" != "0" ]; then
     cat >&2 <<'EOF'
-Trigger a draft environment build from the default branch so its install runs scripts/install-cloud-agent-vm.sh. The user must activate that build. A new Cloud Agent boots the last activated build and does not see VM-only files or skill edits from this machine. If a draft build for this boot hash is already proposed, do not build another one.
+Trigger a draft environment build from the default branch so its install runs scripts/install-cloud-agent-vm.sh. Agents cannot activate that build. The user must activate it. After the build exists, run bash scripts/cloud-agent-build-page-url.sh with the build id and give the user that build page URL. Do not give the environment overview page. A new Cloud Agent boots the last activated build and does not see VM-only files or skill edits from this machine. If a draft build for this boot hash is already proposed, do not build another one.
 EOF
     return 1
   fi
