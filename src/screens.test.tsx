@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { crc32 } from "node:zlib";
-import { putFile } from "../../scripts/unit/mocks/expo-file-system.mjs";
-import { routerCalls } from "../../scripts/unit/mocks/expo-router.mjs";
+import { putFile } from "../scripts/unit/mocks/expo-file-system.mjs";
+import { routerCalls } from "../scripts/unit/mocks/expo-router.mjs";
 import {
   changePlaceholder,
   press,
@@ -12,25 +12,25 @@ import {
   renderApp,
   resetUnitEnv,
   textOf,
-} from "../../scripts/unit/render";
+} from "../scripts/unit/render";
 import {
   seedState,
   withGymMovement,
   withLoggedSet,
   withPlan,
   withSavedPlan,
-} from "../../scripts/unit/seed";
-import RootLayout from "./_layout";
-import DayScreen from "./day/[dayId]";
-import GymScreen from "./gyms/[gymId]";
-import Gyms from "./gyms/index";
-import ImportRp from "./import-rp";
-import Home from "./index";
-import LogScreen from "./log/[dayId]/[blockId]";
-import Manual from "./manual";
-import MovementScreen from "./movements/[movementId]";
-import Movements from "./movements/index";
-import Plans from "./plans";
+} from "../scripts/unit/seed";
+import RootLayout from "./app/_layout";
+import DayScreen from "./app/day/[dayId]";
+import GymScreen from "./app/gyms/[gymId]";
+import Gyms from "./app/gyms/index";
+import ImportRp from "./app/import-rp";
+import Home from "./app/index";
+import LogScreen from "./app/log/[dayId]/[blockId]";
+import Manual from "./app/manual";
+import MovementScreen from "./app/movements/[movementId]";
+import Movements from "./app/movements/index";
+import Plans from "./app/plans";
 
 test("root layout mounts the stack", async () => {
   await resetUnitEnv();

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { crc32 } from "node:zlib";
 import { createElement } from "react";
 import { act } from "react-test-renderer";
-import { putFile } from "../../scripts/unit/mocks/expo-file-system.mjs";
+import { putFile } from "../scripts/unit/mocks/expo-file-system.mjs";
 import {
   changePlaceholder,
   changeText,
@@ -12,8 +12,9 @@ import {
   renderApp,
   resetUnitEnv,
   textOf,
-} from "../../scripts/unit/render";
+} from "../scripts/unit/render";
 import {
+  program,
   seedState,
   withGymMovement,
   withLoggedSet,
@@ -21,18 +22,17 @@ import {
   withPlan,
   withRankedGym,
   withSavedPlan,
-} from "../../scripts/unit/seed";
-import { adoptPlan } from "../domain/session";
-import { program } from "../../scripts/unit/seed";
-import DayScreen from "./day/[dayId]";
-import GymScreen from "./gyms/[gymId]";
-import ImportRp from "./import-rp";
-import LogScreen from "./log/[dayId]/[blockId]";
-import Manual from "./manual";
-import MovementScreen from "./movements/[movementId]";
-import Movements from "./movements/index";
-import Plans from "./plans";
-import { placedWeek } from "../domain/placed-week";
+} from "../scripts/unit/seed";
+import { adoptPlan } from "./domain/session";
+import DayScreen from "./app/day/[dayId]";
+import GymScreen from "./app/gyms/[gymId]";
+import ImportRp from "./app/import-rp";
+import LogScreen from "./app/log/[dayId]/[blockId]";
+import Manual from "./app/manual";
+import MovementScreen from "./app/movements/[movementId]";
+import Movements from "./app/movements/index";
+import Plans from "./app/plans";
+import { placedWeek } from "./domain/placed-week";
 
 test("day screen names the current gym", async () => {
   await resetUnitEnv();
