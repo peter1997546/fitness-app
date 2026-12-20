@@ -1,5 +1,10 @@
 {
-  "metric": "lines",
+  "metric": "functions",
   "maxDrop": 0.25,
-  "source": "c8 --all line coverage on non-test src. 0.25 points is about 21 lines at the current 8367 line total."
+  "exclude": [
+    "**/*.test.ts",
+    "src/storage/photos.ts",
+    "src/storage/rp-file.ts"
+  ],
+  "source": "Node function coverage from npm test, plus unloaded src TypeScript files counted as uncovered. Line coverage from tsx changes with the checkout path, so the gate uses functions. 0.25 points is one function of slack near 723 functions. photos.ts and rp-file.ts import expo-file-system and cannot load in the unit test runner."
 }

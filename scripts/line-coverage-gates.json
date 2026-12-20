@@ -1,0 +1,5 @@
+{
+  "metric": "lines",
+  "maxDrop": 0.25,
+  "source": "c8 --all line coverage on non-test src. 0.25 points is about 21 lines at the current 8367 line total."
+}

@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createElement } from "react";
+import { routerCalls } from "../../scripts/unit/mocks/expo-router.mjs";
+import {
+  byTestId,
+  changePlaceholder,
+  press,
+  pressLabel,
+  renderUi,
+  resetUnitEnv,
+  textOf,
+} from "../../scripts/unit/render";
+import { Choice } from "./choice";
+import { Field } from "./field";
+import { FillBoard, PeerCell, PeerRow } from "./peer";
+import { PhotoFrame } from "./photo-frame";
+import { BorderButton, popRoute, PrimaryButton, Screen } from "./screen";
+import { Stack } from "./stack";
+import { Surface } from "./surface";
+import { Text } from "./text";
+import { ThemeProvider, useTheme } from "./theme";
+
+void test("text, stack, surface, field, and choice render and take input", async () => {
+  await resetUnitEnv();
+  let typed = "";
+  let chosen = 0;
+  let pressed = 0;
+  const tree = renderUi(
+    createElement(Stack, { gap: "sm", testID: "stack" }, [
+      createElement(Text, { key: "t", role: "title", tone: "secondary", testID: "copy", children: "標題" }),
+      createElement(Surface, { key: "s", testID: "card" }, createElement(Text, { role: "body", children: "卡片" })),
+      createElement(Surface, {
+        key: "p",
+        testID: "press-card",
+        fill: true,
+        onPress: () => {
+          pressed += 1;
+        },
+      }),
+      createElement(Field, {
+        key: "f",
+        placeholder: "名稱",
+        value: typed,
+        onChangeText: (value: string) => {
+          typed = value;
+        },
+      }),
+      createElement(Choice, {
+        key: "c",
+        label: "使用",
+        selected: true,
+        onPress: () => {
+          chosen += 1;
+        },
+        accessibilityLabel: "使用",
+        testID: "choice",
+      }),
+      createElement(PrimaryButton, {
+        key: "a",
+        label: "主要",
+        testID: "primary",
+        onPress: () => {
+          pressed += 1;
+        },
+      }),
+      createElement(BorderButton, {
+        key: "b",
+        label: "次要",
+        testID: "border",
+        onPress: () => {
+          pressed += 1;
+        },
+      }),
+    ]),
+  );
+  assert.equal(textOf(tree).includes("標題"), true);
+  press(tree, "press-card");
+  press(tree, "choice");
+  press(tree, "primary");
+  press(tree, "border");
+  changePlaceholder(tree, "名稱", "深蹲");
+  assert.equal(pressed, 3);
+  assert.equal(chosen, 1);
+  assert.equal(typed, "深蹲");
+});
+
+void test("peer layout, photo frame, and screen chrome cover dock, back, and keyboard", async () => {
+  await resetUnitEnv();
+  let backs = 0;
+  const tree = renderUi(
+    createElement(Screen, {
+      back: () => {
+        backs += 1;
+      },
+      avoidKeyboard: true,
+      testID: "screen",
+      dock: createElement(PrimaryButton, { label: "儲存", testID: "dock-save", onPress: () => undefined }),
+      children: [
+        createElement(PeerRow, { key: "row" }, [
+          createElement(PeerCell, { key: "a" }, createElement(Text, { role: "body", children: "左" })),
+          createElement(PeerCell, { key: "b" }, createElement(Text, { role: "body", children: "右" })),
+        ]),
+        createElement(FillBoard, { key: "board" }, [
+          createElement(Text, { key: "1", role: "body", children: "一" }),
+          createElement(Text, { key: "2", role: "body", children: "二" }),
+          createElement(Text, { key: "3", role: "body", children: "三" }),
+        ]),
+        createElement(PhotoFrame, { key: "photo", uri: "file://photo.jpg", onError: () => undefined }),
+        createElement(Stack, { key: "row-stack", direction: "row", gap: "xs", grow: true }),
+      ],
+    }),
+  );
+  press(tree, "screen-back");
+  assert.equal(backs, 1);
+  assert.equal(byTestId(tree, "screen-dock") != null, true);
+  pressLabel(tree, "返回");
+});
+
+void test("popRoute goes back when it can and otherwise replaces home", async () => {
+  await resetUnitEnv();
+  globalThis.__canGoBack = true;
+  popRoute();
+  assert.deepEqual(routerCalls()[0], ["back"]);
+  await resetUnitEnv();
+  popRoute();
+  assert.deepEqual(routerCalls()[0], ["replace", "/"]);
+});
+
+void test("theme follows the dark scheme and native platform skips the web font", async () => {
+  await resetUnitEnv();
+  globalThis.__colorScheme = "dark";
+  globalThis.__platformOS = "ios";
+  function Probe() {
+    const theme = useTheme();
+    return createElement(Text, { role: "body", children: theme.appearance });
+  }
+  const tree = renderUi(createElement(Probe));
+  assert.equal(textOf(tree).includes("dark"), true);
+  const light = renderUi(createElement(ThemeProvider, null, createElement(Text, { role: "caption", tone: "accent", children: "淺" })));
+  assert.equal(textOf(light).includes("淺"), true);
+});
+
+void test("photo frame keeps the default ratio when size lookup fails or is invalid", async () => {
+  await resetUnitEnv();
+  globalThis.__imageSize = "fail";
+  const failed = renderUi(createElement(PhotoFrame, { uri: "file://missing.jpg" }));
+  assert.equal(failed.toJSON() != null, true);
+  await resetUnitEnv();
+  globalThis.__imageSize = { width: 0, height: 10 };
+  const invalid = renderUi(createElement(PhotoFrame, { uri: "file://bad.jpg" }));
+  assert.equal(invalid.toJSON() != null, true);
+});

@@ -14,4 +14,6 @@ void test("a zero, negative, or non-finite side has no ratio", () => {
   assert.equal(photoAspectRatio({ width: 0, height: 360 }), null);
   assert.equal(photoAspectRatio({ width: 120, height: -1 }), null);
   assert.equal(photoAspectRatio({ width: Number.NaN, height: 360 }), null);
+  assert.equal(photoAspectRatio({ width: 120, height: Number.POSITIVE_INFINITY }), null);
+  assert.equal(photoAspectRatio({ width: Number.POSITIVE_INFINITY, height: 360 }), null);
 });

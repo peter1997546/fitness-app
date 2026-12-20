@@ -1,71 +1,32 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluateGates, loadGates, linePercent } from "./coverage-gates.mjs";
+import { evaluateGates, loadGates } from "./coverage-gates.mjs";
+import { measureCoverage } from "./measure-coverage.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.join(scriptDir, "..");
 const baselinePath = path.join(scriptDir, "coverage-baseline.json");
-const summaryPath = path.join(repoRoot, "coverage", "coverage-summary.json");
 
-function coverageEnv() {
-  const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  return env;
-}
-
-export function measureCoverage() {
-  const result = spawnSync(
-    process.execPath,
-    [
-      path.join(repoRoot, "node_modules", "c8", "bin", "c8.js"),
-      "--all",
-      "--include",
-      "src/**/*.ts",
-      "--include",
-      "src/**/*.tsx",
-      "--exclude",
-      "**/*.test.ts",
-      "--exclude",
-      "**/*.test.tsx",
-      "--reporter=json-summary",
-      "npm",
-      "test",
-    ],
-    {
-      cwd: repoRoot,
-      encoding: "utf8",
-      env: coverageEnv(),
-    },
+function printReport(report, baseline) {
+  console.log("path\tcovered\ttotal\tfunctions");
+  for (const file of report.files) {
+    const pct = file.total ? (100 * file.covered) / file.total : 0;
+    console.log([file.path, file.covered, file.total, pct].join("\t"));
+  }
+  const before = baseline ? baseline.functions : null;
+  const delta = before === null ? "baseline" : report.functions - before;
+  console.log(
+    ["all", report.covered, report.total, report.functions, before ?? "-", delta].join("\t"),
   );
-  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
-  if (result.status !== 0) {
-    throw new Error(output.trim() || `c8 exited ${result.status}`);
-  }
-  if (!fs.existsSync(summaryPath)) {
-    throw new Error("c8 wrote no coverage summary");
-  }
-  const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
-  const lines = summary?.total?.lines;
-  const covered = lines?.covered;
-  const total = lines?.total;
-  const percent = linePercent(covered, total);
-  if (percent === null) {
-    throw new Error("line coverage is unmeasured");
-  }
-  return { covered, total, lines: percent };
 }
 
 function main(argv) {
   const gates = loadGates();
-  const report = measureCoverage();
+  const report = measureCoverage(gates);
   if (argv.includes("--write-baseline")) {
-    fs.writeFileSync(
-      baselinePath,
-      `${JSON.stringify({ covered: report.covered, total: report.total, lines: report.lines }, null, 2)}\n`,
-    );
+    fs.writeFileSync(baselinePath, `${JSON.stringify(report, null, 2)}\n`);
+    printReport(report, null);
     console.log(`wrote ${baselinePath}`);
     return;
   }
@@ -73,9 +34,7 @@ function main(argv) {
     throw new Error(`Missing ${baselinePath}. Run node scripts/check-coverage.mjs --write-baseline`);
   }
   const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
-  console.log(
-    `lines ${report.covered}/${report.total} ${report.lines} baseline ${baseline.lines} delta ${report.lines - baseline.lines}`,
-  );
+  printReport(report, baseline);
   const failures = evaluateGates({ report, previous: baseline, gates });
   if (failures.length) {
     for (const failure of failures) console.error(failure);
