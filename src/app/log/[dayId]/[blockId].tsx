@@ -141,6 +141,7 @@ export default function LogScreen() {
     planId: visit.planId,
     dayId: visit.dayId,
     blockId: block.id,
+    movementId: movement.id,
     excludingVisitId: visit.id,
   });
 

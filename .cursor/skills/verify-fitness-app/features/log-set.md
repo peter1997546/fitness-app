@@ -45,7 +45,7 @@ Preconditions:
 - Several days render `開始`. `day-link-full_a` is the first day of this specific plan only.
 - The category title is `第1個` and `背闊 · 垂直拉` in one text node. Match `背闊 · 垂直拉` as a substring, and click `category-lat_vertical`.
 - This manual plan stores 3 sets for that category, so the log shows `第1組`, `第2組`, and `第3組`.
-- `沒有最佳` is the caption when that set index has no earlier completed set. `歷史紀錄` shows `還沒有紀錄` until this plan, day, and block has a saved session.
+- `沒有最佳` is the caption when that set index has no earlier completed set. `歷史紀錄` shows `還沒有紀錄` until this plan, day, block, and selected movement has a saved session.
 - Reload opens on `選動作`. The saved weight is on the set form after the same movement is chosen again.
 - The day row stays `選動作` after a save.
 - A current gym filters the picker. The baseline has no current gym. `不限健身房` appears only while a gym is current.

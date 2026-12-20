@@ -1127,6 +1127,7 @@ test("recentSessions returns the newest ten and drops another day, plan, or unfi
     planId,
     dayId: upper.id,
     blockId,
+    movementId: lat.id,
     excludingVisitId: current.visitId,
   });
   const newestFirst = ids.slice(1).reverse();
@@ -1146,6 +1147,7 @@ test("recentSessions returns the newest ten and drops another day, plan, or unfi
     planId,
     dayId: upper.id,
     blockId,
+    movementId: lat.id,
     excludingVisitId: current.visitId,
     limit: 2,
   });
@@ -1181,12 +1183,14 @@ test("recentSessions drops a different block on the same day", () => {
     planId,
     dayId,
     blockId: kept.id,
+    movementId: bench.id,
     excludingVisitId: current.visitId,
   });
   const otherSessions = recentSessions(current.state, {
     planId,
     dayId,
     blockId: other.id,
+    movementId: bench.id,
     excludingVisitId: current.visitId,
   });
   assert.deepEqual(
@@ -1201,7 +1205,7 @@ test("recentSessions drops a different block on the same day", () => {
   assert.equal(otherSessions[0]?.visitId, opened.visitId);
 });
 
-test("recentSessions keeps a later movement change as its own row", () => {
+test("recentSessions keeps only the selected movement on that block", () => {
   const upper = dayLabeled(4, "上肢 A");
   let state = adoptPlan(initialState(program), planFor(4));
   const lat = movementNamed(state, "高位下拉");
@@ -1230,21 +1234,87 @@ test("recentSessions keeps a later movement change as its own row", () => {
       now: new Date(Date.parse(later) + SESSION_WINDOW_MS + 1).toISOString(),
     }),
   );
+  const pullupSessions = recentSessions(current.state, {
+    planId,
+    dayId: upper.id,
+    blockId,
+    movementId: pullup.id,
+    excludingVisitId: current.visitId,
+  });
+  const latSessions = recentSessions(current.state, {
+    planId,
+    dayId: upper.id,
+    blockId,
+    movementId: lat.id,
+    excludingVisitId: current.visitId,
+  });
+  assert.equal(pullupSessions.length, 1);
+  assert.equal(pullupSessions[0]?.visitId, opened.visitId);
+  assert.equal(pullupSessions[0]?.movementId, pullup.id);
+  assert.deepEqual(pullupSessions[0]?.sets, [{ index: 0, weight: 10, reps: 5 }]);
+  assert.equal(pullupSessions[0]?.updatedAt, later);
+  assert.equal(latSessions.length, 1);
+  assert.equal(latSessions[0]?.movementId, lat.id);
+  assert.deepEqual(latSessions[0]?.sets, [{ index: 0, weight: 80, reps: 8 }]);
+  assert.notEqual(latSessions[0]?.visitId, opened.visitId);
+  assert.equal(latSessions[0]?.updatedAt, "2026-12-04T08:00:00.000Z");
+});
+
+test("recentSessions limit counts only the selected movement", () => {
+  const upper = dayLabeled(4, "上肢 A");
+  let state = adoptPlan(initialState(program), planFor(4));
+  const lat = movementNamed(state, "高位下拉");
+  const pullup = movementNamed(state, "引體向上");
+  const planId = state.plan?.id;
+  if (!planId) throw new Error("plan");
+  const start = Date.parse("2026-12-04T08:00:00.000Z");
+  const step = SESSION_WINDOW_MS + 1;
+  const first = mustOpen(
+    openVisit(state, { dayId: upper.id, today: "2026-12-04", now: new Date(start).toISOString() }),
+  );
+  state = first.state;
+  const blockId = pullBlockId(state, first.visitId);
+  state = chooseMovement(program, state, { visitId: first.visitId, blockId, movementId: lat.id });
+  state = editSet(state, { visitId: first.visitId, blockId, index: 0, weight: "40", reps: "8" });
+  for (let index = 1; index <= 10; index += 1) {
+    const opened = mustOpen(
+      openVisit(state, {
+        dayId: upper.id,
+        today: "2026-12-04",
+        now: new Date(start + index * step).toISOString(),
+      }),
+    );
+    state = chooseMovement(program, opened.state, {
+      visitId: opened.visitId,
+      blockId,
+      movementId: pullup.id,
+    });
+    state = editSet(state, {
+      visitId: opened.visitId,
+      blockId,
+      index: 0,
+      weight: String(10 + index),
+      reps: "5",
+    });
+  }
+  const current = mustOpen(
+    openVisit(state, {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: new Date(start + 11 * step).toISOString(),
+    }),
+  );
   const sessions = recentSessions(current.state, {
     planId,
     dayId: upper.id,
     blockId,
+    movementId: lat.id,
     excludingVisitId: current.visitId,
   });
-  assert.equal(sessions.length, 2);
-  assert.equal(sessions[0]?.visitId, opened.visitId);
-  assert.equal(sessions[0]?.movementId, pullup.id);
-  assert.deepEqual(sessions[0]?.sets, [{ index: 0, weight: 10, reps: 5 }]);
-  assert.equal(sessions[0]?.updatedAt, later);
-  assert.equal(sessions[1]?.movementId, lat.id);
-  assert.deepEqual(sessions[1]?.sets, [{ index: 0, weight: 80, reps: 8 }]);
-  assert.notEqual(sessions[1]?.visitId, opened.visitId);
-  assert.equal(sessions[1]?.updatedAt, "2026-12-04T08:00:00.000Z");
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0]?.visitId, first.visitId);
+  assert.equal(sessions[0]?.movementId, lat.id);
+  assert.deepEqual(sessions[0]?.sets, [{ index: 0, weight: 40, reps: 8 }]);
 });
 
 test("an equal draft write keeps the state and adopting that board clears the draft", () => {
