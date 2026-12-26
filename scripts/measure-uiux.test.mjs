@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,6 +14,7 @@ import {
   isLargeText,
   parseCssColor,
   readSourceMetrics,
+  readTaskOutcome,
   reportHasScoreField,
   textMeetsContrast,
   validateReport,
@@ -204,6 +207,46 @@ test("choice load uses Hick entropy log2(n)", () => {
   const choice = report.dimensions.find((item) => item?.id === "choiceLoad");
   assert.equal(choice?.formula, "log2(n)");
   assert.equal(choice?.value, 3);
+});
+
+test("readTaskOutcome accepts a complete count and rejects missing or broken files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "task-outcome-"));
+  const missing = join(dir, "missing.json");
+  const broken = join(dir, "broken.json");
+  const empty = join(dir, "empty.json");
+  const zero = join(dir, "zero.json");
+  const good = join(dir, "good.json");
+  writeFileSync(broken, "{");
+  writeFileSync(empty, JSON.stringify({ completed: 7 }));
+  writeFileSync(zero, JSON.stringify({ completed: 0, attempted: 0 }));
+  writeFileSync(good, JSON.stringify({ completed: 7, attempted: 7 }));
+  assert.equal(readTaskOutcome(missing), null);
+  assert.equal(readTaskOutcome(broken), null);
+  assert.equal(readTaskOutcome(empty), null);
+  assert.equal(readTaskOutcome(zero), null);
+  assert.deepEqual(readTaskOutcome(good), { completed: 7, attempted: 7 });
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("taskOutcome stays unmeasured without a drive and fails below 7/7", () => {
+  const unmeasured = assembleReport({
+    measuredAt: "2026-12-20T00:00:00.000Z",
+    screens: mockScreens(),
+    live: mockLive(),
+    source: readSourceMetrics(repoRoot),
+    taskOutcome: null,
+  }).dimensions.find((item) => item?.id === "taskOutcome");
+  const partial = assembleReport({
+    measuredAt: "2026-12-20T00:00:00.000Z",
+    screens: mockScreens(),
+    live: mockLive(),
+    source: readSourceMetrics(repoRoot),
+    taskOutcome: { completed: 6, attempted: 7 },
+  }).dimensions.find((item) => item?.id === "taskOutcome");
+  assert.equal(unmeasured?.status, "unmeasured");
+  assert.equal(unmeasured?.value, null);
+  assert.equal(partial?.status, "fail");
+  assert.equal(partial?.value, 6 / 7);
 });
 
 test("a report missing a formula fails validation", () => {

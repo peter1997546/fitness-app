@@ -76,6 +76,47 @@ test("a zip that contains AndroidManifest.xml is accepted as an APK", () => {
   assert.equal(apkProblem(bytes, "app.apk"), null);
 });
 
+test("zipEntryNames rejects short, truncated, and nameless archives", () => {
+  assert.equal(zipEntryNames(Buffer.alloc(10)), null);
+  assert.equal(zipEntryNames(Buffer.alloc(30)), null);
+
+  const good = storedZip("AndroidManifest.xml", "manifest");
+  const badOffset = Buffer.from(good);
+  badOffset.writeUInt32LE(good.length - 10, good.length - 6);
+  assert.equal(zipEntryNames(badOffset), null);
+
+  const badCentral = Buffer.from(good);
+  const centralOffset = good.readUInt32LE(good.length - 6);
+  badCentral.writeUInt32LE(0, centralOffset);
+  assert.equal(zipEntryNames(badCentral), null);
+
+  const longName = Buffer.from(good);
+  longName.writeUInt16LE(400, centralOffset + 28);
+  assert.equal(zipEntryNames(longName), null);
+
+  const withComment = Buffer.concat([good, Buffer.from("xyz")]);
+  withComment.writeUInt16LE(3, good.length - 2);
+  assert.deepEqual(zipEntryNames(withComment), ["AndroidManifest.xml"]);
+});
+
+test("apkProblem rejects undersized files and non-zip bytes", () => {
+  assert.match(apkProblem(Buffer.alloc(2), "tiny.apk") ?? "", /too small/);
+  assert.match(apkProblem(Buffer.from("XXXX"), "plain.apk") ?? "", /not a zip/);
+  assert.match(
+    apkProblem(
+      Buffer.concat([Buffer.from("PK"), Buffer.alloc(30)]),
+      "stub.apk",
+    ) ?? "",
+    /not a zip/,
+  );
+});
+
+test("the checker command fails a missing file", () => {
+  const missing = runChecker(path.join(os.tmpdir(), "missing-fitness-app.apk"));
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /missing /);
+});
+
 test("the checker command fails a non-APK zip and passes a zip with AndroidManifest.xml", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apk-check-"));
   const zipPath = path.join(dir, "backup.apk");
