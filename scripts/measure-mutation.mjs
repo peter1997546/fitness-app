@@ -301,6 +301,7 @@ function testArgs(root, files) {
     "--import",
     "tsx",
     "--test",
+    "--test-concurrency=1",
     ...selected,
   ];
 }
@@ -334,14 +335,20 @@ function runTestsAsync(root, files) {
       env: coverageEnv(),
       stdio: "ignore",
     });
+    let settled = false;
+    /** @param {boolean} ok */
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
-      resolve(false);
+      finish(false);
     }, 30000);
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      resolve(code === 0);
-    });
+    child.on("error", () => finish(false));
+    child.on("exit", (code) => finish(code === 0));
   });
 }
 
@@ -437,6 +444,7 @@ async function scoreParallel(selected, roots, related) {
   let next = 0;
   let killed = 0;
   let survived = 0;
+  console.error(`mutation workers ${roots.length} mutants ${selected.length}`);
   /** @param {string} root */
   async function worker(root) {
     while (next < selected.length) {
@@ -448,6 +456,10 @@ async function scoreParallel(selected, roots, related) {
         survived += 1;
       } else {
         killed += 1;
+      }
+      const done = killed + survived;
+      if (done % 50 === 0 || done === selected.length) {
+        console.error(`mutation scored ${done}/${selected.length}`);
       }
     }
   }
