@@ -43,16 +43,13 @@ import Plans from "./app/plans";
 void test("root layout mounts the stack", async () => {
   await resetUnitEnv();
   const tree = await renderApp(createElement(RootLayout));
-  assert.equal(
-    tree.root.findAllByType("GestureHandlerRootView" as never).length,
-    1,
-  );
-  assert.equal(tree.root.findAllByType("SafeAreaProvider" as never).length, 1);
-  assert.equal(tree.root.findAllByType("Stack" as never).length, 1);
+  assert.equal(tree.root.findAllByType("GestureHandlerRootView").length, 1);
+  assert.equal(tree.root.findAllByType("SafeAreaProvider").length, 1);
+  assert.equal(tree.root.findAllByType("Stack").length, 1);
   await resetUnitEnv();
   globalThis.__colorScheme = "dark";
   const dark = await renderApp(createElement(RootLayout));
-  const bar = dark.root.findByType("StatusBar" as never);
+  const bar = dark.root.findByType("StatusBar");
   assert.equal(bar.props.style, "light");
 });
 

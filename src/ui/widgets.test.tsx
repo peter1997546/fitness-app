@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createElement } from "react";
-import { act } from "react-test-renderer";
+import { act, createElement } from "react";
 import { File, putFile } from "../../scripts/unit/mocks/expo-file-system.mjs";
 import { routerCalls } from "../../scripts/unit/mocks/expo-router.mjs";
 import {
@@ -94,14 +93,14 @@ void test("MovementPhotos hides an empty list and reports a missing file", async
   const listed = await renderApp(
     createElement(MovementPhotos, { photoIds: ["photo_1" as never] }),
   );
-  const listedImage = listed.root.findByType("Image" as never);
+  const listedImage = listed.root.findByType("Image");
   assert.deepEqual(listedImage.props.source, {
     uri: photoUri("photo_1" as never),
   });
   const photo = await renderApp(
     createElement(MovementPhoto, { photoId: "photo_1" as never }),
   );
-  const image = photo.root.findByType("Image" as never);
+  const image = photo.root.findByType("Image");
   const onError: unknown = image.props.onError;
   if (typeof onError !== "function") throw new Error("no onError");
   act(() => {
@@ -158,10 +157,10 @@ void test("MovementDraft can cancel, add a gym membership, and reject an empty n
   });
   pressLabel(tree, "加入照片");
   await flushUpdates();
-  assert.equal(tree.root.findAllByType("Image" as never).length, 1);
+  assert.equal(tree.root.findAllByType("Image").length, 1);
   pressLabel(tree, "刪除");
   await flushUpdates();
-  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  assert.equal(tree.root.findAllByType("Image").length, 0);
   pressLabel(tree, "加入照片");
   await flushUpdates();
   submitPlaceholder(tree, "請輸入動作名稱");
@@ -177,7 +176,7 @@ void test("MovementDraft can cancel, add a gym membership, and reject an empty n
   assert.equal(created.gymIds.length, 1);
   pressLabel(tree, "刪除");
   await flushUpdates();
-  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  assert.equal(tree.root.findAllByType("Image").length, 0);
   const afterDelete = await AsyncStorage.getItem(SNAPSHOT_KEY);
   if (!afterDelete) throw new Error("snapshot");
   assert.equal(
@@ -249,16 +248,16 @@ void test("MovementDraft ignores a denied, cancelled, or empty photo pick", asyn
   globalThis.__imagePermission = () => ({ granted: false });
   pressLabel(tree, "加入照片");
   await flushUpdates();
-  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  assert.equal(tree.root.findAllByType("Image").length, 0);
   globalThis.__imagePermission = () => ({ granted: true });
   globalThis.__imagePicker = () => ({ canceled: true, assets: [] });
   pressLabel(tree, "加入照片");
   await flushUpdates();
-  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  assert.equal(tree.root.findAllByType("Image").length, 0);
   globalThis.__imagePicker = () => ({ canceled: false, assets: [{}] });
   pressLabel(tree, "加入照片");
   await flushUpdates();
-  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  assert.equal(tree.root.findAllByType("Image").length, 0);
 });
 
 void test("MovementDraft reports a photo file it cannot write", async () => {
@@ -300,11 +299,11 @@ void test("MovementDraft stages a picked photo", async () => {
   );
   pressLabel(tree, "加入照片");
   await flushUpdates();
-  const image = tree.root.findByType("Image" as never);
+  const image = tree.root.findByType("Image");
   assert.deepEqual(image.props.source, { uri: "file://cache/pick.jpg" });
   pressLabel(tree, "刪除");
   await flushUpdates();
-  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  assert.equal(tree.root.findAllByType("Image").length, 0);
 });
 
 void test("MovementDraft drops a saved photo when the file delete fails", async () => {
@@ -353,7 +352,7 @@ void test("MovementDraft drops a saved photo when the file delete fails", async 
       Object.defineProperty(File.prototype, "delete", originalDelete);
     }
   }
-  assert.equal(tree.root.findAllByType("Image" as never).length, 0);
+  assert.equal(tree.root.findAllByType("Image").length, 0);
   const afterDelete = await AsyncStorage.getItem(SNAPSHOT_KEY);
   if (!afterDelete) throw new Error("snapshot");
   assert.equal(

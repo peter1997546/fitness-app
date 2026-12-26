@@ -725,12 +725,27 @@ test("the reported worklets directory is longer than Ninja can create", () => {
   assert.ok(at > 0);
   const mkdirDir = paths.plain.slice(0, at + marker.length);
   assert.ok(mkdirDir.length > 259);
-  assert.equal(
-    emittedNativeObject(paths.plain, paths.hashed, 1024),
-    paths.plain,
-  );
+  assert.equal(emittedNativeObject(paths, 1024), paths.plain);
   const kept = nativeBuildReport(reportedCheckout, "arm64-v8a", 1024);
   assert.equal(kept.fits, false);
+});
+
+test("the Actions checkout cannot shorten the gesture handler object", () => {
+  const checkout = String.raw`D:\a\fitness-app\fitness-app`;
+  const kept = nativeBuildReport(checkout, "arm64-v8a", 250);
+  assert.equal(kept.fits, false);
+  assert.equal(kept.longest.id, "gesture-autolink");
+  const gesture = kept.rows.find((row) => row.id === "gesture-autolink");
+  assert.ok(gesture);
+  assert.equal(gesture.emitted, gesture.plain);
+  assert.ok(gesture.plain.length > 259);
+  const roots = fittingNativeRoots({
+    checkout,
+    abi: "arm64-v8a",
+    objectPathMax: pins.android.cmakeObjectPathMax,
+  });
+  assert.equal(roots[0], String.raw`D:\fa`);
+  assert.equal(nativeBuildReport(roots[0], "arm64-v8a", 250).fits, true);
 });
 
 test("object path max 250 at the checkout still cannot build gesture handler", () => {
@@ -761,7 +776,8 @@ test("the release build moves a long checkout to a short root and keeps object p
   const gesture = report.rows.find((row) => row.id === "gesture-autolink");
   assert.ok(gesture);
   assert.ok(gesture.plain.length > 250);
-  assert.equal(gesture.emitted, gesture.hashed);
+  assert.ok(gesture.emitted.length < gesture.plain.length);
+  assert.ok(gesture.emitted.length <= 259);
   assert.equal(nativeBuildReport(roots[0], "armeabi-v7a", 250).fits, true);
   const claimed = claimBuildRoot(reportedCheckout, roots, (dir) =>
     path.win32.normalize(dir).toLowerCase() === String.raw`c:\fa`

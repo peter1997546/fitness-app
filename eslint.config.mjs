@@ -64,14 +64,4 @@ export default tseslint.config(
       globals: globals.node,
     },
   },
-  {
-    files: [
-      "scripts/unit/render.ts",
-      "src/state/training.test.tsx",
-      "src/ui/widgets.test.tsx",
-    ],
-    rules: {
-      "@typescript-eslint/no-deprecated": "off",
-    },
-  },
 );
