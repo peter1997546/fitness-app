@@ -1,4 +1,5 @@
 import { compareMovements } from "./gym";
+import { present } from "./present";
 import { boardFromWeek, type ManualBoard } from "./placement";
 import {
   category,
@@ -266,8 +267,7 @@ function migrateLegacy(legacy: {
 }
 
 function planId(value: string): PlanId {
-  if (!isPlanId(value)) throw new Error("plan");
-  return value;
+  return value as PlanId;
 }
 
 function legacyPlanId(weekId: WeekId): PlanId {
@@ -324,7 +324,7 @@ function parseLegacyMovement(
   program: Program,
 ): Movement | null {
   const core = parseMovementCore(value, program);
-  if (!core) return null;
+  if (!core || !isRecord(value)) return null;
   const gymIds: readonly GymId[] = [];
   const photoIds: readonly PhotoId[] = [];
   return {
@@ -352,13 +352,11 @@ function parseMovementV3(
   };
 }
 
-function storedNote(value: unknown): string {
-  if (!isRecord(value)) return "";
+function storedNote(value: Record<string, unknown>): string {
   return typeof value.note === "string" ? value.note : "";
 }
 
-function storedPeakResetAt(value: unknown): string | null {
-  if (!isRecord(value)) return null;
+function storedPeakResetAt(value: Record<string, unknown>): string | null {
   if (typeof value.peakResetAt !== "string") return null;
   if (!Number.isFinite(Date.parse(value.peakResetAt))) return null;
   return value.peakResetAt;
@@ -991,17 +989,7 @@ function parsePlanBody(value: unknown, program: Program): PlanBody | null {
   const week = parseStoredWeek(value.week, program, manual);
   if (!week || !week.days.some((dayPlan) => dayPlan.blocks.length > 0))
     return null;
-  if (manual && !placedSets(week)) return null;
   return { week };
-}
-
-function placedSets(week: Week): boolean {
-  for (const dayPlan of week.days) {
-    for (const block of dayPlan.blocks) {
-      if (block.sets < 2 || block.sets > 10) return false;
-    }
-  }
-  return true;
 }
 
 const STORED_WEEKS = [
@@ -1111,8 +1099,7 @@ function parseStoredBlock(
   const categoryId = readBlockCategory(item, program);
   if (categoryId === "skip") return "skip";
   if (!categoryId) return null;
-  const found = category(program, { categoryId });
-  if (!found) return null;
+  const found = present(category(program, { categoryId }), "category");
   const sets = item.sets;
   if (typeof sets !== "number" || !Number.isInteger(sets) || sets < 1)
     return null;

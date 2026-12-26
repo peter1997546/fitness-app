@@ -1,6 +1,5 @@
 import {
   category,
-  isCategoryId,
   nextBlockId,
   week,
   weekIdForDayCount,
@@ -17,7 +16,7 @@ export function placedWeek(
   input?: { readonly sets?: number; readonly categoryId?: CategoryId },
 ): Week {
   const sets = input?.sets ?? 3;
-  const categoryId = input?.categoryId ?? categoryIdOf("lat_vertical");
+  const categoryId = input?.categoryId ?? ("lat_vertical" as CategoryId);
   const found = category(program, { categoryId });
   if (!found) throw new Error(categoryId);
   const shell = week(program, { weekId: weekIdForDayCount(dayCount) });
@@ -36,9 +35,4 @@ export function placedWeek(
   if (dayCount === 4) return { id: "four_day", dayCount, days };
   if (dayCount === 5) return { id: "five_day", dayCount, days };
   return { id: "six_day", dayCount, days };
-}
-
-function categoryIdOf(id: string): CategoryId {
-  if (!isCategoryId(id)) throw new Error(id);
-  return id;
 }

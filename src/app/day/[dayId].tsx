@@ -6,6 +6,7 @@ import {
   type DayId,
 } from "../../domain/program";
 import { formatReps, formatRir } from "../../domain/format";
+import { present } from "../../domain/present";
 import { useTraining } from "../../state/training";
 import { blockControlKey } from "../../ui/block-control";
 import { PeerCell, PeerRow } from "../../ui/peer";
@@ -70,9 +71,8 @@ function currentGymName(
   state: ReturnType<typeof useTraining>["state"],
 ): string | null {
   if (!state.currentGymId) return null;
-  return (
-    state.gyms.find((item) => item.id === state.currentGymId)?.name ?? null
-  );
+  const gym = state.gyms.find((item) => item.id === state.currentGymId);
+  return present(gym, "gym").name;
 }
 
 function dayRows(
@@ -83,8 +83,7 @@ function dayRows(
 ) {
   return dayPlan.blocks.flatMap((block) => {
     const found = category(program, { categoryId: block.categoryId });
-    if (!found) return [];
-    return [{ block, found }];
+    return [{ block, found: present(found, "category") }];
   });
 }
 

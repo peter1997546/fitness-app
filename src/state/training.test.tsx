@@ -17,6 +17,13 @@ import { seedState, withGymMovement, withPlan } from "../../scripts/unit/seed";
 import { Text } from "../ui/text";
 import { useTraining } from "./training";
 
+function currentTraining(
+  api: ReturnType<typeof useTraining> | null,
+): ReturnType<typeof useTraining> {
+  if (!api) throw new Error("api");
+  return api;
+}
+
 function Probe() {
   const training = useTraining();
   return createElement(Text, {
@@ -24,6 +31,52 @@ function Probe() {
     children: `${training.state.plan ? "planned" : "empty"}:${training.clean ? "clean" : "dirty"}:${String(training.state.gyms.length)}`,
   });
 }
+
+void test("resetPeak writes from the saved baseline before any pending disk state", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.state.plan ? "planned" : "empty",
+    });
+  }
+  await renderApp(createElement(Grab));
+  const training = currentTraining(api);
+  const day = training.state.plan?.week.days[0];
+  const block = day?.blocks[0];
+  const movement = training.state.movements.find(
+    (item) => item.name === "高位下拉",
+  );
+  if (!day || !block || !movement) throw new Error("seed");
+  let visitId = "";
+  act(() => {
+    const opened = training.openVisit({
+      dayId: day.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    });
+    if (!opened.ok) throw new Error("visit");
+    visitId = opened.visitId;
+  });
+  act(() => {
+    training.resetPeak({
+      movementId: movement.id,
+      visitId: visitId as Parameters<
+        ReturnType<typeof useTraining>["resetPeak"]
+      >[0]["visitId"],
+      blockId: block.id,
+    });
+  });
+  await flushUpdates();
+  assert.equal(
+    currentTraining(api).state.movements.find((item) => item.id === movement.id)
+      ?.peakResetAt !== null,
+    true,
+  );
+});
 
 void test("useTraining throws outside the provider", async () => {
   await resetUnitEnv();

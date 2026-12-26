@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { present } from "../domain/present";
 import type { AppState } from "../domain/session";
 import { useTraining } from "../state/training";
 import { PeerCell, PeerRow } from "../ui/peer";
@@ -8,9 +9,8 @@ import { Text } from "../ui/text";
 
 function gymName(state: AppState): string | null {
   if (!state.currentGymId) return null;
-  return (
-    state.gyms.find((item) => item.id === state.currentGymId)?.name ?? null
-  );
+  const gym = state.gyms.find((item) => item.id === state.currentGymId);
+  return present(gym, "gym").name;
 }
 
 export default function Home() {

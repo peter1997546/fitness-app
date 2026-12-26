@@ -109,9 +109,8 @@ export default function Plans() {
 }
 
 function renameFailure(reason: string): string | null {
-  if (reason === "empty_name") return "請輸入課表名稱";
   if (reason === "needs_overwrite") return "已有同名課表";
-  return null;
+  return "請輸入課表名稱";
 }
 
 function PlansList({

@@ -1,6 +1,6 @@
 {
-  "covered": 1344,
-  "total": 1344,
+  "covered": 1350,
+  "total": 1350,
   "functions": 100,
   "files": [
     {
@@ -80,13 +80,18 @@
     },
     {
       "path": "src/domain/placed-week.ts",
-      "covered": 10,
-      "total": 10
+      "covered": 9,
+      "total": 9
     },
     {
       "path": "src/domain/placement.ts",
       "covered": 48,
       "total": 48
+    },
+    {
+      "path": "src/domain/present.ts",
+      "covered": 8,
+      "total": 8
     },
     {
       "path": "src/domain/program.ts",
@@ -110,8 +115,8 @@
     },
     {
       "path": "src/domain/snapshot.ts",
-      "covered": 119,
-      "total": 119
+      "covered": 118,
+      "total": 118
     },
     {
       "path": "src/state/training.tsx",

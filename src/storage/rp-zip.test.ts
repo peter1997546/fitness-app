@@ -423,6 +423,27 @@ void test("a zip64 directory with a bad header or a short extra field returns nu
   assert.equal(readRpManifest(tracked(shortExtra).reader), null);
 });
 
+void test("a truncated central header and a zip64 extra without the zip64 id return null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const cut = Uint8Array.from(built.bytes);
+  const eocd = cut.length - 22;
+  cut[eocd + 12] = 10;
+  cut[eocd + 13] = 0;
+  cut[eocd + 14] = 0;
+  cut[eocd + 15] = 0;
+  assert.equal(readRpManifest(tracked(cut).reader), null);
+
+  const manifest = text("zip64");
+  const full = zip64Manifest(manifest);
+  const smashed = Uint8Array.from(full);
+  const central = manifestLocalLength(manifest);
+  smashed[central + 46 + "manifest.json".length] = 2;
+  smashed[central + 47 + "manifest.json".length] = 0;
+  assert.equal(readRpManifest(tracked(smashed).reader), null);
+});
+
 void test("a central header with the wrong signature returns null", () => {
   const built = archive([
     { name: "manifest.json", data: text("manifest"), method: 0 },
@@ -534,3 +555,158 @@ function zip64Partial(
   ]);
   return Buffer.concat([local, central, eocd64, locator, end]);
 }
+
+void test("zip64 and truncated readers cover the remaining directory misses", () => {
+  const tiny = Buffer.alloc(22);
+  tiny.writeUInt32LE(0x06054b50, 0);
+  tiny.writeUInt16LE(0xffff, 8);
+  tiny.writeUInt16LE(0xffff, 10);
+  tiny.writeUInt32LE(0xffffffff, 12);
+  tiny.writeUInt32LE(0xffffffff, 16);
+  assert.equal(readRpManifest(tracked(tiny).reader), null);
+
+  const manifest = text("zip64-mix");
+  const mixed = zip64Partial(manifest, "size");
+  const mixedOffset = Uint8Array.from(mixed);
+  const eocd = mixedOffset.length - 22;
+  const centralOffset = 30 + "manifest.json".length + manifest.length;
+  mixedOffset[eocd + 16] = centralOffset & 0xff;
+  mixedOffset[eocd + 17] = (centralOffset >> 8) & 0xff;
+  mixedOffset[eocd + 18] = (centralOffset >> 16) & 0xff;
+  mixedOffset[eocd + 19] = (centralOffset >> 24) & 0xff;
+  assert.deepEqual(readRpManifest(tracked(mixedOffset).reader), manifest);
+
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const overflow = Uint8Array.from(built.bytes);
+  const payload = built.payloads[0];
+  if (!payload) throw new Error("payload");
+  const directory = payload.start + payload.length;
+  overflow[directory + 28] = 200;
+  overflow[directory + 29] = 0;
+  assert.equal(readRpManifest(tracked(overflow).reader), null);
+
+  const storedMismatch = Uint8Array.from(built.bytes);
+  storedMismatch[directory + 24] = 1;
+  storedMismatch[directory + 25] = 0;
+  storedMismatch[directory + 26] = 0;
+  storedMismatch[directory + 27] = 0;
+  assert.equal(readRpManifest(tracked(storedMismatch).reader), null);
+
+  const farLocal = Uint8Array.from(built.bytes);
+  farLocal[directory + 42] = 255;
+  farLocal[directory + 43] = 255;
+  farLocal[directory + 44] = 0;
+  farLocal[directory + 45] = 0;
+  assert.equal(readRpManifest(tracked(farLocal).reader), null);
+
+  const shortLocal: ByteReader = {
+    size: built.bytes.length,
+    read(offset, length) {
+      if (offset === 0) return built.bytes.subarray(0, Math.min(length, 28));
+      return built.bytes.subarray(offset, offset + length);
+    },
+  };
+  assert.equal(readRpManifest(shortLocal), null);
+
+  const zip64 = zip64Manifest(text("zip64"));
+  const shortExtra = Uint8Array.from(zip64);
+  const central = 30 + "manifest.json".length + "zip64".length;
+  shortExtra[central + 30] = 12;
+  shortExtra[central + 31] = 0;
+  assert.equal(readRpManifest(tracked(shortExtra).reader), null);
+
+  const truncatedZip64Value = Uint8Array.from(zip64);
+  truncatedZip64Value[central + 30] = 10;
+  truncatedZip64Value[central + 31] = 0;
+  assert.equal(readRpManifest(tracked(truncatedZip64Value).reader), null);
+
+  const extraNoHeader = Uint8Array.from(zip64);
+  extraNoHeader[central + 30] = 2;
+  extraNoHeader[central + 31] = 0;
+  extraNoHeader[central + 46 + "manifest.json".length] = 1;
+  extraNoHeader[central + 47 + "manifest.json".length] = 0;
+  assert.equal(readRpManifest(tracked(extraNoHeader).reader), null);
+
+  const pointPast = Uint8Array.from(zip64);
+  pointPast[central + 30] = 20;
+  pointPast[central + 31] = 0;
+  pointPast[central + 48 + "manifest.json".length] = 8;
+  pointPast[central + 49 + "manifest.json".length] = 0;
+  assert.equal(readRpManifest(tracked(pointPast).reader), null);
+
+  const compressedOnly = zip64Partial(manifest, "offset");
+  const compressedSentinel = Uint8Array.from(compressedOnly);
+  const compressedCentral = 30 + "manifest.json".length + manifest.length;
+  compressedSentinel[compressedCentral + 20] = 0xff;
+  compressedSentinel[compressedCentral + 21] = 0xff;
+  compressedSentinel[compressedCentral + 22] = 0xff;
+  compressedSentinel[compressedCentral + 23] = 0xff;
+  compressedSentinel[compressedCentral + 30] = 16;
+  compressedSentinel[compressedCentral + 31] = 0;
+  assert.equal(readRpManifest(tracked(compressedSentinel).reader), null);
+
+  const locatorHuge = Uint8Array.from(zip64);
+  const locator = locatorHuge.length - 22 - 20;
+  locatorHuge.fill(0xff, locator + 8, locator + 16);
+  assert.equal(readRpManifest(tracked(locatorHuge).reader), null);
+});
+
+void test("zip64 readers cover leftover size, extra, and payload misses", () => {
+  const manifest = text("zip64-offset");
+  assert.deepEqual(
+    readRpManifest(tracked(zip64Partial(manifest, "offset")).reader),
+    manifest,
+  );
+  assert.deepEqual(
+    readRpManifest(tracked(zip64Partial(manifest, "count")).reader),
+    manifest,
+  );
+  const sized = Uint8Array.from(zip64Partial(manifest, "offset"));
+  const eocd = sized.length - 22;
+  const centralSize = 46 + "manifest.json".length + 12;
+  sized[eocd + 12] = centralSize & 0xff;
+  sized[eocd + 13] = (centralSize >> 8) & 0xff;
+  sized[eocd + 14] = 0;
+  sized[eocd + 15] = 0;
+  assert.deepEqual(readRpManifest(tracked(sized).reader), manifest);
+
+  const zip64 = zip64Manifest(text("zip64"));
+  const central = 30 + "manifest.json".length + "zip64".length;
+  const extraStart = central + 46 + "manifest.json".length;
+  const shortUncompressed = Uint8Array.from(zip64);
+  shortUncompressed[central + 30] = 8;
+  shortUncompressed[central + 31] = 0;
+  shortUncompressed[extraStart + 2] = 4;
+  shortUncompressed[extraStart + 3] = 0;
+  assert.equal(readRpManifest(tracked(shortUncompressed).reader), null);
+
+  const shortCompressed = Uint8Array.from(zip64);
+  shortCompressed[central + 30] = 12;
+  shortCompressed[central + 31] = 0;
+  shortCompressed[extraStart + 2] = 8;
+  shortCompressed[extraStart + 3] = 0;
+  assert.equal(readRpManifest(tracked(shortCompressed).reader), null);
+
+  const pastEnd = Uint8Array.from(zip64);
+  pastEnd[extraStart + 2] = 8;
+  pastEnd[extraStart + 3] = 0;
+  assert.equal(readRpManifest(tracked(pastEnd).reader), null);
+
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const payload = built.payloads[0];
+  if (!payload) throw new Error("payload");
+  const shortPayload: ByteReader = {
+    size: built.bytes.length,
+    read(offset, length) {
+      if (offset === payload.start) {
+        return built.bytes.subarray(offset, offset + Math.max(0, length - 1));
+      }
+      return built.bytes.subarray(offset, offset + length);
+    },
+  };
+  assert.equal(readRpManifest(shortPayload), null);
+});

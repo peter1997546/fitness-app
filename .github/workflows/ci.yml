@@ -103,6 +103,9 @@ jobs:
       - name: Check unit test line coverage drop
         run: npm run check:line-coverage
 
+      - name: Test product coverage filter
+        run: npm run test:product-coverage
+
       - name: Test complexity gates
         run: npm run test:complexity
 
@@ -117,6 +120,31 @@ jobs:
 
       - name: Test UI/UX measurement
         run: npm run test:uiux
+
+  mutation:
+    name: mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test mutation gates
+        run: npm run test:mutation
+
+      - name: Check mutation score floor
+        run: npm run check:mutation
 
   audit:
     name: audit

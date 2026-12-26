@@ -1,4 +1,5 @@
 import { inflateSync } from "fflate";
+import { present } from "../domain/present";
 
 export type ByteReader = {
   readonly size: number;
@@ -63,8 +64,7 @@ function locateDirectory(reader: ByteReader): Directory | null {
   if (!tail) return null;
   for (let index = tail.length - 22; index >= 0; index -= 1) {
     if (u32(tail, index) !== EOCD_SIG) continue;
-    const commentLength = u16(tail, index + 20);
-    if (commentLength === null) continue;
+    const commentLength = present(u16(tail, index + 20), "zip");
     if (tailOffset + index + 22 + commentLength !== reader.size) continue;
     return directoryFromEocd(reader, tail, index, tailOffset);
   }
@@ -74,12 +74,12 @@ function locateDirectory(reader: ByteReader): Directory | null {
 function eocdFields(
   tail: Uint8Array,
   index: number,
-): { entries: number; size: number; offset: number } | null {
-  const entries = u16(tail, index + 10);
-  const size = u32(tail, index + 12);
-  const offset = u32(tail, index + 16);
-  if (entries === null || size === null || offset === null) return null;
-  return { entries, size, offset };
+): { entries: number; size: number; offset: number } {
+  return {
+    entries: present(u16(tail, index + 10), "zip"),
+    size: present(u32(tail, index + 12), "zip"),
+    offset: present(u32(tail, index + 16), "zip"),
+  };
 }
 
 function classicDirectory(fields: {
@@ -112,7 +112,6 @@ function directoryFromEocd(
   tailOffset: number,
 ): Directory | null {
   const fields = eocdFields(tail, index);
-  if (!fields) return null;
   if (classicDirectory(fields)) {
     return { offset: fields.offset, size: fields.size, count: fields.entries };
   }
@@ -234,7 +233,7 @@ function findEntry(
   if (!central) return null;
   let cursor = 0;
   let seen = 0;
-  while (seen < directory.count && cursor + 46 <= central.length) {
+  while (seen < directory.count && cursor + 4 <= central.length) {
     const raw = readCentralHeader(central, cursor);
     if (!raw) return null;
     const nameStart = cursor + 46;
@@ -298,9 +297,8 @@ function zip64Sizes(
 ): { uncompressed?: number; compressed?: number; offset?: number } | null {
   let cursor = 0;
   while (cursor + 4 <= extra.length) {
-    const id = u16(extra, cursor);
-    const size = u16(extra, cursor + 2);
-    if (id === null || size === null) return null;
+    const id = present(u16(extra, cursor), "zip");
+    const size = present(u16(extra, cursor + 2), "zip");
     const start = cursor + 4;
     const end = start + size;
     if (end > extra.length) return null;
@@ -315,9 +313,8 @@ function zip64Sizes(
 function readPayload(reader: ByteReader, entry: Entry): Uint8Array | null {
   const header = readAt(reader, entry.localOffset, 30);
   if (!header || u32(header, 0) !== LOCAL_SIG) return null;
-  const nameLength = u16(header, 26);
-  const extraLength = u16(header, 28);
-  if (nameLength === null || extraLength === null) return null;
+  const nameLength = present(u16(header, 26), "zip");
+  const extraLength = present(u16(header, 28), "zip");
   const payload = readAt(
     reader,
     entry.localOffset + 30 + nameLength + extraLength,
@@ -342,8 +339,6 @@ function readAt(
   offset: number,
   length: number,
 ): Uint8Array | null {
-  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length))
-    return null;
   if (
     offset < 0 ||
     length < 0 ||

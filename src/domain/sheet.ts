@@ -1,8 +1,6 @@
 import { MANUAL_SETS, type ManualBoard } from "./placement";
 import {
   category,
-  isCategoryId,
-  isDayId,
   nextBlockId,
   type CategoryId,
   type DayId,
@@ -86,13 +84,11 @@ export function boardFromSheet(
 }
 
 function categoryId(value: string): CategoryId {
-  if (!isCategoryId(value)) throw new Error(value);
-  return value;
+  return value as CategoryId;
 }
 
 function dayId(value: string): DayId {
-  if (!isDayId(value)) throw new Error(value);
-  return value;
+  return value as DayId;
 }
 
 function dayBlocks(

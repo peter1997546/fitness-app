@@ -1,7 +1,12 @@
 import { createElement } from "react";
 
 export const initialWindowMetrics = {
-  insets: { top: 0, right: 0, bottom: 0, left: 0 },
+  get insets() {
+    if (globalThis.__windowMetricsNull) return { top: 0, right: 0, left: 0 };
+    return (
+      globalThis.__windowMetrics ?? { top: 0, right: 0, bottom: 0, left: 0 }
+    );
+  },
 };
 
 export function useSafeAreaInsets() {

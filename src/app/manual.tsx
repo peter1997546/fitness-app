@@ -8,6 +8,7 @@ import {
   type Program,
 } from "../domain/program";
 import { formatReps } from "../domain/format";
+import { present } from "../domain/present";
 import { MANUAL_SETS, repRangeFromText } from "../domain/placement";
 import { boardFromSheet, sixDaySheet } from "../domain/sheet";
 import type { AppState } from "../domain/session";
@@ -64,13 +65,13 @@ export default function Manual() {
   if (loadSix && !sawSix) {
     setSawSix(true);
     const board = boardFromSheet(program, sixDaySheet);
-    if (board) setStep(stepForDraft(board));
+    setStep(stepForDraft(present(board, "sheet")));
   }
 
   useEffect(() => {
     if (!loadSix) return;
     const board = boardFromSheet(program, sixDaySheet);
-    if (board) setDraft(board);
+    setDraft(present(board, "sheet"));
   }, [loadSix, program, setDraft]);
 
   function publish(next: ManualStep) {
@@ -80,10 +81,9 @@ export default function Manual() {
 
   function loadSheet() {
     const board = boardFromSheet(program, sixDaySheet);
-    if (!board) return;
     setPlanMessage(null);
     setNeedsOverwrite(false);
-    publish(stepForDraft(board));
+    publish(stepForDraft(present(board, "sheet")));
   }
 
   function changeReps(blockId: BlockId, low: string, high: string) {
@@ -95,11 +95,11 @@ export default function Manual() {
   const prior = retreat(step);
 
   function storePlan(overwrite: boolean) {
-    if (step.kind !== "review") return;
+    const review = step as Extract<ManualStep, { kind: "review" }>;
     const result = savePlan({
       name: planName,
       overwrite,
-      plan: { week: step.week },
+      plan: { week: review.week },
     });
     if (!result.ok) {
       applySaveFailure(result.reason, setPlanMessage, setNeedsOverwrite);
@@ -116,14 +116,13 @@ export default function Manual() {
     needsOverwrite,
     onForward: () => {
       const next = forward(program, step);
-      if (!next) return;
       setPlanMessage(null);
       setNeedsOverwrite(false);
-      publish(next);
+      publish(present(next, "step"));
     },
     onAdopt: () => {
-      if (step.kind !== "review") return;
-      adoptPlan({ week: step.week });
+      const review = step as Extract<ManualStep, { kind: "review" }>;
+      adoptPlan({ week: review.week });
       popRoute();
     },
     onSave: () => {
@@ -285,7 +284,7 @@ function BoardEditor({
   publish: (next: ManualStep) => void;
   changeReps: (blockId: BlockId, low: string, high: string) => void;
 }) {
-  const selected = step.board.days[step.dayIndex] ?? null;
+  const selected = present(step.board.days[step.dayIndex], "day");
   return (
     <>
       <PeerRow>
@@ -303,24 +302,22 @@ function BoardEditor({
           </PeerCell>
         ))}
       </PeerRow>
-      {selected ? (
-        <Stack gap="sm">
-          {selected.blocks.map((block, index) => (
-            <ManualBlockCard
-              key={block.id}
-              program={program}
-              step={step}
-              selectedBlocks={selected.blocks}
-              block={block}
-              index={index}
-              blockCount={selected.blocks.length}
-              repDrafts={repDrafts}
-              publish={publish}
-              changeReps={changeReps}
-            />
-          ))}
-        </Stack>
-      ) : null}
+      <Stack gap="sm">
+        {selected.blocks.map((block, index) => (
+          <ManualBlockCard
+            key={block.id}
+            program={program}
+            step={step}
+            selectedBlocks={selected.blocks}
+            block={block}
+            index={index}
+            blockCount={selected.blocks.length}
+            repDrafts={repDrafts}
+            publish={publish}
+            changeReps={changeReps}
+          />
+        ))}
+      </Stack>
       <BorderButton
         label="加入種類"
         testID="manual-add"
@@ -365,8 +362,10 @@ function ManualBlockCard({
   publish: (next: ManualStep) => void;
   changeReps: (blockId: BlockId, low: string, high: string) => void;
 }) {
-  const found = category(program, { categoryId: block.categoryId });
-  if (!found) return null;
+  const found = present(
+    category(program, { categoryId: block.categoryId }),
+    "category",
+  );
   const controlKey = blockControlKey(selectedBlocks, block);
   const label = categoryLabel(program, { categoryId: found.id });
   const draft = repDrafts[block.id];
@@ -532,7 +531,6 @@ function RegionPicker({
   publish: (next: ManualStep) => void;
 }) {
   const regions = offeredRegions(program, step.board, step.dayIndex);
-  if (regions.length === 0) return null;
   return (
     <FillBoard>
       {regions.map((region) => (
@@ -634,11 +632,9 @@ function ReviewBlock({
     { kind: "review" }
   >["week"]["days"][number]["blocks"][number];
 }) {
-  const found = category(program, { categoryId: block.categoryId });
-  if (!found) return null;
   return (
     <Text role="body">
-      {categoryLabel(program, { categoryId: found.id })} {block.sets} 組{" "}
+      {categoryLabel(program, { categoryId: block.categoryId })} {block.sets} 組{" "}
       {formatReps(block.reps)}
     </Text>
   );
@@ -651,7 +647,7 @@ function initialManual(
 ): ManualStep {
   if (loadSix) {
     const board = boardFromSheet(program, sixDaySheet);
-    if (board) return stepForDraft(board);
+    return stepForDraft(present(board, "sheet"));
   }
   if (state.draft) return stepForDraft(state.draft);
   return openManual(program, state.plan?.week ?? null);
@@ -675,10 +671,6 @@ function titleFor(program: Program, step: ManualStep): string {
       return regionLabel(program, step.regionId);
     case "review":
       return "這一份";
-    default: {
-      const unreachable: never = step;
-      return unreachable;
-    }
   }
 }
 

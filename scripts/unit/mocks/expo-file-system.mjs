@@ -61,6 +61,7 @@ export class File {
     let offset = 0;
     return {
       get size() {
+        if (globalThis.__fileSizeNull) return null;
         return bytes.byteLength;
       },
       get offset() {
@@ -95,4 +96,8 @@ export function putFile(uri, bytes) {
 
 export function readFile(uri) {
   return files.get(uri) ?? null;
+}
+
+export function throwNonError() {
+  throw "disk";
 }

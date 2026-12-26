@@ -5,11 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { measureCoverage } from "./measure-coverage.mjs";
+import { readProductCoverage } from "./product-coverage.mjs";
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const c8Bin = path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
 const functionFloor = 100;
-const fileBranchFloor = 80;
+const lineFloor = 100;
+const statementFloor = 100;
+const branchFloor = 100;
+const fileBranchFloor = 85;
 
 function runC8() {
   const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), "unit-coverage-"));
@@ -29,17 +33,9 @@ function runC8() {
         "**/*.test.tsx",
         "--reporter=text",
         "--reporter=text-summary",
+        "--reporter=json",
         "--reporter=json-summary",
         `--reports-dir=${reportsDir}`,
-        "--check-coverage",
-        "--lines",
-        "98",
-        "--statements",
-        "98",
-        "--functions",
-        "100",
-        "--branches",
-        "85",
         "npm",
         "test",
       ],
@@ -48,31 +44,88 @@ function runC8() {
     if (result.status !== 0) {
       process.exit(result.status ?? 1);
     }
-    assertFileBranchFloor(path.join(reportsDir, "coverage-summary.json"));
+    const report = readProductCoverage(reportsDir, repoRoot);
+    assertFloors(report);
   } finally {
     fs.rmSync(reportsDir, { recursive: true, force: true });
   }
 }
 
-function assertFileBranchFloor(summaryPath) {
-  const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
-  const failures = [];
-  for (const [filePath, data] of Object.entries(summary)) {
-    if (filePath === "total") continue;
-    if (filePath.endsWith("src/data/program.ts")) continue;
-    const branches = data?.branches;
-    if (!branches || branches.total === 0) continue;
-    const pct = (100 * branches.covered) / branches.total;
-    if (pct < fileBranchFloor) {
-      failures.push(
-        `${path.relative(repoRoot, filePath)} branch coverage ${pct} is below ${fileBranchFloor}`,
-      );
-    }
-  }
+/**
+ * @param {ReturnType<typeof readProductCoverage>} report
+ */
+function assertFloors(report) {
+  printCoverage(report);
+  const failures = floorFailures(report);
   if (failures.length) {
     for (const failure of failures) console.error(failure);
     process.exit(1);
   }
+}
+
+/**
+ * @param {ReturnType<typeof readProductCoverage>} report
+ */
+function printCoverage(report) {
+  if (report.raw) {
+    console.log(
+      `raw c8 lines ${report.raw.lines.covered}/${report.raw.lines.total} statements ${report.raw.statements.covered}/${report.raw.statements.total} branches ${report.raw.branches.covered}/${report.raw.branches.total} functions ${report.raw.functions.covered}/${report.raw.functions.total}`,
+    );
+  }
+  console.log(
+    `product lines ${report.lines.covered}/${report.lines.total} statements ${report.statements.covered}/${report.statements.total} branches ${report.branches.covered}/${report.branches.total}`,
+  );
+}
+
+/**
+ * @param {ReturnType<typeof readProductCoverage>} report
+ */
+function floorFailures(report) {
+  const failures = [];
+  if (report.lines.pct < lineFloor) {
+    failures.push(`line coverage ${report.lines.pct} is below ${lineFloor}`);
+  }
+  if (report.statements.pct < statementFloor) {
+    failures.push(
+      `statement coverage ${report.statements.pct} is below ${statementFloor}`,
+    );
+  }
+  if (report.branches.pct < branchFloor) {
+    failures.push(
+      `branch coverage ${report.branches.pct} is below ${branchFloor}`,
+    );
+  }
+  failures.push(...functionFailures(report), ...fileBranchFailures(report));
+  return failures;
+}
+
+/**
+ * @param {ReturnType<typeof readProductCoverage>} report
+ */
+function functionFailures(report) {
+  const functions = report.functions;
+  if (!functions || functions.pct < functionFloor) {
+    return [
+      `c8 function coverage ${functions?.pct ?? "unmeasured"} is below ${functionFloor}`,
+    ];
+  }
+  return [];
+}
+
+/**
+ * @param {ReturnType<typeof readProductCoverage>} report
+ */
+function fileBranchFailures(report) {
+  const failures = [];
+  for (const file of report.files) {
+    if (file.total === 0) continue;
+    if (file.pct < fileBranchFloor) {
+      failures.push(
+        `${file.path} branch coverage ${file.pct} is below ${fileBranchFloor}`,
+      );
+    }
+  }
+  return failures;
 }
 
 function main() {
