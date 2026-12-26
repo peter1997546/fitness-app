@@ -409,6 +409,49 @@ void test("peakBefore ignores a visit at the reset instant and a non-finite cloc
   );
 });
 
+void test("peakBefore prefers the later non-finite clock over visit order", () => {
+  const first = loggedOneSet();
+  let state = editSet(first.chosen, {
+    visitId: first.opened.visitId,
+    blockId: first.block.id,
+    index: 0,
+    weight: "40",
+    reps: "8",
+  });
+  const secondDay = state.plan?.week.days[1];
+  if (!secondDay) throw new Error("day");
+  const second = mustOpen(
+    state,
+    secondDay.id,
+    "2026-12-05",
+    "2026-12-05T08:00:00.000Z",
+  );
+  const secondBlock = second.state.plan?.week.days[1]?.blocks[0];
+  if (!secondBlock) throw new Error("block");
+  state = chooseMovement(program, second.state, {
+    visitId: second.visitId,
+    blockId: secondBlock.id,
+    movementId: first.movement.id,
+  });
+  state = editSet(state, {
+    visitId: second.visitId,
+    blockId: secondBlock.id,
+    index: 0,
+    weight: "40",
+    reps: "5",
+  });
+  const broken = {
+    ...state,
+    visits: state.visits.map((visit, index) => ({
+      ...visit,
+      updatedAt: index === 0 ? "zzz" : "aaa",
+    })),
+  };
+  assert.deepEqual(latestPeak(broken, first.movement.id), [
+    { index: 0, weight: 40, reps: 8 },
+  ]);
+});
+
 void test("savePlan rewrites a same-name plan when the body changes", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const saved = savePlan(planned, {
