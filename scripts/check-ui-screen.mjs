@@ -5,10 +5,18 @@ const ALLOWED = new Set(["src/ui/screen.tsx", "src/app/_layout.tsx"]);
 
 const IMPORT_PATTERN = /from\s+['"]react-native-safe-area-context['"]/;
 
+/**
+ * @param {string} root
+ * @param {string} file
+ */
 function toPosix(root, file) {
   return relative(root, file).split(sep).join("/");
 }
 
+/**
+ * @param {string} dir
+ * @param {string[]} files
+ */
 function walk(dir, files) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
@@ -25,11 +33,14 @@ function walk(dir, files) {
   }
 }
 
+/** @param {string} root */
 export function lintSafeAreaImports(root) {
   const src = join(root, "src");
   if (!existsSync(src)) return [];
+  /** @type {string[]} */
   const files = [];
   walk(src, files);
+  /** @type {string[]} */
   const problems = [];
   for (const file of files) {
     const rel = toPosix(root, file);
@@ -41,7 +52,9 @@ export function lintSafeAreaImports(root) {
   return problems;
 }
 
+/** @param {string} source */
 export function lintScreenFrame(source) {
+  /** @type {string[]} */
   const problems = [];
   if (!source.includes("screenPadding(")) {
     problems.push("src/ui/screen.tsx: screenPadding is not applied");
@@ -52,23 +65,30 @@ export function lintScreenFrame(source) {
   const edges = source.match(/const FRAME_EDGES = \[([^\]]*)\]/);
   if (!edges) {
     problems.push("src/ui/screen.tsx: FRAME_EDGES is missing");
-  } else if (/\bbottom\b/.test(edges[1])) {
+  } else if (/\bbottom\b/.test(edges[1] ?? "")) {
     problems.push("src/ui/screen.tsx: FRAME_EDGES includes bottom");
   }
   return problems;
 }
 
+/** @param {string} source */
 function readsHeightMetric(source) {
   return /windowHeight|screenHeight|gapBelowFrame|get\(\s*["']window["']\s*\)/.test(
     source,
   );
 }
 
+/** @param {string} source */
 function splitsClearanceByPlatform(source) {
   return source.includes('"android"') || source.includes("'android'");
 }
 
+/**
+ * @param {string} screenSource
+ * @param {string} paddingSource
+ */
 export function lintBottomClearance(screenSource, paddingSource) {
+  /** @type {string[]} */
   const problems = [];
   if (readsHeightMetric(paddingSource)) {
     problems.push(

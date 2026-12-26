@@ -13,8 +13,8 @@ const fileBranchFloor = 80;
 
 function coverageEnv() {
   const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  delete env.NODE_V8_COVERAGE;
+  delete env["NODE_TEST_CONTEXT"];
+  delete env["NODE_V8_COVERAGE"];
   return env;
 }
 
@@ -73,8 +73,10 @@ function runC8() {
   }
 }
 
+/** @param {string} summaryPath */
 function assertFileBranchFloor(summaryPath) {
   const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+  /** @type {string[]} */
   const failures = [];
   for (const [filePath, data] of Object.entries(summary)) {
     if (filePath === "total") continue;

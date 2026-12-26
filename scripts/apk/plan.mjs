@@ -1,17 +1,146 @@
 import path from "node:path";
 
+/**
+ * @typedef {object} PlatformAlias
+ * @property {string} name
+ * @property {string} target
+ */
+
+/**
+ * @typedef {object} AndroidPins
+ * @property {string} cmdlineToolsWinZipUrl
+ * @property {string} platform
+ * @property {string} platformDir
+ * @property {string} buildTools
+ * @property {string} buildToolsDir
+ * @property {string} platformTools
+ * @property {string} cmake
+ * @property {string} cmakeDir
+ * @property {number} cmakeObjectPathMax
+ * @property {PlatformAlias} platformAlias
+ */
+
+/**
+ * @typedef {object} Pins
+ * @property {number} nodeMajorMin
+ * @property {number} jdkMajor
+ * @property {{ version: string, winX64ZipUrl: string }} node
+ * @property {{ winX64ZipUrl: string }} jdk
+ * @property {AndroidPins} android
+ * @property {string} abiDefault
+ * @property {string[]} abiChoices
+ * @property {string} apkRelativePath
+ * @property {string} toolchainDir
+ */
+
+/**
+ * @typedef {object} NodeTool
+ * @property {string} version
+ * @property {string} [path]
+ */
+
+/**
+ * @typedef {object} JdkTool
+ * @property {number} major
+ * @property {string} [home]
+ */
+
+/**
+ * @typedef {object} SdkRoot
+ * @property {string} id
+ * @property {string} [path]
+ * @property {string[]} [packages]
+ * @property {boolean} [writable]
+ * @property {boolean} [hasCmdlineTools]
+ * @property {boolean} [hasPlatformAlias]
+ */
+
+/**
+ * @typedef {object} NpmSnapshot
+ * @property {number | null} [nodeModulesMtimeMs]
+ * @property {number | null} [lockfileMtimeMs]
+ * @property {boolean} [expoCliPresent]
+ */
+
+/**
+ * @typedef {object} ToolchainSnapshot
+ * @property {{ system?: NodeTool | null, bundled?: NodeTool | null }} [node]
+ * @property {{ system?: JdkTool | null, bundled?: JdkTool | null }} [jdk]
+ * @property {SdkRoot[]} [sdkRoots]
+ * @property {string | null} [ndkVersion]
+ * @property {NpmSnapshot} [npm]
+ */
+
+/**
+ * @typedef {object} NativeFixture
+ * @property {string} id
+ * @property {string} packageName
+ * @property {string[]} cxx
+ * @property {string | null} autolink
+ * @property {string} target
+ * @property {string[]} source
+ */
+
+/**
+ * @typedef {object} GitRepoFacts
+ * @property {true} isRepo
+ * @property {boolean} detached
+ * @property {string} head
+ * @property {string | null} branch
+ * @property {string | null} upstream
+ * @property {number | null} ahead
+ * @property {number | null} behind
+ * @property {string} dirtyPorcelain
+ */
+
+/**
+ * @typedef {object} GitMissingFacts
+ * @property {false} isRepo
+ * @property {string} [detail]
+ */
+
+/** @typedef {GitRepoFacts | GitMissingFacts} GitFacts */
+
+/**
+ * @typedef {object} SdkInventory
+ * @property {string[]} [platforms]
+ * @property {string[]} [buildTools]
+ * @property {string[]} [ndks]
+ * @property {string[]} [cmakes]
+ * @property {boolean} [platformTools]
+ */
+
+/**
+ * @param {unknown} value
+ * @returns {Record<string, unknown>}
+ */
+function asRecord(value) {
+  return /** @type {Record<string, unknown>} */ (value);
+}
+
+/**
+ * @param {unknown} raw
+ * @returns {unknown}
+ */
 function parsePins(raw) {
   return typeof raw === "string" ? JSON.parse(raw) : raw;
 }
 
+/**
+ * @param {unknown} pins
+ * @param {string[]} keys
+ * @param {string} [prefix]
+ */
 function requirePinKeys(pins, keys, prefix = "") {
+  const bag = pins == null ? pins : asRecord(pins);
   for (const key of keys) {
-    if (pins == null || pins[key] == null) {
+    if (bag == null || bag[key] == null) {
       throw new Error(`Toolchain pins are missing ${prefix}${key}.`);
     }
   }
 }
 
+/** @param {unknown} android */
 function requireAndroidPins(android) {
   requirePinKeys(
     android,
@@ -29,13 +158,14 @@ function requireAndroidPins(android) {
     ],
     "android.",
   );
-  if (android.platform === "platforms;android-37") {
+  const pins = /** @type {AndroidPins} */ (android);
+  if (pins.platform === "platforms;android-37") {
     throw new Error("The platform package id must be platforms;android-37.0.");
   }
-  if (android.platformAlias.name === android.platformAlias.target) {
+  if (pins.platformAlias.name === pins.platformAlias.target) {
     throw new Error("The platform alias must point at a different directory.");
   }
-  const objectPathMax = android.cmakeObjectPathMax;
+  const objectPathMax = pins.cmakeObjectPathMax;
   if (!Number.isInteger(objectPathMax) || objectPathMax < 128) {
     throw new Error(
       "android.cmakeObjectPathMax must be an integer of at least 128.",
@@ -43,9 +173,13 @@ function requireAndroidPins(android) {
   }
 }
 
+/**
+ * @param {unknown} raw
+ * @returns {Pins}
+ */
 export function loadPins(raw) {
-  const pins = parsePins(raw);
-  requirePinKeys(pins, [
+  const parsed = parsePins(raw);
+  requirePinKeys(parsed, [
     "nodeMajorMin",
     "jdkMajor",
     "node",
@@ -56,6 +190,7 @@ export function loadPins(raw) {
     "apkRelativePath",
     "toolchainDir",
   ]);
+  const pins = /** @type {Pins} */ (parsed);
   if (!pins.abiChoices.includes(pins.abiDefault)) {
     throw new Error("The default ABI is not in the ABI choices.");
   }
@@ -63,6 +198,10 @@ export function loadPins(raw) {
   return pins;
 }
 
+/**
+ * @param {unknown} text
+ * @returns {{ major: number, minor: number, patch: number, raw: string } | null}
+ */
 export function parseNodeVersion(text) {
   const match = String(text).match(/v?(\d+)\.(\d+)\.(\d+)/);
   if (!match) return null;
@@ -74,11 +213,19 @@ export function parseNodeVersion(text) {
   };
 }
 
+/**
+ * @param {unknown} text
+ * @param {number} minMajor
+ */
 export function nodeMeetsMinimum(text, minMajor) {
   const parsed = parseNodeVersion(text);
   return parsed != null && parsed.major >= minMajor;
 }
 
+/**
+ * @param {unknown} text
+ * @returns {number | null}
+ */
 export function parseJdkMajor(text) {
   const source = String(text);
   const quoted =
@@ -97,6 +244,10 @@ export function parseJdkMajor(text) {
   return Number(major);
 }
 
+/**
+ * @param {unknown} text
+ * @returns {{ ahead: number, behind: number } | null}
+ */
 export function parseAheadBehind(text) {
   const match = String(text)
     .trim()
@@ -105,6 +256,10 @@ export function parseAheadBehind(text) {
   return { ahead: Number(match[1]), behind: Number(match[2]) };
 }
 
+/**
+ * @param {unknown} text
+ * @returns {string}
+ */
 function codeLines(text) {
   return String(text)
     .split(/\r?\n/)
@@ -119,8 +274,13 @@ function codeLines(text) {
     .join("\n");
 }
 
+/**
+ * @param {unknown} text
+ * @returns {string[]}
+ */
 export function ndkVersionsInAndroidFile(text) {
   const source = codeLines(text);
+  /** @type {string[]} */
   const found = [];
   const patterns = [
     /ndkVersion\s*=\s*["'](\d+(?:\.\d+)+)["']/g,
@@ -128,21 +288,33 @@ export function ndkVersionsInAndroidFile(text) {
   ];
   for (const pattern of patterns) {
     for (const match of source.matchAll(pattern)) {
-      found.push(match[1]);
+      found.push(/** @type {string} */ (match[1]));
     }
   }
   return found;
 }
 
+/**
+ * @param {unknown} text
+ * @returns {string | null}
+ */
 export function ndkVersionInCatalog(text) {
   if (!text) return null;
   const match = codeLines(text).match(
     /^\s*ndkVersion\s*=\s*"(\d+(?:\.\d+)+)"/m,
   );
-  return match ? match[1] : null;
+  return match ? /** @type {string} */ (match[1]) : null;
 }
 
+/**
+ * @param {{
+ *   androidFiles?: { text: string }[] | null,
+ *   versionCatalog?: unknown,
+ * }} input
+ * @returns {{ version: string | null, error: string | null }}
+ */
 export function declaredNdkVersion({ androidFiles, versionCatalog }) {
+  /** @type {string[]} */
   const found = [];
   for (const file of androidFiles || []) {
     found.push(...ndkVersionsInAndroidFile(file.text));
@@ -155,7 +327,7 @@ export function declaredNdkVersion({ androidFiles, versionCatalog }) {
     };
   }
   if (unique.length === 1) {
-    return { version: unique[0], error: null };
+    return { version: /** @type {string} */ (unique[0]), error: null };
   }
   const fromCatalog = ndkVersionInCatalog(versionCatalog);
   if (fromCatalog) return { version: fromCatalog, error: null };
@@ -165,17 +337,33 @@ export function declaredNdkVersion({ androidFiles, versionCatalog }) {
   };
 }
 
+/**
+ * @param {string[] | null | undefined} value
+ * @returns {string[]}
+ */
 function inventoryList(value) {
   return value || [];
 }
 
+/**
+ * @param {string[]} packages
+ * @param {string[] | null | undefined} names
+ * @param {string} dir
+ * @param {string} packageName
+ */
 function pushMatching(packages, names, dir, packageName) {
   for (const name of inventoryList(names)) {
     if (name === dir) packages.push(packageName);
   }
 }
 
+/**
+ * @param {SdkInventory} inventory
+ * @param {AndroidPins} android
+ * @returns {string[]}
+ */
 export function packagesFromInventory(inventory, android) {
+  /** @type {string[]} */
   const packages = [];
   pushMatching(
     packages,
@@ -197,6 +385,11 @@ export function packagesFromInventory(inventory, android) {
   return packages;
 }
 
+/**
+ * @param {AndroidPins} android
+ * @param {string | null | undefined} ndkVersion
+ * @returns {string[]}
+ */
 export function requiredSdkPackages(android, ndkVersion) {
   const packages = [
     android.platform,
@@ -208,13 +401,18 @@ export function requiredSdkPackages(android, ndkVersion) {
   return packages;
 }
 
+/**
+ * @param {unknown} args
+ * @param {{ abiChoices: string[], abiDefault: string }} pins
+ * @returns {{ ok: true, abi: string, message: null } | { ok: false, abi: null, message: string }}
+ */
 export function planAbi(args, { abiChoices, abiDefault }) {
   const list = Array.isArray(args) ? args : [];
   if (list.length === 0) {
     return { ok: true, abi: abiDefault, message: null };
   }
   if (list.length === 1 && abiChoices.includes(list[0])) {
-    return { ok: true, abi: list[0], message: null };
+    return { ok: true, abi: /** @type {string} */ (list[0]), message: null };
   }
   return {
     ok: false,
@@ -254,22 +452,29 @@ export function planNpmCi({
   return { run: false, reason: "node_modules is current", error: null };
 }
 
+/** @param {GitRepoFacts} facts */
 function dirtyText(facts) {
   if (typeof facts.dirtyPorcelain !== "string") return "";
   return facts.dirtyPorcelain.replace(/\s+$/, "");
 }
 
+/** @param {GitRepoFacts} facts */
 function diverged(facts) {
   return (
     facts.upstream &&
     Number.isInteger(facts.ahead) &&
     Number.isInteger(facts.behind) &&
-    facts.ahead > 0 &&
-    facts.behind > 0
+    (facts.ahead ?? 0) > 0 &&
+    (facts.behind ?? 0) > 0
   );
 }
 
+/**
+ * @param {GitRepoFacts} facts
+ * @returns {string[]}
+ */
 function repoBlocks(facts) {
+  /** @type {string[]} */
   const blocks = [];
   if (facts.detached) blocks.push(`detached HEAD at ${facts.head}`);
   const dirty = dirtyText(facts);
@@ -285,14 +490,19 @@ function repoBlocks(facts) {
   return blocks;
 }
 
+/**
+ * @param {GitFacts} facts
+ * @returns {string[]}
+ */
 function gitUpdateBlocks(facts) {
   if (!facts.isRepo) return [facts.detail || "not a git repository"];
   return repoBlocks(facts);
 }
 
+/** @param {GitRepoFacts} facts */
 function upToDatePlan(facts) {
   const aheadNote =
-    facts.ahead > 0
+    (facts.ahead ?? 0) > 0
       ? `${facts.branch} is ahead of ${facts.upstream} by ${facts.ahead} and not behind.`
       : `${facts.branch} is up to date with ${facts.upstream}.`;
   return {
@@ -303,6 +513,15 @@ function upToDatePlan(facts) {
   };
 }
 
+/**
+ * @param {GitFacts} facts
+ * @returns {{
+ *   mayPull: boolean,
+ *   action: string,
+ *   commands: string[][],
+ *   message: string,
+ * }}
+ */
 export function planGitUpdate(facts) {
   const blocks = gitUpdateBlocks(facts);
   if (blocks.length > 0) {
@@ -313,19 +532,25 @@ export function planGitUpdate(facts) {
       message: `Update stopped.\n${blocks.join("\n")}`,
     };
   }
-  if (facts.behind === 0) return upToDatePlan(facts);
+  const repo = /** @type {GitRepoFacts} */ (facts);
+  if (repo.behind === 0) return upToDatePlan(repo);
   return {
     mayPull: true,
     action: "fast-forward",
     commands: [["merge", "--ff-only", "@{upstream}"]],
-    message: `Fast-forward ${facts.branch} to ${facts.upstream}. Behind ${facts.behind}.`,
+    message: `Fast-forward ${repo.branch} to ${repo.upstream}. Behind ${repo.behind}.`,
   };
 }
 
+/** @param {{ action: string }} plan */
 export function shouldFetchBeforeUpdate(plan) {
   return plan.action !== "stop";
 }
 
+/**
+ * @param {unknown} upstream
+ * @returns {string[]}
+ */
 export function gitFetchArgs(upstream) {
   if (typeof upstream !== "string" || !upstream.includes("/")) return ["fetch"];
   return ["fetch", upstream.slice(0, upstream.indexOf("/"))];
@@ -341,6 +566,7 @@ const BANNED_GIT_ARGS = [
   "commit",
 ];
 
+/** @param {unknown} commands */
 export function assertSafeGitCommands(commands) {
   if (!Array.isArray(commands)) {
     throw new Error("Git update commands must be a list.");
@@ -364,25 +590,50 @@ export function assertSafeGitCommands(commands) {
   }
 }
 
+/**
+ * @template T
+ * @param {T | null | undefined} tool
+ * @param {(tool: T) => boolean} accept
+ */
 function toolOk(tool, accept) {
   return tool != null && accept(tool);
 }
 
+/**
+ * @template T
+ * @param {T | null | undefined} system
+ * @param {T | null | undefined} bundled
+ * @param {(tool: T) => boolean} accept
+ */
 function chooseTool(system, bundled, accept) {
   if (toolOk(system, accept)) return { use: "system", download: false };
   if (toolOk(bundled, accept)) return { use: "bundled", download: false };
   return { use: "download", download: true };
 }
 
+/**
+ * @param {SdkRoot} root
+ * @param {string[]} required
+ * @returns {string[]}
+ */
 function missingPackages(root, required) {
   const have = new Set(root.packages || []);
   return required.filter((id) => !have.has(id));
 }
 
+/**
+ * @param {SdkRoot} root
+ * @param {PlatformAlias | null | undefined} alias
+ */
 function needsAlias(root, alias) {
   return Boolean(alias) && !root.hasPlatformAlias;
 }
 
+/**
+ * @param {SdkRoot[]} roots
+ * @param {string[]} required
+ * @param {PlatformAlias | null | undefined} alias
+ */
 export function chooseSdk(roots, required, alias) {
   for (const root of roots) {
     if (
@@ -414,7 +665,7 @@ export function chooseSdk(roots, required, alias) {
       missingPackages(right, required).length
     );
   });
-  const target = ranked[0];
+  const target = /** @type {SdkRoot} */ (ranked[0]);
   const install = missingPackages(target, required);
   return {
     rootId: target.id,
@@ -425,6 +676,10 @@ export function chooseSdk(roots, required, alias) {
   };
 }
 
+/**
+ * @param {ToolchainSnapshot} snapshot
+ * @param {Pins} requirements
+ */
 export function planToolchain(snapshot, requirements) {
   const node = chooseTool(
     snapshot.node?.system,
@@ -449,7 +704,16 @@ export function planToolchain(snapshot, requirements) {
   return { node, jdk, sdk, npm, requiredSdkPackages: required };
 }
 
+/**
+ * @param {{
+ *   node: { download: boolean },
+ *   jdk: { download: boolean },
+ *   sdk: { fetchCmdlineTools: boolean, install: string[] },
+ * }} plan
+ * @returns {string[]}
+ */
 export function missingTools(plan) {
+  /** @type {string[]} */
   const missing = [];
   if (plan.node.download) missing.push("node");
   if (plan.jdk.download) missing.push("jdk");
@@ -458,6 +722,11 @@ export function missingTools(plan) {
   return missing;
 }
 
+/**
+ * @param {string | null} abi
+ * @param {AndroidPins | null | undefined} android
+ * @returns {string[]}
+ */
 export function gradleReleaseArgs(abi, android) {
   if (android == null || !Number.isInteger(android.cmakeObjectPathMax)) {
     throw new Error("Gradle release args need android.cmakeObjectPathMax.");
@@ -469,18 +738,30 @@ export function gradleReleaseArgs(abi, android) {
   ];
 }
 
+/**
+ * @param {string[]} names
+ * @returns {string | null}
+ */
 export function chooseReleaseApk(names) {
   if (names.includes("app-release.apk")) return "app-release.apk";
   const apks = names.filter((name) => name.endsWith(".apk"));
-  if (apks.length === 1) return apks[0];
+  if (apks.length === 1) return /** @type {string} */ (apks[0]);
   return null;
 }
 
+/**
+ * @param {unknown} sdkDir
+ * @returns {string}
+ */
 export function localPropertiesText(sdkDir) {
   const normalized = String(sdkDir).replace(/\\/g, "/");
   return `sdk.dir=${normalized}\n`;
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function quoteCmd(value) {
   const text = String(value);
   if (text.length === 0 || /[\s"&|<>^]/.test(text)) {
@@ -489,6 +770,11 @@ export function quoteCmd(value) {
   return text;
 }
 
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @returns {string}
+ */
 export function windowsBatchCommand(command, args) {
   const line = [quoteCmd(command), ...args.map((arg) => quoteCmd(arg))].join(
     " ",
@@ -496,6 +782,9 @@ export function windowsBatchCommand(command, args) {
   return `"${line}"`;
 }
 
+/**
+ * @param {string} commandLine
+ */
 export function windowsCmdLaunch(commandLine) {
   return {
     file: "cmd.exe",
@@ -504,10 +793,21 @@ export function windowsCmdLaunch(commandLine) {
   };
 }
 
+/**
+ * @param {unknown} file
+ */
 function pathFor(file) {
   return String(file).includes("\\") ? path.win32 : path.posix;
 }
 
+/**
+ * @param {{
+ *   sdkmanager: string,
+ *   javaExe: string,
+ *   sdkRoot: string,
+ *   extraArgs: string[],
+ * }} input
+ */
 export function sdkmanagerInvocation({
   sdkmanager,
   javaExe,
@@ -537,6 +837,7 @@ const OBJECT_HASH = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 export const WINDOWS_PATH_LIMIT = 259;
 
+/** @type {NativeFixture[]} */
 const NATIVE_FIXTURES = [
   {
     id: "worklets-library",
@@ -628,10 +929,16 @@ const NATIVE_FIXTURES = [
   },
 ];
 
+/**
+ * @param {string[]} parts
+ */
 function winJoin(...parts) {
   return path.win32.join(...parts);
 }
 
+/**
+ * @param {string} file
+ */
 function normalizeWin(file) {
   return path.win32.normalize(file);
 }
@@ -644,6 +951,9 @@ export function nativeFixtures() {
   }));
 }
 
+/**
+ * @param {string} source
+ */
 function cmakeObjectName(source) {
   return `${source
     .replaceAll("\\", "/")
@@ -653,6 +963,11 @@ function cmakeObjectName(source) {
     .replaceAll(" ", "_")}.o`;
 }
 
+/**
+ * @param {string} objectName
+ * @param {number} maxObjectLength
+ * @returns {string | null}
+ */
 function shortenedObjectName(objectName, maxObjectLength) {
   const start = objectName.length - maxObjectLength + OBJECT_HASH.length;
   if (start < 0 || start > objectName.length) return null;
@@ -661,10 +976,19 @@ function shortenedObjectName(objectName, maxObjectLength) {
   return `${OBJECT_HASH}${objectName.slice(slash)}`;
 }
 
+/**
+ * @param {string} objectDir
+ * @param {string} objectName
+ */
 function windowsObjectPath(objectDir, objectName) {
   return path.win32.join(objectDir, ...objectName.split("/"));
 }
 
+/**
+ * @param {string} root
+ * @param {string} abi
+ * @param {NativeFixture} fixture
+ */
 export function nativeObjectPaths(root, abi, fixture) {
   const checkout = normalizeWin(root);
   const cxxParts = [
@@ -681,11 +1005,17 @@ export function nativeObjectPaths(root, abi, fixture) {
   const source = winJoin(checkout, ...fixture.source);
   const objectName = cmakeObjectName(source);
   const plain = windowsObjectPath(objectDir, objectName);
-  const filename = fixture.source[fixture.source.length - 1];
+  const filename = /** @type {string} */ (
+    fixture.source[fixture.source.length - 1]
+  );
   const hashed = `${winJoin(objectDir, OBJECT_HASH, filename)}.o`;
   return { id: fixture.id, plain, hashed, objectDir, objectName };
 }
 
+/**
+ * @param {{ objectDir: string, objectName: string, plain: string }} paths
+ * @param {number} objectPathMax
+ */
 export function emittedNativeObject(paths, objectPathMax) {
   const dirLength = `${paths.objectDir.replaceAll("\\", "/")}/./`.length;
   if (dirLength + paths.objectName.length <= objectPathMax) return paths.plain;
@@ -698,6 +1028,12 @@ export function emittedNativeObject(paths, objectPathMax) {
   return windowsObjectPath(paths.objectDir, shortened);
 }
 
+/**
+ * @param {string} root
+ * @param {string} abi
+ * @param {number} objectPathMax
+ * @param {NativeFixture[]} [fixtures]
+ */
 export function nativeBuildReport(
   root,
   abi,
@@ -725,6 +1061,10 @@ export function nativeBuildReport(
   };
 }
 
+/**
+ * @param {string} checkout
+ * @returns {string[]}
+ */
 export function shortBuildRoots(checkout) {
   const root = path.win32.parse(normalizeWin(checkout)).root.replace(/\\$/, "");
   if (!/^[A-Za-z]:$/.test(root)) return [];
@@ -737,7 +1077,7 @@ export function shortBuildRoots(checkout) {
  *   abi: string,
  *   objectPathMax: number,
  *   candidates?: string[],
- *   fixtures?: typeof NATIVE_FIXTURES,
+ *   fixtures?: NativeFixture[],
  * }} input
  */
 export function fittingNativeRoots({
@@ -762,6 +1102,12 @@ export function fittingNativeRoots({
   );
 }
 
+/**
+ * @param {string} checkout
+ * @param {string[]} roots
+ * @param {(root: string) => string} inspect
+ * @returns {string | null}
+ */
 export function claimBuildRoot(checkout, roots, inspect) {
   const home = normalizeWin(checkout).toLowerCase();
   for (const root of roots) {
@@ -772,11 +1118,16 @@ export function claimBuildRoot(checkout, roots, inspect) {
   return null;
 }
 
+/**
+ * @param {NativeFixture[]} fixtures
+ * @param {Record<string, string[]>} filesByPackage
+ * @returns {NativeFixture[]}
+ */
 export function withDiskFilenames(fixtures, filesByPackage) {
   return fixtures.map((fixture) => {
     const files = filesByPackage[fixture.packageName] || [];
     let source = fixture.source;
-    let best = source[source.length - 1].length;
+    let best = /** @type {string} */ (source[source.length - 1]).length;
     for (const rel of files) {
       const parts = String(rel).split(/[\\/]/).filter(Boolean);
       const base = parts[parts.length - 1];

@@ -57,6 +57,10 @@ if (nested.status !== 0) throw new Error(nested.stderr || nested.stdout);
   return dir;
 }
 
+/**
+ * @param {{ files: Array<{ path: string, lines: { covered: number, total: number } }> }} report
+ * @param {string} name
+ */
 function fileNamed(report, name) {
   const match = report.files.find((file) => file.path === name);
   assert.ok(match, `${name} is missing from the coverage report`);

@@ -6,22 +6,89 @@ import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+/**
+ * @typedef {import("playwright").Page} Page
+ * @typedef {import("playwright").BrowserContext} BrowserContext
+ * @typedef {import("playwright").Locator} Locator
+ * @typedef {import("playwright").BrowserType} BrowserType
+ * @typedef {import("node:child_process").ChildProcess} ChildProcess
+ * @typedef {Parameters<Page["getByRole"]>[0]} AriaRole
+ * @typedef {Error & { fitnessVerify: boolean }} VerifyError
+ * @typedef {string | boolean} FlagValue
+ *
+ * @typedef {{
+ *   testid?: FlagValue,
+ *   role?: FlagValue,
+ *   name?: FlagValue,
+ *   contains?: FlagValue,
+ *   "within-text"?: FlagValue,
+ *   "in-button"?: FlagValue,
+ *   placeholder?: FlagValue,
+ *   value?: FlagValue,
+ *   expect?: FlagValue,
+ *   exact?: FlagValue,
+ *   text?: FlagValue,
+ *   path?: FlagValue,
+ *   min?: FlagValue,
+ *   file?: FlagValue,
+ * }} Flags
+ *
+ * @typedef {{
+ *   pid: number,
+ *   port: number,
+ *   url: string,
+ *   home: string,
+ *   profile: string,
+ *   log: string,
+ *   expoVersion: string,
+ *   git: string,
+ *   lastUrl: string,
+ * }} Session
+ *
+ * @typedef {{
+ *   action: string,
+ *   flags?: Flags,
+ * }} DriverMessage
+ *
+ * @typedef {{
+ *   ok?: unknown,
+ *   error?: unknown,
+ *   output?: unknown,
+ * }} RpcResponse
+ *
+ * @typedef {{ locator: Locator, key: string }} RoleCandidate
+ *
+ * @typedef {(page: Page, flags: Flags) => Promise<void>} BrowserAction
+ */
+
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../../..");
 const snapshotKey = "fitness-app.snapshot.v1";
-const readyMs = Number(process.env.FITNESS_VERIFY_READY_MS || 240000);
+const readyMs = Number(process.env["FITNESS_VERIFY_READY_MS"] || 240000);
 const actionMs = 15000;
 
+/**
+ * @param {string} message
+ * @returns {never}
+ */
 function fail(message) {
-  const error = new Error(message);
+  const error = /** @type {VerifyError} */ (new Error(message));
   error.fitnessVerify = true;
   throw error;
 }
 
+/**
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * @param {string} value
+ * @returns {string}
+ */
 function stripAnsi(value) {
   return value.replace(
     new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"),
@@ -29,14 +96,26 @@ function stripAnsi(value) {
   );
 }
 
+/**
+ * @param {string} file
+ * @returns {unknown}
+ */
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
+/**
+ * @param {string} file
+ * @param {unknown} value
+ */
 function writeJson(file, value) {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
+/**
+ * @param {string} home
+ * @returns {string}
+ */
 function assertScratch(home) {
   const resolved = path.resolve(home);
   const root = path.resolve("/tmp");
@@ -51,8 +130,11 @@ function assertScratch(home) {
   return resolved;
 }
 
+/**
+ * @returns {string}
+ */
 function requireHome() {
-  const home = process.env.FITNESS_VERIFY_HOME;
+  const home = process.env["FITNESS_VERIFY_HOME"];
   if (!home)
     fail(
       "Set FITNESS_VERIFY_HOME to a new directory under /tmp whose name starts with fitness-verify.",
@@ -60,16 +142,28 @@ function requireHome() {
   return assertScratch(home);
 }
 
+/**
+ * @param {string} home
+ * @returns {string}
+ */
 function sessionPath(home) {
   return path.join(home, "session.json");
 }
 
+/**
+ * @param {string} home
+ * @returns {Session}
+ */
 function readSession(home) {
   const file = sessionPath(home);
   if (!fs.existsSync(file)) fail(`No session at ${file}. Run launch first.`);
-  return readJson(file);
+  return /** @type {Session} */ (readJson(file));
 }
 
+/**
+ * @param {number | undefined} pid
+ * @returns {boolean}
+ */
 function alive(pid) {
   if (!pid || pid <= 1) return false;
   try {
@@ -80,12 +174,20 @@ function alive(pid) {
   }
 }
 
+/**
+ * @param {string} file
+ * @param {number} [lines]
+ * @returns {string}
+ */
 function tail(file, lines = 80) {
   if (!fs.existsSync(file)) return "";
   const text = stripAnsi(fs.readFileSync(file, "utf8"));
   return text.split("\n").slice(-lines).join("\n");
 }
 
+/**
+ * @returns {string}
+ */
 function gitSha() {
   try {
     return execFileSync("git", ["rev-parse", "HEAD"], {
@@ -97,15 +199,23 @@ function gitSha() {
   }
 }
 
+/**
+ * @returns {string}
+ */
 function expoVersion() {
   const file = path.join(repoRoot, "node_modules/expo/package.json");
   if (!fs.existsSync(file))
     fail("expo is not installed. From the repository root run npm ci.");
-  return readJson(file).version;
+  return /** @type {{ version: string }} */ (readJson(file)).version;
 }
 
+/**
+ * @param {number} rootPid
+ * @returns {Set<number>}
+ */
 function processTree(rootPid) {
   const result = spawnSync("ps", ["-eo", "pid=,ppid="], { encoding: "utf8" });
+  /** @type {Map<number, number[]>} */
   const children = new Map();
   if (result.status === 0) {
     for (const line of result.stdout.split("\n")) {
@@ -121,7 +231,7 @@ function processTree(rootPid) {
   const seen = new Set([rootPid]);
   const stack = [rootPid];
   while (stack.length > 0) {
-    const current = stack.pop();
+    const current = /** @type {number} */ (stack.pop());
     for (const child of children.get(current) ?? []) {
       if (seen.has(child)) continue;
       seen.add(child);
@@ -131,40 +241,63 @@ function processTree(rootPid) {
   return seen;
 }
 
+/**
+ * @param {number} port
+ * @returns {string}
+ */
 function listenSuffix(port) {
   return `:${port.toString(16).toUpperCase().padStart(4, "0")}`;
 }
 
+/**
+ * @param {number} port
+ * @returns {Set<string>}
+ */
 function listeningInodes(port) {
   const suffix = listenSuffix(port);
+  /** @type {Set<string>} */
   const inodes = new Set();
   for (const file of ["/proc/net/tcp", "/proc/net/tcp6"]) {
     if (!fs.existsSync(file)) continue;
     for (const line of fs.readFileSync(file, "utf8").split("\n").slice(1)) {
       const parts = line.trim().split(/\s+/);
+      const local = parts[1];
+      const inode = parts[9];
       if (
         parts.length < 10 ||
         parts[3] !== "0A" ||
-        !parts[1].endsWith(suffix)
+        local === undefined ||
+        inode === undefined ||
+        !local.endsWith(suffix)
       ) {
         continue;
       }
-      inodes.add(parts[9]);
+      inodes.add(inode);
     }
   }
   return inodes;
 }
 
+/**
+ * @param {string | number} pid
+ * @param {string} fd
+ * @returns {string | null}
+ */
 function socketInode(pid, fd) {
   try {
     const link = fs.readlinkSync(`/proc/${pid}/fd/${fd}`);
     const match = link.match(/^socket:\[(\d+)\]$/);
-    return match ? match[1] : null;
+    return match?.[1] ?? null;
   } catch {
     return null;
   }
 }
 
+/**
+ * @param {string | number} pid
+ * @param {Set<string>} inodes
+ * @returns {boolean}
+ */
 function processOwnsInode(pid, inodes) {
   let fds;
   try {
@@ -179,8 +312,13 @@ function processOwnsInode(pid, inodes) {
   return false;
 }
 
+/**
+ * @param {number} port
+ * @returns {Set<number>}
+ */
 function listeningPids(port) {
   const inodes = listeningInodes(port);
+  /** @type {Set<number>} */
   const pids = new Set();
   if (inodes.size === 0) return pids;
   for (const entry of fs.readdirSync("/proc")) {
@@ -190,7 +328,12 @@ function listeningPids(port) {
   return pids;
 }
 
+/**
+ * @param {string} needle
+ * @returns {number[]}
+ */
 function pidsWithArg(needle) {
+  /** @type {number[]} */
   const pids = [];
   for (const entry of fs.readdirSync("/proc")) {
     if (!/^\d+$/.test(entry)) continue;
@@ -205,6 +348,10 @@ function pidsWithArg(needle) {
   return pids;
 }
 
+/**
+ * @param {number} port
+ * @returns {Promise<boolean>}
+ */
 function portFree(port) {
   return new Promise((resolve) => {
     const server = net.createServer();
@@ -215,6 +362,9 @@ function portFree(port) {
   });
 }
 
+/**
+ * @param {number} pid
+ */
 function killPid(pid) {
   if (!alive(pid)) return;
   try {
@@ -228,6 +378,10 @@ function killPid(pid) {
   }
 }
 
+/**
+ * @param {number} pid
+ * @returns {Promise<void>}
+ */
 async function waitForExit(pid) {
   const start = Date.now();
   while (alive(pid) && Date.now() - start < 5000) await sleep(200);
@@ -243,9 +397,12 @@ async function waitForExit(pid) {
   }
 }
 
+/**
+ * @returns {string | undefined}
+ */
 function chromeExecutable() {
-  if (process.env.FITNESS_VERIFY_CHROME)
-    return process.env.FITNESS_VERIFY_CHROME;
+  if (process.env["FITNESS_VERIFY_CHROME"])
+    return process.env["FITNESS_VERIFY_CHROME"];
   for (const candidate of [
     "/usr/local/bin/google-chrome",
     "/usr/bin/google-chrome",
@@ -258,8 +415,12 @@ function chromeExecutable() {
   return undefined;
 }
 
+/**
+ * @param {string | undefined} executablePath
+ * @returns {NonNullable<Parameters<BrowserType["launchPersistentContext"]>[1]>}
+ */
 function contextOptions(executablePath) {
-  return {
+  return /** @type {NonNullable<Parameters<BrowserType["launchPersistentContext"]>[1]>} */ ({
     headless: true,
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
@@ -273,9 +434,12 @@ function contextOptions(executablePath) {
       "--no-first-run",
       "--no-default-browser-check",
     ],
-  };
+  });
 }
 
+/**
+ * @returns {Promise<typeof import("playwright")>}
+ */
 async function loadPlaywright() {
   try {
     return await import("playwright");
@@ -286,6 +450,11 @@ async function loadPlaywright() {
   }
 }
 
+/**
+ * @param {BrowserType} chromium
+ * @param {string} profile
+ * @returns {Promise<BrowserContext>}
+ */
 async function openContext(chromium, profile) {
   const chrome = chromeExecutable();
   try {
@@ -296,12 +465,17 @@ async function openContext(chromium, profile) {
   } catch (error) {
     if (!chrome) throw error;
     console.error(
-      `System Chrome at ${chrome} did not start (${error.message}). Trying Playwright Chromium.`,
+      `System Chrome at ${chrome} did not start (${/** @type {Error} */ (error).message}). Trying Playwright Chromium.`,
     );
     return chromium.launchPersistentContext(profile, contextOptions(undefined));
   }
 }
 
+/**
+ * @param {BrowserContext} context
+ * @param {Session} session
+ * @returns {Page | null}
+ */
 function pickPage(context, session) {
   return (
     context.pages().find((page) => page.url().startsWith(session.url)) ??
@@ -310,6 +484,10 @@ function pickPage(context, session) {
   );
 }
 
+/**
+ * @param {Page} page
+ * @returns {Promise<void>}
+ */
 async function waitForPaint(page) {
   await page.waitForFunction(
     () => {
@@ -330,6 +508,12 @@ async function waitForPaint(page) {
   );
 }
 
+/**
+ * @param {BrowserContext} context
+ * @param {Session} session
+ * @param {string} mode
+ * @returns {Promise<Page>}
+ */
 async function ensurePage(context, session, mode) {
   let page = pickPage(context, session);
   if (!page) page = await context.newPage();
@@ -345,6 +529,10 @@ async function ensurePage(context, session, mode) {
   return page;
 }
 
+/**
+ * @param {Page} page
+ * @returns {Promise<void>}
+ */
 async function dumpPage(page) {
   const text = await page
     .locator("body")
@@ -355,7 +543,11 @@ async function dumpPage(page) {
     .evaluateAll((elements) =>
       elements
         .map((element) =>
-          (element.getAttribute("aria-label") || element.innerText || "")
+          (
+            element.getAttribute("aria-label") ||
+            /** @type {HTMLElement} */ (element).innerText ||
+            ""
+          )
             .replace(/\s+/g, " ")
             .trim(),
         )
@@ -378,11 +570,18 @@ async function dumpPage(page) {
   console.error(text.slice(0, 1200));
 }
 
+/**
+ * @param {string[]} argv
+ * @returns {{ positional: string[], flags: Flags }}
+ */
 function parseArgs(argv) {
+  /** @type {string[]} */
   const positional = [];
+  /** @type {Record<string, FlagValue>} */
   const flags = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    if (arg === undefined) continue;
     if (!arg.startsWith("--")) {
       positional.push(arg);
       continue;
@@ -396,13 +595,17 @@ function parseArgs(argv) {
       index += 1;
     }
   }
-  return { positional, flags };
+  return { positional, flags: /** @type {Flags} */ (flags) };
 }
 
+/**
+ * @param {string} file
+ * @returns {string}
+ */
 function evidencePath(file) {
   const resolved = path.resolve(file);
-  const home = process.env.FITNESS_VERIFY_HOME
-    ? path.resolve(process.env.FITNESS_VERIFY_HOME)
+  const home = process.env["FITNESS_VERIFY_HOME"]
+    ? path.resolve(process.env["FITNESS_VERIFY_HOME"])
     : "";
   if (
     home &&
@@ -416,6 +619,27 @@ function evidencePath(file) {
   return resolved;
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function flagText(value) {
+  return /** @type {string} */ (value);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {AriaRole}
+ */
+function asRole(value) {
+  return /** @type {AriaRole} */ (value);
+}
+
+/**
+ * @param {Locator} locator
+ * @param {string} message
+ * @returns {Promise<Locator>}
+ */
 async function oneVisible(locator, message) {
   const visible = locator.filter({ visible: true });
   const visibleCount = await visible.count();
@@ -427,9 +651,14 @@ async function oneVisible(locator, message) {
   return visible;
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<Locator>}
+ */
 async function clickLocator(page, flags) {
   if (flags.testid) {
-    const locator = page.getByTestId(flags.testid);
+    const locator = page.getByTestId(flagText(flags.testid));
     try {
       return await oneVisible(
         locator,
@@ -440,17 +669,20 @@ async function clickLocator(page, flags) {
       throw error;
     }
   }
-  const role = flags.role || "button";
+  const role = asRole(flags.role || "button");
   const name = flags.name;
   if (!name || typeof name !== "string")
     fail("click requires --name or --testid.");
   const exact = !flags.contains;
   if (flags["within-text"]) {
-    return buttonWithinText(page, flags["within-text"], role, name);
+    return buttonWithinText(page, flagText(flags["within-text"]), role, name);
   }
   if (flags["in-button"]) {
     const anchor = await oneVisible(
-      page.getByRole("button", { name: flags["in-button"], exact: true }),
+      page.getByRole("button", {
+        name: flagText(flags["in-button"]),
+        exact: true,
+      }),
       `Expected one visible button named ${flags["in-button"]}`,
     ).catch(async (error) => {
       await dumpPage(page);
@@ -481,10 +713,18 @@ async function clickLocator(page, flags) {
   }
 }
 
+/**
+ * @param {Page} page
+ * @param {string} within
+ * @param {AriaRole} role
+ * @param {string} name
+ * @returns {Promise<Locator>}
+ */
 async function buttonWithinText(page, within, role, name) {
   const texts = page.getByText(within, { exact: false });
   const count = await texts.count();
   let bestLength = Infinity;
+  /** @type {RoleCandidate[]} */
   const candidates = [];
   for (let index = 0; index < count; index += 1) {
     const text = texts.nth(index);
@@ -515,12 +755,17 @@ async function buttonWithinText(page, within, role, name) {
       `within-text ${within} matched ${candidates.length} ${role} controls named ${name}.`,
     );
   }
-  return candidates[0].locator;
+  return /** @type {RoleCandidate} */ (candidates[0]).locator;
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<Locator>}
+ */
 async function fieldLocator(page, flags) {
   if (flags.testid) {
-    const locator = page.getByTestId(flags.testid);
+    const locator = page.getByTestId(flagText(flags.testid));
     try {
       return await oneVisible(
         locator,
@@ -546,6 +791,12 @@ async function fieldLocator(page, flags) {
   fail("fill and value require --testid or --placeholder.");
 }
 
+/**
+ * @param {Page} page
+ * @param {string} text
+ * @param {boolean} exact
+ * @returns {Promise<boolean>}
+ */
 async function textVisible(page, text, exact) {
   const locator = page.getByText(text, { exact });
   const count = await locator.count();
@@ -561,6 +812,13 @@ async function textVisible(page, text, exact) {
   return false;
 }
 
+/**
+ * @param {Page} page
+ * @param {string} text
+ * @param {boolean} exact
+ * @param {boolean} visible
+ * @returns {Promise<void>}
+ */
 async function textState(page, text, exact, visible) {
   const start = Date.now();
   while (Date.now() - start < actionMs) {
@@ -571,8 +829,14 @@ async function textState(page, text, exact, visible) {
   fail(visible ? `Text not visible: ${text}` : `Text still visible: ${text}`);
 }
 
+/**
+ * @param {Page} page
+ * @param {string} expectText
+ * @returns {Promise<string | null>}
+ */
 async function readSnapshot(page, expectText) {
   const start = Date.now();
+  /** @type {string | null} */
   let raw = null;
   while (Date.now() - start < 10000) {
     raw = await page.evaluate(
@@ -586,24 +850,38 @@ async function readSnapshot(page, expectText) {
   return raw;
 }
 
+/**
+ * @param {string} home
+ * @returns {number}
+ */
 function driverPid(home) {
   const file = path.join(home, "driver.pid");
   if (!fs.existsSync(file)) return 0;
   return Number(fs.readFileSync(file, "utf8"));
 }
 
+/**
+ * @param {string} home
+ * @param {DriverMessage | { action: string }} message
+ * @param {number} [timeoutMs]
+ * @returns {Promise<RpcResponse>}
+ */
 function rpc(home, message, timeoutMs = readyMs) {
   const socketPath = path.join(home, "driver.sock");
   return new Promise((resolve, reject) => {
     const socket = net.connect(socketPath);
     let data = "";
     let settled = false;
+    /**
+     * @param {unknown} error
+     * @param {unknown} [value]
+     */
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       if (error) reject(error);
-      else resolve(value);
+      else resolve(/** @type {RpcResponse} */ (value));
     };
     const timer = setTimeout(() => {
       socket.destroy();
@@ -624,6 +902,9 @@ function rpc(home, message, timeoutMs = readyMs) {
   });
 }
 
+/**
+ * @param {string} home
+ */
 function startDriver(home) {
   const logFd = fs.openSync(path.join(home, "driver.log"), "a");
   const child = spawn(
@@ -641,6 +922,10 @@ function startDriver(home) {
   fs.writeFileSync(path.join(home, "driver.pid"), String(child.pid));
 }
 
+/**
+ * @param {string} home
+ * @returns {Promise<void>}
+ */
 async function waitForDriver(home) {
   const started = Date.now();
   while (Date.now() - started < readyMs) {
@@ -661,6 +946,10 @@ async function waitForDriver(home) {
   );
 }
 
+/**
+ * @param {string} home
+ * @returns {Promise<void>}
+ */
 async function ensureDriver(home) {
   if (alive(driverPid(home))) {
     try {
@@ -676,7 +965,12 @@ async function ensureDriver(home) {
   await waitForDriver(home);
 }
 
+/**
+ * @param {() => Promise<void>} fn
+ * @returns {Promise<{ ok: true, output: string } | { ok: false, error: string }>}
+ */
 async function capture(fn) {
+  /** @type {string[]} */
   const lines = [];
   const originalLog = console.log;
   const originalError = console.error;
@@ -694,6 +988,9 @@ async function capture(fn) {
   }
 }
 
+/**
+ * @returns {Promise<void>}
+ */
 async function runDriver() {
   const home = requireHome();
   const session = readSession(home);
@@ -715,7 +1012,9 @@ async function runDriver() {
     socket.on("end", () => {
       chain = chain.then(async () => {
         const response = await capture(async () => {
-          const message = JSON.parse(data || "{}");
+          const message = /** @type {DriverMessage} */ (
+            JSON.parse(data || "{}")
+          );
           if (message.action === "ping") {
             console.log("pong");
             return;
@@ -751,7 +1050,9 @@ async function runDriver() {
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(socketPath, resolve);
+    server.listen(socketPath, () => {
+      resolve(undefined);
+    });
   });
   const shutdown = () => {
     server.close();
@@ -761,8 +1062,11 @@ async function runDriver() {
   process.on("SIGINT", shutdown);
 }
 
+/**
+ * @returns {number}
+ */
 function requireLaunchPort() {
-  const portText = process.env.FITNESS_VERIFY_PORT;
+  const portText = process.env["FITNESS_VERIFY_PORT"];
   const port = Number(portText);
   if (!portText || !Number.isInteger(port) || port < 1024 || port > 65535) {
     fail("Set FITNESS_VERIFY_PORT to an integer from 1024 through 65535.");
@@ -770,6 +1074,9 @@ function requireLaunchPort() {
   return port;
 }
 
+/**
+ * @param {string} home
+ */
 function refuseBusyHome(home) {
   if (
     fs.existsSync(sessionPath(home)) ||
@@ -781,6 +1088,11 @@ function refuseBusyHome(home) {
   }
 }
 
+/**
+ * @param {number} port
+ * @param {string} logPath
+ * @returns {ChildProcess}
+ */
 function spawnExpo(port, logPath) {
   const logFd = fs.openSync(logPath, "a");
   const child = spawn(
@@ -811,6 +1123,11 @@ function spawnExpo(port, logPath) {
   return child;
 }
 
+/**
+ * @param {ChildProcess} child
+ * @param {string} logPath
+ * @returns {Promise<string>}
+ */
 async function waitForExpoUrl(child, logPath) {
   const start = Date.now();
   while (Date.now() - start < readyMs) {
@@ -819,12 +1136,15 @@ async function waitForExpoUrl(child, logPath) {
     }
     const text = stripAnsi(fs.readFileSync(logPath, "utf8"));
     const match = text.match(/Waiting on\s+(https?:\/\/\S+)/);
-    if (match) return match[1].replace(/[)\].,]+$/, "");
+    if (match) return flagText(match[1]).replace(/[)\].,]+$/, "");
     await sleep(400);
   }
   fail(`Timed out waiting for Expo.\n${tail(logPath)}`);
 }
 
+/**
+ * @returns {Promise<void>}
+ */
 async function commandLaunch() {
   const home = requireHome();
   const port = requireLaunchPort();
@@ -864,6 +1184,9 @@ async function commandLaunch() {
   await commandDoctor();
 }
 
+/**
+ * @returns {string}
+ */
 function installedExpoVersion() {
   try {
     return expoVersion();
@@ -872,6 +1195,10 @@ function installedExpoVersion() {
   }
 }
 
+/**
+ * @param {string} url
+ * @returns {Promise<string>}
+ */
 async function doctorHttp(url) {
   try {
     const response = await fetch(url);
@@ -881,6 +1208,12 @@ async function doctorHttp(url) {
   }
 }
 
+/**
+ * @param {string} home
+ * @param {boolean} processUp
+ * @param {string} httpStatus
+ * @returns {Promise<boolean>}
+ */
 async function doctorAppReady(home, processUp, httpStatus) {
   if (!processUp || httpStatus !== "200") return false;
   try {
@@ -894,17 +1227,30 @@ async function doctorAppReady(home, processUp, httpStatus) {
   }
 }
 
+/**
+ * @param {Session} session
+ * @param {boolean} processUp
+ * @returns {boolean}
+ */
 function doctorPortOwned(session, processUp) {
   const listeners = processUp ? listeningPids(session.port) : new Set();
   const tree = processUp ? processTree(session.pid) : new Set();
   return [...listeners].some((pid) => tree.has(pid));
 }
 
+/**
+ * @returns {Promise<void>}
+ */
 async function commandDoctor() {
   const home = requireHome();
   const session = readSession(home);
+  /** @type {string[]} */
   const lines = [];
   let ok = true;
+  /**
+   * @param {string} name
+   * @param {unknown} value
+   */
   function mark(name, value) {
     if (value === false || value === "missing") ok = false;
     lines.push(`${name}=${value}`);
@@ -936,12 +1282,17 @@ async function commandDoctor() {
   if (!ok) process.exit(1);
 }
 
+/**
+ * @param {string} home
+ * @returns {Promise<void>}
+ */
 async function stopHome(home) {
+  /** @type {number[]} */
   const pids = [];
   const sessionFile = sessionPath(home);
   if (fs.existsSync(sessionFile)) {
     try {
-      pids.push(readJson(sessionFile).pid);
+      pids.push(/** @type {Session} */ (readJson(sessionFile)).pid);
     } catch {
       pids.push(0);
     }
@@ -956,25 +1307,42 @@ async function stopHome(home) {
   for (const pid of pids) await waitForExit(pid);
 }
 
+/**
+ * @returns {Promise<void>}
+ */
 async function commandCleanup() {
   const home = requireHome();
-  const evidence = process.env.FITNESS_VERIFY_EVIDENCE || "";
+  const evidence = process.env["FITNESS_VERIFY_EVIDENCE"] || "";
   await stopHome(home);
   fs.rmSync(home, { recursive: true, force: true });
   console.log(`removed=${home}`);
   if (evidence) console.log(`evidenceKept=${path.resolve(evidence)}`);
 }
 
+/**
+ * @param {Page} page
+ * @returns {Promise<void>}
+ */
 async function browserOpen(page) {
   console.log(`url=${page.url()}`);
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserClick(page, flags) {
   const locator = await clickLocator(page, flags);
   await locator.click();
   console.log("clicked");
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserFill(page, flags) {
   if (typeof flags.value !== "string") fail("fill requires --value.");
   const locator = await fieldLocator(page, flags);
@@ -982,6 +1350,11 @@ async function browserFill(page, flags) {
   console.log("filled");
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserValue(page, flags) {
   const locator = await fieldLocator(page, flags);
   const value = await locator.inputValue();
@@ -991,6 +1364,11 @@ async function browserValue(page, flags) {
   }
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserSelected(page, flags) {
   const locator = await clickLocator(page, flags);
   const selected = await locator.getAttribute("aria-selected");
@@ -1003,22 +1381,41 @@ async function browserSelected(page, flags) {
   }
 }
 
+/**
+ * @param {Page} page
+ * @param {string} action
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserText(page, action, flags) {
   if (typeof flags.text !== "string") fail(`${action} requires --text.`);
   await textState(page, flags.text, Boolean(flags.exact), action === "see");
   console.log(`${action}=${flags.text}`);
 }
 
+/**
+ * @param {Page} page
+ * @returns {Promise<void>}
+ */
 async function browserReload(page) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForPaint(page);
   console.log(`url=${page.url()}`);
 }
 
+/**
+ * @param {Page} page
+ * @returns {Promise<void>}
+ */
 async function browserUrl(page) {
   console.log(page.url());
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserSnapshot(page, flags) {
   if (typeof flags.path !== "string") fail("snapshot requires --path.");
   const target = evidencePath(flags.path);
@@ -1026,11 +1423,22 @@ async function browserSnapshot(page, flags) {
   const snapshot =
     typeof body.ariaSnapshot === "function"
       ? await body.ariaSnapshot()
-      : JSON.stringify(await page.accessibility.snapshot(), null, 2);
+      : JSON.stringify(
+          await /** @type {{ accessibility: { snapshot: () => Promise<unknown> } }} */ (
+            /** @type {unknown} */ (page)
+          ).accessibility.snapshot(),
+          null,
+          2,
+        );
   fs.writeFileSync(target, snapshot);
   console.log(`wrote=${target}`);
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserScreenshot(page, flags) {
   if (typeof flags.path !== "string") fail("screenshot requires --path.");
   const target = evidencePath(flags.path);
@@ -1038,6 +1446,11 @@ async function browserScreenshot(page, flags) {
   console.log(`wrote=${target}`);
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserClearance(page, flags) {
   const min = Number(flags.min);
   if (!Number.isFinite(min)) fail("clearance requires --min.");
@@ -1055,16 +1468,24 @@ async function browserClearance(page, flags) {
   }
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserPick(page, flags) {
   if (typeof flags.name !== "string") fail("pick requires --name.");
   if (typeof flags.file !== "string") fail("pick requires --file.");
   const file = path.resolve(flags.file);
   if (!fs.existsSync(file)) fail(`No file at ${file}.`);
-  const locator = await clickLocator(page, {
-    role: flags.role || "button",
-    name: flags.name,
-    contains: flags.contains,
-  });
+  const locator = await clickLocator(
+    page,
+    /** @type {Flags} */ ({
+      role: flags.role || "button",
+      name: flags.name,
+      contains: flags.contains,
+    }),
+  );
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser", { timeout: actionMs }),
     locator.click(),
@@ -1073,6 +1494,7 @@ async function browserPick(page, flags) {
   console.log(`picked=${file}`);
 }
 
+/** @type {Record<string, BrowserAction>} */
 const browserActions = {
   open: (page) => browserOpen(page),
   click: (page, flags) => browserClick(page, flags),
@@ -1089,6 +1511,12 @@ const browserActions = {
   pick: (page, flags) => browserPick(page, flags),
 };
 
+/**
+ * @param {Page} page
+ * @param {string} action
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function runBrowserAction(page, action, flags) {
   try {
     const handler = browserActions[action];
@@ -1102,6 +1530,11 @@ async function runBrowserAction(page, action, flags) {
   }
 }
 
+/**
+ * @param {Page} page
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function printStorage(page, flags) {
   const expectText = typeof flags.expect === "string" ? flags.expect : "";
   const raw = await readSnapshot(page, expectText);
@@ -1116,6 +1549,10 @@ async function printStorage(page, flags) {
     fail(`Snapshot did not contain ${expectText}.`);
 }
 
+/**
+ * @param {DriverMessage} message
+ * @returns {Promise<void>}
+ */
 async function driverCall(message) {
   const home = requireHome();
   const session = readSession(home);
@@ -1125,14 +1562,23 @@ async function driverCall(message) {
     );
   await ensureDriver(home);
   const response = await rpc(home, message);
-  if (!response.ok) fail(response.error || "browser driver failed");
+  if (!response.ok) fail(flagText(response.error || "browser driver failed"));
   if (response.output) console.log(response.output);
 }
 
+/**
+ * @param {string} action
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function browserCommand(action, flags) {
   await driverCall({ action, flags });
 }
 
+/**
+ * @param {Flags} flags
+ * @returns {Promise<void>}
+ */
 async function commandStorage(flags) {
   await driverCall({ action: "storage", flags });
 }
@@ -1154,7 +1600,10 @@ try {
     );
   }
 } catch (error) {
-  if (error instanceof Error && error.fitnessVerify)
+  if (
+    error instanceof Error &&
+    /** @type {VerifyError} */ (error).fitnessVerify
+  )
     console.error(error.message);
   else
     console.error(

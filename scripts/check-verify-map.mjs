@@ -14,13 +14,13 @@ const featuresDir = path.join(
   ".cursor/skills/verify-fitness-app/features",
 );
 const evidenceRoot =
-  process.env.FITNESS_VERIFY_EVIDENCE || "/tmp/fitness-verify-map-evidence";
+  process.env["FITNESS_VERIFY_EVIDENCE"] || "/tmp/fitness-verify-map-evidence";
 const fixture = path.join(
   repoRoot,
   ".cursor/skills/verify-fitness-app/scripts/fixtures/rp-fitness-backup.zip",
 );
 
-const FEATURES = [
+const FEATURES = /** @type {const} */ ([
   "manual-schedule",
   "log-set",
   "movement-library",
@@ -28,11 +28,12 @@ const FEATURES = [
   "saved-plans",
   "six-day-sheet",
   "rp-import",
-];
+]);
 const outcomePath =
-  process.env.FITNESS_VERIFY_MAP_OUTCOME ||
+  process.env["FITNESS_VERIFY_MAP_OUTCOME"] ||
   "/tmp/fitness-verify-map-outcome.json";
 
+/** @param {string} message */
 function fail(message) {
   throw new Error(message);
 }
@@ -55,6 +56,10 @@ function assertFeatureFiles() {
   }
 }
 
+/**
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} env
+ */
 function runVerify(args, env) {
   const result = spawnSync(process.execPath, [verifyScript, ...args], {
     cwd: repoRoot,
@@ -67,22 +72,43 @@ function runVerify(args, env) {
   }
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string[]} flags
+ */
 function click(env, flags) {
   runVerify(["browser", "click", ...flags], env);
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} text
+ */
 function see(env, text) {
   runVerify(["browser", "see", "--text", text], env);
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} text
+ */
 function absent(env, text) {
   runVerify(["browser", "absent", "--text", text], env);
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string[]} flags
+ */
 function fill(env, flags) {
   runVerify(["browser", "fill", ...flags], env);
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} feature
+ * @param {string} name
+ */
 function proof(env, feature, name) {
   const dir = path.join(evidenceRoot, feature);
   fs.mkdirSync(dir, { recursive: true });
@@ -102,6 +128,10 @@ function proof(env, feature, name) {
   );
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string[]} days
+ */
 function adoptPullPlan(env, days) {
   click(env, ["--role", "button", "--name", "排課表"]);
   see(env, "每週幾天");
@@ -126,6 +156,10 @@ function adoptPullPlan(env, days) {
   see(env, "調整課表");
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} name
+ */
 function saveNamedPlan(env, name) {
   click(env, ["--role", "button", "--name", "排課表"]);
   see(env, "每週幾天");
@@ -147,6 +181,7 @@ function saveNamedPlan(env, name) {
   see(env, "調整課表");
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 function driveManualSchedule(env) {
   click(env, ["--role", "button", "--name", "排課表"]);
   see(env, "每週幾天");
@@ -191,6 +226,7 @@ function driveManualSchedule(env) {
   absent(env, "胸 · 水平推");
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 function driveLogSet(env) {
   adoptPullPlan(env, ["full_a"]);
   click(env, ["--testid", "day-link-full_a"]);
@@ -227,6 +263,7 @@ function driveLogSet(env) {
   see(env, "選動作");
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 function driveLogPeak(env) {
   adoptPullPlan(env, ["full_a", "full_b"]);
   click(env, ["--testid", "day-link-full_a"]);
@@ -277,6 +314,7 @@ function driveLogPeak(env) {
   see(env, "尚無紀錄");
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 function driveMovementLibrary(env) {
   click(env, ["--role", "button", "--name", "動作庫"]);
   see(env, "動作庫");
@@ -317,6 +355,7 @@ function driveMovementLibrary(env) {
   runVerify(["storage", "--expect", "驗證備註"], env);
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 function driveGyms(env) {
   click(env, ["--role", "button", "--name", "健身房"]);
   see(env, "健身房");
@@ -376,6 +415,7 @@ function driveGyms(env) {
   absent(env, "東區");
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 function driveSavedPlans(env) {
   click(env, ["--role", "button", "--name", "已存課表"]);
   see(env, "已存課表");
@@ -401,6 +441,7 @@ function driveSavedPlans(env) {
   absent(env, "比賽週");
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 function driveSixDay(env) {
   click(env, ["--testid", "load-six-day"]);
   see(env, "自己排");
@@ -421,6 +462,7 @@ function driveSixDay(env) {
   proof(env, "six-day-sheet", "home");
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 function driveRpImport(env) {
   click(env, ["--role", "button", "--name", "讀入 RP 備份"]);
   see(env, "讀入 RP 備份");
@@ -441,6 +483,11 @@ const DRIVES = {
   "rp-import": driveRpImport,
 };
 
+/**
+ * @param {string} feature
+ * @param {number} index
+ * @returns {NodeJS.ProcessEnv}
+ */
 function featureEnv(feature, index) {
   return {
     ...process.env,
@@ -450,6 +497,10 @@ function featureEnv(feature, index) {
   };
 }
 
+/**
+ * @param {(typeof FEATURES)[number]} feature
+ * @param {number} index
+ */
 function runFeature(feature, index) {
   const env = featureEnv(feature, index);
   runVerify(["cleanup"], env);
@@ -480,6 +531,7 @@ function currentHead() {
   }).trim();
 }
 
+/** @param {number} completed */
 function writeOutcome(completed) {
   const report = {
     head: currentHead(),

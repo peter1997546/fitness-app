@@ -19,6 +19,11 @@ const lintRoots = [
   ".cursor/skills/verify-training-save/scripts/",
 ];
 
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @param {string} cwd
+ */
 function run(command, args, cwd) {
   return spawnSync(command, args, { cwd, encoding: "utf8" });
 }
@@ -34,15 +39,19 @@ test("lint scans src, scripts, plugins, the eslint config, and both verify drive
   const result = run(eslint, ["-f", "json", ...lintArgs()], repoRoot);
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
   const report = JSON.parse(result.stdout);
-  const files = report.map((entry) =>
-    entry.filePath
-      .slice(repoRoot.length + 1)
-      .split("\\")
-      .join("/"),
+  const files = report.map(
+    /** @param {{ filePath: string }} entry */ (entry) =>
+      entry.filePath
+        .slice(repoRoot.length + 1)
+        .split("\\")
+        .join("/"),
   );
   for (const root of lintRoots) {
     assert.equal(
-      files.some((file) => file === root || file.startsWith(root)),
+      files.some(
+        /** @param {string} file */ (file) =>
+          file === root || file.startsWith(root),
+      ),
       true,
       root,
     );

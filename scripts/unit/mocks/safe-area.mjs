@@ -10,10 +10,12 @@ export function useSafeAreaInsets() {
   );
 }
 
+/** @param {{ children?: import("react").ReactNode }} props */
 export function SafeAreaView(props) {
   return createElement("SafeAreaView", props, props.children);
 }
 
+/** @param {{ children?: import("react").ReactNode }} props */
 export function SafeAreaProvider(props) {
   return createElement("SafeAreaProvider", props, props.children);
 }

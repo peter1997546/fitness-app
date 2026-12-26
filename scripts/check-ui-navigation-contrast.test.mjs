@@ -10,14 +10,19 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("the Android theme does not enforce navigation bar contrast", () => {
   const app = JSON.parse(readFileSync(join(repoRoot, "app.json"), "utf8"));
-  const plugins = app.expo.plugins.map((plugin) =>
-    Array.isArray(plugin) ? plugin[0] : plugin,
+  const plugins = app.expo.plugins.map(
+    (/** @type {string | [string, ...unknown[]]} */ plugin) =>
+      Array.isArray(plugin) ? plugin[0] : plugin,
   );
   assert.ok(plugins.includes("./plugins/with-navigation-contrast.js"));
 
-  const { disableNavigationBarContrast } = require(
-    join(repoRoot, "plugins/with-navigation-contrast.js"),
-  );
+  const { disableNavigationBarContrast } =
+    /** @type {{
+     *   disableNavigationBarContrast: (
+     *     styles: import("@expo/config-plugins").AndroidConfig.Resources.ResourceXML,
+     *   ) => import("@expo/config-plugins").AndroidConfig.Resources.ResourceXML,
+     * }} */ (require(join(repoRoot, "plugins/with-navigation-contrast.js")));
+  /** @type {import("@expo/config-plugins").AndroidConfig.Resources.ResourceXML} */
   const styles = {
     resources: {
       style: [
@@ -37,15 +42,21 @@ test("the Android theme does not enforce navigation bar contrast", () => {
     },
   };
   const next = disableNavigationBarContrast(styles);
-  const items = next.resources.style.find(
-    (style) => style.$.name === "AppTheme",
-  ).item;
+  const items =
+    next.resources.style?.find(
+      (/** @type {{ $: { name: string } }} */ style) =>
+        style.$.name === "AppTheme",
+    )?.item ?? [];
   const contrast = items.find(
-    (item) => item.$.name === "android:enforceNavigationBarContrast",
+    (/** @type {{ $: { name: string }, _: string }} */ item) =>
+      item.$.name === "android:enforceNavigationBarContrast",
   );
-  assert.equal(contrast._, "false");
+  assert.equal(contrast?._, "false");
   assert.equal(
-    items.find((item) => item.$.name === "android:editTextBackground")._,
+    items.find(
+      (/** @type {{ $: { name: string }, _: string }} */ item) =>
+        item.$.name === "android:editTextBackground",
+    )?._,
     "@drawable/rn_edit_text_material",
   );
 });

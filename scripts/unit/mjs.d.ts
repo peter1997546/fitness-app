@@ -1,4 +1,16 @@
+export {};
+
 declare global {
+  var __routeParams: Record<string, string | string[] | undefined> | undefined;
+  var __canGoBack: boolean | undefined;
+  var __colorScheme: "light" | "dark" | undefined;
+  var __platformOS: string | undefined;
+  var __safeAreaInsets:
+    { top: number; right: number; bottom: number; left: number } | undefined;
+  var __imageSize: { width: number; height: number } | "fail" | undefined;
+  var __documentPicker: (() => unknown) | undefined;
+  var __imagePicker: (() => unknown) | undefined;
+  var __imagePermission: (() => unknown) | undefined;
   var __asyncStorageFail: "get" | "set" | null | undefined;
 }
 
