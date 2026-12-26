@@ -103,8 +103,10 @@
       "source": "Current count of visible controls with an empty accessible name."
     },
     "taskOutcome": {
-      "direction": "skip",
-      "source": "Task completion stays unmeasured until a trial exists."
+      "direction": "higher",
+      "bound": 1,
+      "maxDrop": 0,
+      "source": "completed / attempted from the 7 verify-fitness-app features. 7/7 is 1."
     }
   }
 }

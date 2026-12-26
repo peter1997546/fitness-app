@@ -7,6 +7,11 @@ import {
   loadProgram,
   type CategoryId,
 } from "../../../../src/domain/program.ts";
+import type { ManualBoard } from "../../../../src/domain/placement.ts";
+import {
+  parseRpManifest,
+  type RpManifest,
+} from "../../../../src/domain/rp-import.ts";
 import {
   findVisit,
   resetPeak as resetPeakInState,
@@ -142,6 +147,8 @@ type TrainingApi = {
     blockId: string;
   }) => void;
   addGym: (input: { name: string }) => { ok: boolean; reason?: string };
+  importRp: (manifest: RpManifest) => unknown;
+  setDraft: (draft: ManualBoard | null) => void;
   save: () => Promise<void>;
 };
 
@@ -431,6 +438,15 @@ function Probe() {
   return null;
 }
 
+function resetSimFromRefs() {
+  const current = refs();
+  sim = emptySim();
+  sim.savedRef = current.savedRef.current;
+  sim.savedStateId = current.savedStateRef.current
+    ? idOf(current.savedStateRef.current)
+    : 0;
+}
+
 async function mountAndLoad() {
   resetRenderer();
   resetStorage();
@@ -449,13 +465,27 @@ async function mountAndLoad() {
   if (seal !== "[]") throw new HarnessError("initial state has visits");
   sealOnDisk = true;
   failsSinceSeal = 0;
-  const current = refs();
-  sim = emptySim();
-  sim.savedRef = current.savedRef.current;
-  sim.savedStateId = current.savedStateRef.current
-    ? idOf(current.savedStateRef.current)
-    : 0;
+  resetSimFromRefs();
   assertSimMatches();
+}
+
+async function remountFromDisk() {
+  const kept = diskText();
+  resetRenderer();
+  abandonInflight();
+  takeOverlap();
+  takeChainWrites();
+  approved = new Set();
+  latest = null;
+  rerender(root);
+  await flush();
+  refs();
+  if (diskText() !== kept) fail("loadTraining changed the stored snapshot");
+  initialText = refs().savedRef.current;
+  seal = slotSeal(memory());
+  sealOnDisk = true;
+  failsSinceSeal = 0;
+  resetSimFromRefs();
 }
 
 function loadedApi(): TrainingApi {
@@ -876,6 +906,277 @@ async function explore(
   }
 }
 
+async function drainWrites() {
+  for (let turn = 0; turn < 8; turn += 1) {
+    if (!inflightWrite()) return;
+    await settle(true);
+  }
+  throw new HarnessError("write chain stayed busy");
+}
+
+async function bootAdopted() {
+  await mountAndLoad();
+  await applyCommitSaved("adoptPlan", () => {
+    loadedApi().adoptPlan(plan);
+  });
+  if (!inflightWrite()) fail("adoptPlan did not call saveTraining");
+  await settle(true);
+  if (!latest?.clean)
+    fail("adoptPlan left the screen dirty after saveTraining resolved");
+}
+
+function otherDay() {
+  const day = plan.week.days.find((item) => item.label !== "上肢 A");
+  if (!day) throw new HarnessError("example plan has no second day");
+  return day;
+}
+
+function diskHasUnsavedUpperEdit() {
+  const disk = diskText();
+  if (disk === null) return false;
+  return disk.includes('"weight":"40"') || disk.includes('"weight":"60"');
+}
+
+async function openDay(dayId: string, now: string) {
+  await applyCommitOnly("open", () => {
+    const result = loadedApi().openVisit({
+      dayId,
+      today: TODAY,
+      now,
+    });
+    if (!result.ok)
+      throw new HarnessError(`openVisit ${result.reason ?? "failed"}`);
+  });
+}
+
+async function gapSecondDay() {
+  currentTrace = [];
+  await bootAdopted();
+  await applyOpen();
+  await applyChoose();
+  await applyEdit("edit40");
+  await openDay(otherDay().id, NOW);
+  await applyCommitSaved("addGym", () => {
+    const result = loadedApi().addGym({ name: "北館" });
+    if (!result.ok)
+      throw new HarnessError(`addGym ${result.reason ?? "failed"}`);
+  });
+  await drainWrites();
+  if (diskHasUnsavedUpperEdit())
+    fail("a second day let an unsaved visit reach disk");
+  if (memory().visits.length < 2) fail("second day did not open a visit");
+}
+
+async function gapSecondGym() {
+  currentTrace = [];
+  await bootAdopted();
+  await applyOpen();
+  await applyChoose();
+  await applyEdit("edit40");
+  await applyGym();
+  await applyCommitSaved("addGym", () => {
+    const result = loadedApi().addGym({ name: "南館" });
+    if (!result.ok)
+      throw new HarnessError(`addGym ${result.reason ?? "failed"}`);
+  });
+  await drainWrites();
+  if (diskHasUnsavedUpperEdit())
+    fail("a second gym let an unsaved visit reach disk");
+  if (memory().gyms.length !== 2) fail("second gym was not added");
+}
+
+async function gapThirdSave() {
+  currentTrace = [];
+  await bootAdopted();
+  await applyOpen();
+  await applyChoose();
+  await applyEdit("edit40");
+  await applySave();
+  await drainWrites();
+  await applyEdit("edit60");
+  await applySave();
+  await drainWrites();
+  await applyCommitOnly("edit40", () => {
+    const state = memory();
+    const visit = visitOf(state);
+    const log = pullLog(state);
+    if (!visit || !log) throw new HarnessError("third save edit");
+    loadedApi().editSet({
+      visitId: visit.id,
+      blockId: log.blockId,
+      index: 0,
+      weight: "50",
+      reps: "6",
+    });
+  });
+  await applySave();
+  await drainWrites();
+  const disk = diskText();
+  if (disk === null || !disk.includes('"weight":"50"'))
+    fail("the third save did not store the sealed slots");
+}
+
+async function gapSetDraft() {
+  currentTrace = [];
+  await bootAdopted();
+  await applyOpen();
+  await applyChoose();
+  await applyEdit("edit40");
+  const draft: ManualBoard = {
+    dayCount: plan.week.dayCount,
+    days: plan.week.days,
+  };
+  await applyCommitSaved("setDraft", () => {
+    loadedApi().setDraft(draft);
+  });
+  await drainWrites();
+  if (diskHasUnsavedUpperEdit())
+    fail("setDraft wrote visit slots that save() has not sealed");
+  if (memory().draft === null) fail("setDraft did not keep the draft");
+}
+
+function rpManifest(): RpManifest {
+  const parsed = parseRpManifest({
+    format: 1,
+    exercises: [
+      {
+        id: "press",
+        name: "自訂平推",
+        tags: [{ muscleId: "chest", categoryId: "horizontal_press" }],
+        credits: [],
+        photos: [],
+      },
+    ],
+    gyms: [],
+    logs: [
+      {
+        rowId: 9,
+        exerciseId: "press",
+        recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+        sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
+      },
+    ],
+  });
+  if (!parsed) throw new HarnessError("rp manifest");
+  return parsed;
+}
+
+async function applyImportRp() {
+  const beforePending = refs().pendingRef.current;
+  const result = loadedApi().importRp(rpManifest());
+  if (!result) fail("importRp returned null");
+  observeWrite(beforePending);
+  const pending = refs().pendingRef.current;
+  if (!pending) fail("importRp cleared pendingRef");
+  if (slotSeal(pending).includes('"weight":"40"'))
+    fail("importRp handed writeDisk visit slots that save() has not sealed");
+  if (!pending.visits.some((visit) => visit.rpLogId === "9"))
+    fail("storedVisits dropped the new visit that carries rpLogId");
+  seal = slotSeal(pending);
+  sealOnDisk = false;
+  failsSinceSeal = 0;
+  await flush();
+  assertInflightApproved();
+  assertSimMatches();
+  assertIdle();
+}
+
+async function gapImportRp() {
+  currentTrace = [];
+  await bootAdopted();
+  await applyOpen();
+  await applyChoose();
+  await applyEdit("edit40");
+  await applyImportRp();
+  await drainWrites();
+  const disk = diskText();
+  if (disk === null) fail("importRp wrote nothing");
+  if (diskHasUnsavedUpperEdit())
+    fail("importRp wrote visit slots that save() has not sealed");
+  if (!disk.includes('"rpLogId":"9"'))
+    fail("importRp did not store the visit that carries rpLogId");
+}
+
+async function gapSessionResume() {
+  currentTrace = [];
+  await bootAdopted();
+  await applyOpen();
+  await applyChoose();
+  await applyEdit("edit40");
+  await applySave();
+  await drainWrites();
+  const savedId = visitOf(memory())?.id;
+  await openDay(upperDay.id, NOW);
+  if (visitOf(memory())?.id !== savedId)
+    fail("SESSION_WINDOW_MS resume opened a second visit");
+  await applyEdit("edit60");
+  await applyGym();
+  await drainWrites();
+  const disk = diskText();
+  if (disk === null || disk.includes('"weight":"60"'))
+    fail("SESSION_WINDOW_MS resume wrote an unsaved edit");
+}
+
+async function gapBlankReuse() {
+  currentTrace = [];
+  await bootAdopted();
+  await applyOpen();
+  const first = visitOf(memory())?.id;
+  await openDay(upperDay.id, NOW);
+  if (memory().visits.length !== 1)
+    fail("blank visit reuse created a second visit");
+  if (visitOf(memory())?.id !== first)
+    fail("blank visit reuse changed the visit id");
+  await applyGym();
+  await drainWrites();
+  if (slotSealFromSnapshot(diskText() ?? "{}") !== "[]")
+    fail("blank visit reuse stored an unsaved visit");
+}
+
+async function gapCrashInFlight() {
+  currentTrace = [];
+  await bootAdopted();
+  const sealed = diskText();
+  await applyOpen();
+  await applyChoose();
+  await applyEdit("edit40");
+  await applySave();
+  if (!inflightWrite()) fail("save did not leave setItem in flight");
+  abandonInflight();
+  await remountFromDisk();
+  if (diskText() !== sealed)
+    fail("a crash while setItem was in flight changed the stored snapshot");
+  if (slotSeal(memory()) !== "[]")
+    fail("a crash while setItem was in flight restored unsaved visit slots");
+}
+
+async function gapParseSnapshotRepair() {
+  currentTrace = [];
+  await bootAdopted();
+  const disk = diskText();
+  if (disk === null) fail("adoptPlan stored nothing");
+  const raw = JSON.parse(disk) as { visits: unknown };
+  raw.visits = "nope";
+  setDisk(JSON.stringify(raw));
+  await remountFromDisk();
+  if (memory().visits.length !== 0)
+    fail("parseSnapshot repair kept a non-list visit table");
+  if (memory().plan === null)
+    fail("parseSnapshot repair dropped the stored plan");
+}
+
+async function runNamedGaps() {
+  await gapSecondDay();
+  await gapSecondGym();
+  await gapThirdSave();
+  await gapSetDraft();
+  await gapImportRp();
+  await gapSessionResume();
+  await gapBlankReuse();
+  await gapCrashInFlight();
+  await gapParseSnapshotRepair();
+}
+
 async function main() {
   installClock();
   const scripts = new URL("./", import.meta.url);
@@ -900,14 +1201,7 @@ async function main() {
   TrainingProvider =
     training.TrainingProvider as unknown as typeof TrainingProvider;
   useTraining = training.useTraining as unknown as typeof useTraining;
-  await mountAndLoad();
-  await applyCommitSaved("adoptPlan", () => {
-    loadedApi().adoptPlan(plan);
-  });
-  if (!inflightWrite()) fail("adoptPlan did not call saveTraining");
-  await settle(true);
-  if (!latest?.clean)
-    fail("adoptPlan left the screen dirty after saveTraining resolved");
+  await bootAdopted();
   const bootHooks = capture();
   const bootSim: Sim = {
     queue: sim.queue.map((item) => ({ ...item })),
@@ -919,6 +1213,7 @@ async function main() {
   };
   currentTrace = [];
   await explore([], zeroCounts(), bootHooks, bootSim, new Map());
+  await runNamedGaps();
   process.stdout.write(
     [
       "pass",
@@ -927,6 +1222,7 @@ async function main() {
       `pruned: ${String(pruned)}`,
       `depth: ${String(MAX_DEPTH)}`,
       "alphabet: openVisit, chooseMovement, editSet, resetPeak, addGym, save, saveTraining resolve, saveTraining reject",
+      "gaps: importRp, setDraft, second day, second gym, third save, crash during setItem, SESSION_WINDOW_MS resume, parseSnapshot repair",
       "",
     ].join("\n"),
   );

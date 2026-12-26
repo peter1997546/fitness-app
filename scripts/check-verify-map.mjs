@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,9 @@ const FEATURES = [
   "six-day-sheet",
   "rp-import",
 ];
+const outcomePath =
+  process.env.FITNESS_VERIFY_MAP_OUTCOME ||
+  "/tmp/fitness-verify-map-outcome.json";
 
 function fail(message) {
   throw new Error(message);
@@ -470,12 +473,36 @@ function runFeature(feature, index) {
   }
 }
 
+function currentHead() {
+  return execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  }).trim();
+}
+
+function writeOutcome(completed) {
+  const report = {
+    head: currentHead(),
+    attempted: FEATURES.length,
+    completed,
+    features: FEATURES.map((id, index) => ({
+      id,
+      ok: index < completed,
+    })),
+  };
+  fs.writeFileSync(outcomePath, `${JSON.stringify(report, null, 2)}\n`);
+}
+
 try {
   assertFeatureFiles();
   fs.mkdirSync(evidenceRoot, { recursive: true });
+  let completed = 0;
+  writeOutcome(completed);
   for (const [index, feature] of FEATURES.entries()) {
     console.log(`feature ${feature}`);
     runFeature(feature, index);
+    completed += 1;
+    writeOutcome(completed);
   }
   console.log(`verify map passed ${FEATURES.length} features`);
 } catch (error) {
