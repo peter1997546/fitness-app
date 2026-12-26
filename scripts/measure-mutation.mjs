@@ -458,8 +458,11 @@ async function scoreParallel(selected, roots, related) {
         killed += 1;
       }
       const done = killed + survived;
-      if (done % 50 === 0 || done === selected.length) {
-        console.error(`mutation scored ${done}/${selected.length}`);
+      if (done % 25 === 0 || done === selected.length) {
+        const rss = Math.round(process.memoryUsage().rss / 1048576);
+        console.error(
+          `mutation scored ${done}/${selected.length} rss ${rss}MiB`,
+        );
       }
     }
   }
