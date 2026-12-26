@@ -644,6 +644,27 @@ export function nativeFixtures() {
   }));
 }
 
+function cmakeObjectName(source) {
+  return `${source
+    .replaceAll("\\", "/")
+    .replace(/^\/+/, "")
+    .replaceAll(":", "_")
+    .replaceAll("../", "__/")
+    .replaceAll(" ", "_")}.o`;
+}
+
+function shortenedObjectName(objectName, maxObjectLength) {
+  const start = objectName.length - maxObjectLength + OBJECT_HASH.length;
+  if (start < 0 || start > objectName.length) return null;
+  const slash = objectName.indexOf("/", start);
+  if (slash < 0) return null;
+  return `${OBJECT_HASH}${objectName.slice(slash)}`;
+}
+
+function windowsObjectPath(objectDir, objectName) {
+  return path.win32.join(objectDir, ...objectName.split("/"));
+}
+
 export function nativeObjectPaths(root, abi, fixture) {
   const checkout = normalizeWin(root);
   const cxxParts = [
@@ -656,18 +677,25 @@ export function nativeObjectPaths(root, abi, fixture) {
   ];
   if (fixture.autolink) cxxParts.push(`${fixture.autolink}_autolinked_build`);
   const cxx = winJoin(...cxxParts);
+  const objectDir = winJoin(cxx, "CMakeFiles", `${fixture.target}.dir`);
   const source = winJoin(checkout, ...fixture.source);
-  const mirrored = `${source[0]}_${source.slice(2)}`;
-  const plain = `${winJoin(cxx, "CMakeFiles", `${fixture.target}.dir`, mirrored)}.o`;
+  const objectName = cmakeObjectName(source);
+  const plain = windowsObjectPath(objectDir, objectName);
   const filename = fixture.source[fixture.source.length - 1];
-  const hashed = `${winJoin(cxx, "CMakeFiles", `${fixture.target}.dir`, OBJECT_HASH, filename)}.o`;
-  return { id: fixture.id, plain, hashed };
+  const hashed = `${winJoin(objectDir, OBJECT_HASH, filename)}.o`;
+  return { id: fixture.id, plain, hashed, objectDir, objectName };
 }
 
-export function emittedNativeObject(plain, hashed, objectPathMax) {
-  if (plain.length <= objectPathMax) return plain;
-  if (hashed.length <= objectPathMax) return hashed;
-  return plain;
+export function emittedNativeObject(paths, objectPathMax) {
+  const dirLength = `${paths.objectDir.replaceAll("\\", "/")}/./`.length;
+  if (dirLength + paths.objectName.length <= objectPathMax) return paths.plain;
+  if (dirLength >= objectPathMax) return paths.plain;
+  const shortened = shortenedObjectName(
+    paths.objectName,
+    objectPathMax - dirLength,
+  );
+  if (!shortened) return paths.plain;
+  return windowsObjectPath(paths.objectDir, shortened);
 }
 
 export function nativeBuildReport(
@@ -678,11 +706,7 @@ export function nativeBuildReport(
 ) {
   const rows = fixtures.map((fixture) => {
     const paths = nativeObjectPaths(root, abi, fixture);
-    const emitted = emittedNativeObject(
-      paths.plain,
-      paths.hashed,
-      objectPathMax,
-    );
+    const emitted = emittedNativeObject(paths, objectPathMax);
     return {
       id: paths.id,
       plain: paths.plain,
