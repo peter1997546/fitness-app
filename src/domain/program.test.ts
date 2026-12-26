@@ -158,14 +158,14 @@ void test("loadProgram rejects a bad generated source", () => {
   assert.throws(() => loadProgram(null));
   assert.throws(() => loadProgram({}));
   const raw: unknown = JSON.parse(JSON.stringify(programSource));
-  if (!isRecord(raw) || !isUnknownList(raw.weeks)) throw new Error("weeks");
-  const firstWeek = raw.weeks[0];
-  if (!isRecord(firstWeek) || !isUnknownList(firstWeek.days))
+  if (!isRecord(raw) || !isUnknownList(raw["weeks"])) throw new Error("weeks");
+  const firstWeek = raw["weeks"][0];
+  if (!isRecord(firstWeek) || !isUnknownList(firstWeek["days"]))
     throw new Error("days");
-  const firstDay = firstWeek.days[0];
-  if (!isRecord(firstDay) || !isUnknownList(firstDay.blocks))
+  const firstDay = firstWeek["days"][0];
+  if (!isRecord(firstDay) || !isUnknownList(firstDay["blocks"]))
     throw new Error("blocks");
-  firstDay.blocks.push({
+  firstDay["blocks"].push({
     categoryId: "chest_horizontal",
     sets: 3,
     exercise: "lat_pulldown",
@@ -175,21 +175,21 @@ void test("loadProgram rejects a bad generated source", () => {
 
 void test("a bundled block gets the next id and the category reps, and a repeated category is rejected", () => {
   const raw: unknown = JSON.parse(JSON.stringify(programSource));
-  if (!isRecord(raw) || !isUnknownList(raw.weeks)) throw new Error("weeks");
-  const firstWeek = raw.weeks[0];
-  if (!isRecord(firstWeek) || !isUnknownList(firstWeek.days))
+  if (!isRecord(raw) || !isUnknownList(raw["weeks"])) throw new Error("weeks");
+  const firstWeek = raw["weeks"][0];
+  if (!isRecord(firstWeek) || !isUnknownList(firstWeek["days"]))
     throw new Error("days");
-  const firstDay = firstWeek.days[0];
-  if (!isRecord(firstDay) || !isUnknownList(firstDay.blocks))
+  const firstDay = firstWeek["days"][0];
+  if (!isRecord(firstDay) || !isUnknownList(firstDay["blocks"]))
     throw new Error("blocks");
-  firstDay.blocks.push({ categoryId: "chest_horizontal", sets: 4 });
-  firstDay.blocks.push({ categoryId: "chest_incline", sets: 2 });
+  firstDay["blocks"].push({ categoryId: "chest_horizontal", sets: 4 });
+  firstDay["blocks"].push({ categoryId: "chest_incline", sets: 2 });
   const loaded = loadProgram(raw);
   assert.deepEqual(loaded.weeks[0]?.days[0]?.blocks, [
     { id: "block_1", categoryId: "chest_horizontal", sets: 4, reps: [6, 10] },
     { id: "block_2", categoryId: "chest_incline", sets: 2, reps: [6, 10] },
   ]);
-  firstDay.blocks.push({ categoryId: "chest_horizontal", sets: 3 });
+  firstDay["blocks"].push({ categoryId: "chest_horizontal", sets: 3 });
   assert.throws(() => loadProgram(raw));
 });
 

@@ -4,11 +4,16 @@ import { fileURLToPath } from "node:url";
 import { evaluateGates, loadGates } from "./complexity-gates.mjs";
 import { measureComplexity } from "./measure-complexity.mjs";
 
+/**
+ * @param {{ max: number, count: number }} report
+ * @param {{ max: number }} gates
+ */
 function printTable(report, gates) {
   console.log("max\tcount\tlimit");
   console.log([report.max, report.count, gates.max].join("\t"));
 }
 
+/** @param {string[]} failures */
 function printFailures(failures) {
   for (const failure of failures) console.error(failure);
 }

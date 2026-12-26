@@ -54,8 +54,10 @@ function runC8() {
   }
 }
 
+/** @param {string} summaryPath */
 function assertFileBranchFloor(summaryPath) {
   const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+  /** @type {string[]} */
   const failures = [];
   for (const [filePath, data] of Object.entries(summary)) {
     if (filePath === "total") continue;

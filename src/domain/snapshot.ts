@@ -175,11 +175,11 @@ export function toSnapshot(state: AppState) {
 
 export function parseSnapshot(input: unknown, program: Program): AppState {
   if (!isRecord(input)) return initialState(program);
-  if (input.version === 1)
+  if (input["version"] === 1)
     return migrateLegacy(parseLegacyVersion1(input, program));
-  if (input.version === 2)
+  if (input["version"] === 2)
     return migrateLegacy(parseLegacyVersion2(input, program));
-  if (input.version === 3 || input.version === 4)
+  if (input["version"] === 3 || input["version"] === 4)
     return parseVersion3(input, program);
   return initialState(program);
 }
@@ -188,21 +188,21 @@ function parseVersion3(
   input: Record<string, unknown>,
   program: Program,
 ): AppState {
-  const gyms = parseGyms(input.gyms);
+  const gyms = parseGyms(input["gyms"]);
   const gymIds = new Set<string>(gyms.map((item) => item.id));
-  const movements = parseMovementsV3(input.movements, program, gymIds);
-  const plan = parsePlanV3(input.plan, program);
-  const library = alignLibrary(plan, parseLibrary(input.library, program));
+  const movements = parseMovementsV3(input["movements"], program, gymIds);
+  const plan = parsePlanV3(input["plan"], program);
+  const library = alignLibrary(plan, parseLibrary(input["library"], program));
   return {
     plan,
     library,
-    currentGymId: parseCurrentGym(input.currentGymId, gyms),
+    currentGymId: parseCurrentGym(input["currentGymId"], gyms),
     gyms,
-    ranks: parseRanks(input.ranks, program, gyms, movements),
+    ranks: parseRanks(input["ranks"], program, gyms, movements),
     movements,
-    rpLinks: parseRpLinks(input.rpLinks, movements),
-    visits: parseVisitsV3(input.visits, program, movements, plan, library),
-    draft: parseDraft(input.draft, program),
+    rpLinks: parseRpLinks(input["rpLinks"], movements),
+    visits: parseVisitsV3(input["visits"], program, movements, plan, library),
+    draft: parseDraft(input["draft"], program),
   };
 }
 
@@ -210,12 +210,12 @@ function parseLegacyVersion2(
   input: Record<string, unknown>,
   program: Program,
 ): { plan: PlanBody | null; movements: Movement[]; visits: StoredVisit[] } {
-  const movements = parseLegacyMovements(input.movements, program);
-  const plan = parsePlanBody(input.plan, program);
+  const movements = parseLegacyMovements(input["movements"], program);
+  const plan = parsePlanBody(input["plan"], program);
   return {
     plan,
     movements,
-    visits: parseStoredVisits(input.visits, program, movements, plan),
+    visits: parseStoredVisits(input["visits"], program, movements, plan),
   };
 }
 
@@ -224,11 +224,11 @@ function parseLegacyVersion1(
   program: Program,
 ): { plan: PlanBody | null; movements: Movement[]; visits: StoredVisit[] } {
   const plan = null;
-  const movements = parseLegacyMovements(input.movements, program);
+  const movements = parseLegacyMovements(input["movements"], program);
   return {
     plan,
     movements,
-    visits: parseStoredVisits(input.visits, program, movements, plan),
+    visits: parseStoredVisits(input["visits"], program, movements, plan),
   };
 }
 
@@ -345,8 +345,8 @@ function parseMovementV3(
   if (!core || !isRecord(value)) return null;
   return {
     ...core,
-    gymIds: readIds(value.gymIds, isGymId, (id) => gymIds.has(id)),
-    photoIds: readIds(value.photoIds, isPhotoId, () => true),
+    gymIds: readIds(value["gymIds"], isGymId, (id) => gymIds.has(id)),
+    photoIds: readIds(value["photoIds"], isPhotoId, () => true),
     note: storedNote(value),
     peakResetAt: storedPeakResetAt(value),
   };
@@ -354,14 +354,14 @@ function parseMovementV3(
 
 function storedNote(value: unknown): string {
   if (!isRecord(value)) return "";
-  return typeof value.note === "string" ? value.note : "";
+  return typeof value["note"] === "string" ? value["note"] : "";
 }
 
 function storedPeakResetAt(value: unknown): string | null {
   if (!isRecord(value)) return null;
-  if (typeof value.peakResetAt !== "string") return null;
-  if (!Number.isFinite(Date.parse(value.peakResetAt))) return null;
-  return value.peakResetAt;
+  if (typeof value["peakResetAt"] !== "string") return null;
+  if (!Number.isFinite(Date.parse(value["peakResetAt"]))) return null;
+  return value["peakResetAt"];
 }
 
 function parseMovementCore(
@@ -374,10 +374,10 @@ function parseMovementCore(
   bias: Movement["bias"];
 } | null {
   if (!isRecord(value)) return null;
-  const id = value.id;
-  const categoryId = value.categoryId;
-  const name = value.name;
-  const bias = value.bias;
+  const id = value["id"];
+  const categoryId = value["categoryId"];
+  const name = value["name"];
+  const bias = value["bias"];
   if (typeof id !== "string" || !isMovementId(id)) return null;
   if (typeof categoryId !== "string") return null;
   const resolved = resolveCategory(program, categoryId, id);
@@ -427,9 +427,9 @@ function parseRpLink(
   seen: Set<string>,
 ): RpLink | null {
   if (!isRecord(item)) return null;
-  const rpId = item.rpId;
+  const rpId = item["rpId"];
   if (typeof rpId !== "string" || rpId.length === 0) return null;
-  const movementId = liveMovementId(item.movementId, live);
+  const movementId = liveMovementId(item["movementId"], live);
   if (!movementId || seen.has(rpId)) return null;
   seen.add(rpId);
   return { rpId, movementId };
@@ -466,10 +466,10 @@ function parseGyms(value: unknown): Gym[] {
 
 function parseGym(value: unknown): Gym | null {
   if (!isRecord(value)) return null;
-  if (typeof value.id !== "string" || !isGymId(value.id)) return null;
-  const name = parseStoredName(value.name);
+  if (typeof value["id"] !== "string" || !isGymId(value["id"])) return null;
+  const name = parseStoredName(value["name"]);
   if (!name) return null;
-  return { id: value.id, name };
+  return { id: value["id"], name };
 }
 
 function parseStoredName(value: unknown): string | null {
@@ -493,7 +493,7 @@ function parseLibrary(value: unknown, program: Program): SavedPlan[] {
   for (const item of value) {
     if (!isRecord(item)) continue;
     const plan = parsePlanV3(item, program);
-    const name = parseStoredName(item.name);
+    const name = parseStoredName(item["name"]);
     if (!plan || name === null) continue;
     if (seenIds.has(plan.id) || seenNames.has(name)) continue;
     seenIds.add(plan.id);
@@ -560,8 +560,8 @@ function parseRankItem(
   seen: Set<string>,
 ): CategoryRank | null {
   if (!isRecord(item)) return null;
-  const gymId = item.gymId;
-  const categoryId = item.categoryId;
+  const gymId = item["gymId"];
+  const categoryId = item["categoryId"];
   if (typeof gymId !== "string" || !isGymId(gymId) || !gymIds.has(gymId)) {
     return null;
   }
@@ -573,7 +573,7 @@ function parseRankItem(
   seen.add(key);
   const members = rankMembers(movements, resolved, gymId);
   const memberIds = new Set<string>(members.map((movement) => movement.id));
-  const { listed, used } = listedRankIds(item.movementIds, memberIds);
+  const { listed, used } = listedRankIds(item["movementIds"], memberIds);
   const missing = members
     .filter((movement) => !used.has(movement.id))
     .slice()
@@ -625,11 +625,11 @@ function storedVisitIds(value: Record<string, unknown>): {
   trainingDate: string;
   updatedAt: string;
 } | null {
-  const id = value.id;
-  const weekId = value.weekId;
-  const dayId = value.dayId;
-  const trainingDate = value.trainingDate;
-  const updatedAt = value.updatedAt;
+  const id = value["id"];
+  const weekId = value["weekId"];
+  const dayId = value["dayId"];
+  const trainingDate = value["trainingDate"];
+  const updatedAt = value["updatedAt"];
   if (typeof id !== "string" || !isVisitId(id)) return null;
   if (typeof weekId !== "string" || !isWeekId(weekId)) return null;
   if (typeof dayId !== "string" || !isDayId(dayId)) return null;
@@ -653,8 +653,8 @@ function parseStoredVisit(
   return {
     ...ids,
     slots: dayPlan
-      ? repairSlots(value.slots, dayPlan, program, movements)
-      : keepKnownSlots(value.slots, program, movements),
+      ? repairSlots(value["slots"], dayPlan, program, movements)
+      : keepKnownSlots(value["slots"], program, movements),
   };
 }
 
@@ -690,7 +690,7 @@ function visitV3Ids(value: Record<string, unknown>): {
 } | null {
   const stored = storedVisitIds(value);
   if (!stored) return null;
-  const storedPlanId = value.planId;
+  const storedPlanId = value["planId"];
   if (typeof storedPlanId !== "string" || !isPlanId(storedPlanId)) return null;
   return { ...stored, planId: storedPlanId };
 }
@@ -705,7 +705,7 @@ function parseVisitV3(
   if (!isRecord(value)) return null;
   const ids = visitV3Ids(value);
   if (!ids) return null;
-  const rpLogId = readRpLogId(value.rpLogId);
+  const rpLogId = readRpLogId(value["rpLogId"]);
   const dayPlan = dayForStoredVisit(
     program,
     plan,
@@ -722,8 +722,8 @@ function parseVisitV3(
     trainingDate: ids.trainingDate,
     updatedAt: ids.updatedAt,
     slots: dayPlan
-      ? repairSlots(value.slots, dayPlan, program, movements)
-      : keepKnownSlots(value.slots, program, movements),
+      ? repairSlots(value["slots"], dayPlan, program, movements)
+      : keepKnownSlots(value["slots"], program, movements),
   };
   if (rpLogId === undefined) return visit;
   return { ...visit, rpLogId };
@@ -808,17 +808,17 @@ function slotFromKept(
 ): VisitSlot {
   const blockId = slot.blockId ?? takeBlockId(ids);
   const movement = movementOnSlot(
-    slot.item.movementId,
+    slot.item["movementId"],
     slot.categoryId,
     movements,
   );
-  const rows = isUnknownList(slot.item.rows) ? slot.item.rows : [];
+  const rows = isUnknownList(slot.item["rows"]) ? slot.item["rows"] : [];
   return {
     blockId,
     categoryId: slot.categoryId,
     movementId: movement?.id ?? null,
     rows: movement
-      ? repairRows(slot.item.rows, rows.length)
+      ? repairRows(slot.item["rows"], rows.length)
       : rows.map(() => ({ weight: "", reps: "" })),
   };
 }
@@ -865,13 +865,17 @@ function repairSlot(
 ): VisitSlot {
   const blank = blankSlot(block);
   if (!raw) return blank;
-  const movement = movementOnSlot(raw.movementId, block.categoryId, movements);
+  const movement = movementOnSlot(
+    raw["movementId"],
+    block.categoryId,
+    movements,
+  );
   if (!movement) return blank;
   return {
     blockId: block.id,
     categoryId: block.categoryId,
     movementId: movement.id,
-    rows: repairRows(raw.rows, block.sets),
+    rows: repairRows(raw["rows"], block.sets),
   };
 }
 
@@ -896,8 +900,8 @@ function repairRows(value: unknown, sets: number): SetRow[] {
       continue;
     }
     rows.push({
-      weight: typeof item.weight === "string" ? item.weight : "",
-      reps: typeof item.reps === "string" ? item.reps : "",
+      weight: typeof item["weight"] === "string" ? item["weight"] : "",
+      reps: typeof item["reps"] === "string" ? item["reps"] : "",
     });
   }
   return rows;
@@ -940,11 +944,11 @@ function snapshotDraft(draft: ManualBoard | null) {
 
 function parseDraft(value: unknown, program: Program): ManualBoard | null {
   if (!isRecord(value)) return null;
-  const dayCount = value.dayCount;
+  const dayCount = value["dayCount"];
   if (dayCount !== 3 && dayCount !== 4 && dayCount !== 5 && dayCount !== 6)
     return null;
   const week = parseStoredWeek(
-    { id: weekIdForDayCount(dayCount), dayCount, days: value.days },
+    { id: weekIdForDayCount(dayCount), dayCount, days: value["days"] },
     program,
     true,
   );
@@ -981,14 +985,15 @@ function snapshotPlanFields(plan: Plan) {
 function parsePlanV3(value: unknown, program: Program): Plan | null {
   const body = parsePlanBody(value, program);
   if (!body || !isRecord(value)) return null;
-  if (typeof value.id !== "string" || !isPlanId(value.id)) return null;
-  return { id: value.id, week: body.week };
+  if (typeof value["id"] !== "string" || !isPlanId(value["id"])) return null;
+  return { id: value["id"], week: body.week };
 }
 
 function parsePlanBody(value: unknown, program: Program): PlanBody | null {
   if (!isRecord(value)) return null;
-  const manual = value.placed === true || typeof value.dayCount !== "number";
-  const week = parseStoredWeek(value.week, program, manual);
+  const manual =
+    value["placed"] === true || typeof value["dayCount"] !== "number";
+  const week = parseStoredWeek(value["week"], program, manual);
   if (!week || !week.days.some((dayPlan) => dayPlan.blocks.length > 0))
     return null;
   if (manual && !placedSets(week)) return null;
@@ -1017,12 +1022,12 @@ function parseStoredWeek(
   manual: boolean,
 ): Week | null {
   if (!isRecord(value)) return null;
-  const days = parseStoredDays(value.days, program, manual);
+  const days = parseStoredDays(value["days"], program, manual);
   if (!days) return null;
   for (const shape of STORED_WEEKS) {
     if (
-      value.id === shape.id &&
-      value.dayCount === shape.dayCount &&
+      value["id"] === shape.id &&
+      value["dayCount"] === shape.dayCount &&
       days.length === shape.dayCount
     ) {
       return storedWeek(shape.id, days);
@@ -1077,11 +1082,11 @@ function parseStoredDay(
   manual: boolean,
 ): StoredDayDraft | null {
   if (!isRecord(value)) return null;
-  const id = value.id;
-  const label = value.label;
+  const id = value["id"];
+  const label = value["label"];
   if (typeof id !== "string" || !isDayId(id)) return null;
   if (typeof label !== "string" || label.length === 0) return null;
-  const blocks = parseStoredBlocks(value.blocks, program, manual);
+  const blocks = parseStoredBlocks(value["blocks"], program, manual);
   if (!blocks) return null;
   return { id, label, blocks };
 }
@@ -1113,7 +1118,7 @@ function parseStoredBlock(
   if (!categoryId) return null;
   const found = category(program, { categoryId });
   if (!found) return null;
-  const sets = item.sets;
+  const sets = item["sets"];
   if (typeof sets !== "number" || !Number.isInteger(sets) || sets < 1)
     return null;
   if (manual && (sets < 2 || sets > 10)) return null;
@@ -1121,7 +1126,7 @@ function parseStoredBlock(
     categoryId,
     sets,
     id: readStoredBlockId(item),
-    reps: readStoredReps(item.reps, found.reps),
+    reps: readStoredReps(item["reps"], found.reps),
   };
 }
 
@@ -1164,11 +1169,11 @@ function assignBlockIds(days: readonly StoredDayDraft[]): Day[] {
 }
 
 function readStoredBlockId(item: Record<string, unknown>): BlockId | null {
-  if (typeof item.blockId !== "string" || !isBlockId(item.blockId)) {
-    if (typeof item.id !== "string" || !isBlockId(item.id)) return null;
-    return item.id;
+  if (typeof item["blockId"] !== "string" || !isBlockId(item["blockId"])) {
+    if (typeof item["id"] !== "string" || !isBlockId(item["id"])) return null;
+    return item["id"];
   }
-  return item.blockId;
+  return item["blockId"];
 }
 
 function readStoredReps(value: unknown, fallback: Range): Range {
@@ -1192,10 +1197,10 @@ function readBlockCategory(
   item: Record<string, unknown>,
   program: Program,
 ): CategoryId | "skip" | null {
-  if (typeof item.categoryId === "string")
-    return resolveCategory(program, item.categoryId, null);
-  if (typeof item.slotId !== "string") return null;
-  const mapped = LEGACY_SLOT[item.slotId];
+  if (typeof item["categoryId"] === "string")
+    return resolveCategory(program, item["categoryId"], null);
+  if (typeof item["slotId"] !== "string") return null;
+  const mapped = LEGACY_SLOT[item["slotId"]];
   if (!mapped) return "skip";
   return resolveCategory(program, mapped, null);
 }

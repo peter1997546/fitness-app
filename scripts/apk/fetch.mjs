@@ -6,6 +6,34 @@ import { spawnSync } from "node:child_process";
 import { findSdkmanager, readJavaMajor } from "./probe.mjs";
 import { sdkmanagerInvocation } from "./plan.mjs";
 
+/**
+ * @typedef {import("./plan.mjs").Pins} Pins
+ * @typedef {import("./plan.mjs").PlatformAlias} PlatformAlias
+ * @typedef {import("./plan.mjs").SdkRoot} SdkRoot
+ * @typedef {import("./plan.mjs").ToolchainSnapshot} ToolchainSnapshot
+ */
+
+/**
+ * @typedef {object} JdkPlan
+ * @property {string} use
+ * @property {boolean} download
+ */
+
+/**
+ * @typedef {object} SdkPlan
+ * @property {string | null} rootId
+ * @property {string[]} install
+ * @property {boolean} fetchCmdlineTools
+ * @property {boolean} ensurePlatformAlias
+ * @property {string | null} error
+ */
+
+/**
+ * @param {string} url
+ * @param {string} dest
+ * @param {number} [redirects]
+ * @returns {Promise<void>}
+ */
 function downloadToFile(url, dest, redirects = 0) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith("http:") ? http : https;
@@ -31,7 +59,7 @@ function downloadToFile(url, dest, redirects = 0) {
         }
         const file = fs.createWriteStream(dest);
         response.pipe(file);
-        file.on("finish", () => file.close(resolve));
+        file.on("finish", () => file.close(() => resolve()));
         file.on("error", reject);
       },
     );
@@ -39,6 +67,10 @@ function downloadToFile(url, dest, redirects = 0) {
   });
 }
 
+/**
+ * @param {string} url
+ * @param {string} dest
+ */
 export async function downloadFile(url, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const partial = `${dest}.partial`;
@@ -46,6 +78,10 @@ export async function downloadFile(url, dest) {
   fs.renameSync(partial, dest);
 }
 
+/**
+ * @param {string} zipPath
+ * @param {string} dest
+ */
 export function extractZip(zipPath, dest) {
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
@@ -79,10 +115,16 @@ export function extractZip(zipPath, dest) {
   }
 }
 
+/**
+ * @param {string} dir
+ * @param {string} name
+ * @returns {string | null}
+ */
 function findFile(dir, name) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      /** @type {string | null} */
       const found = findFile(full, name);
       if (found) return found;
     } else if (entry.name.toLowerCase() === name.toLowerCase()) {
@@ -96,10 +138,17 @@ function javaExeName() {
   return process.platform === "win32" ? "java.exe" : "java";
 }
 
+/**
+ * @param {string} repoRoot
+ * @param {Pins} pins
+ * @param {JdkPlan} jdkPlan
+ * @param {ToolchainSnapshot} snapshot
+ * @returns {Promise<string>}
+ */
 export async function ensureJdk(repoRoot, pins, jdkPlan, snapshot) {
   if (!jdkPlan.download) {
     const chosen =
-      jdkPlan.use === "system" ? snapshot.jdk.system : snapshot.jdk.bundled;
+      jdkPlan.use === "system" ? snapshot.jdk?.system : snapshot.jdk?.bundled;
     if (!chosen?.home)
       throw new Error(
         "JDK 17 was selected, but its home directory is missing.",
@@ -135,6 +184,12 @@ export async function ensureJdk(repoRoot, pins, jdkPlan, snapshot) {
   return dest;
 }
 
+/**
+ * @param {string} sdkmanager
+ * @param {string[]} extraArgs
+ * @param {string} jdkHome
+ * @param {string} sdkRoot
+ */
 function runSdkmanager(sdkmanager, extraArgs, jdkHome, sdkRoot) {
   const javaName = process.platform === "win32" ? "java.exe" : "java";
   const launch = sdkmanagerInvocation({
@@ -162,6 +217,10 @@ function runSdkmanager(sdkmanager, extraArgs, jdkHome, sdkRoot) {
   }
 }
 
+/**
+ * @param {string} extractRoot
+ * @param {string} sdkRoot
+ */
 function placeCmdlineTools(extractRoot, sdkRoot) {
   const marker = process.platform === "win32" ? "sdkmanager.bat" : "sdkmanager";
   const sdkmanager = findFile(extractRoot, marker);
@@ -174,6 +233,11 @@ function placeCmdlineTools(extractRoot, sdkRoot) {
   fs.renameSync(contentRoot, dest);
 }
 
+/**
+ * @param {string} sdkRoot
+ * @param {PlatformAlias} alias
+ * @returns {boolean}
+ */
 export function linkPlatformAlias(sdkRoot, alias) {
   const platforms = path.join(sdkRoot, "platforms");
   const link = path.join(platforms, alias.name);
@@ -187,14 +251,24 @@ export function linkPlatformAlias(sdkRoot, alias) {
   return true;
 }
 
+/**
+ * @param {ToolchainSnapshot} snapshot
+ * @param {SdkPlan} sdkPlan
+ * @returns {string}
+ */
 function selectedSdkRoot(snapshot, sdkPlan) {
   const selected = (snapshot.sdkRoots || []).find(
     (item) => item.id === sdkPlan.rootId,
   );
   if (!selected) throw new Error("The Android SDK plan has no directory.");
-  return selected.path;
+  return /** @type {string} */ (selected.path);
 }
 
+/**
+ * @param {string} repoRoot
+ * @param {Pins} pins
+ * @param {string} sdkRoot
+ */
 async function fetchCmdlineTools(repoRoot, pins, sdkRoot) {
   const toolchain = path.join(repoRoot, pins.toolchainDir);
   const zipPath = path.join(toolchain, "downloads", "commandlinetools.zip");
@@ -207,6 +281,11 @@ async function fetchCmdlineTools(repoRoot, pins, sdkRoot) {
   fs.rmSync(zipPath, { force: true });
 }
 
+/**
+ * @param {string} sdkRoot
+ * @param {SdkPlan} sdkPlan
+ * @param {string} jdkHome
+ */
 function installSdkPackages(sdkRoot, sdkPlan, jdkHome) {
   const sdkmanager = findSdkmanager(sdkRoot);
   if (!sdkmanager) {
@@ -224,6 +303,11 @@ function installSdkPackages(sdkRoot, sdkPlan, jdkHome) {
   );
 }
 
+/**
+ * @param {string} sdkRoot
+ * @param {Pins} pins
+ * @param {SdkPlan} sdkPlan
+ */
 function ensurePlatformAlias(sdkRoot, pins, sdkPlan) {
   if (!sdkPlan.ensurePlatformAlias) return;
   const linked = linkPlatformAlias(sdkRoot, pins.android.platformAlias);
@@ -233,6 +317,14 @@ function ensurePlatformAlias(sdkRoot, pins, sdkPlan) {
   );
 }
 
+/**
+ * @param {string} repoRoot
+ * @param {Pins} pins
+ * @param {SdkPlan} sdkPlan
+ * @param {ToolchainSnapshot} snapshot
+ * @param {string} jdkHome
+ * @returns {Promise<string>}
+ */
 export async function ensureSdk(repoRoot, pins, sdkPlan, snapshot, jdkHome) {
   if (sdkPlan.error) throw new Error(sdkPlan.error);
   const sdkRoot = selectedSdkRoot(snapshot, sdkPlan);

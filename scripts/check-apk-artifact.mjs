@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const apkPath = path.join(repoRoot, "dist", "fitness-app.apk");
 
+/** @param {string} message */
 function fail(message) {
   console.error(message);
   process.exit(1);

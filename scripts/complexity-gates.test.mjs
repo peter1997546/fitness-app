@@ -11,6 +11,7 @@ import { measureSource } from "./measure-complexity.mjs";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const gates = loadGates();
 
+/** @param {number} complexity */
 function reportAt(complexity) {
   return {
     max: complexity,

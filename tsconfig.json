@@ -8,6 +8,8 @@
     "noUnusedParameters": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitOverride": true,
     "skipLibCheck": true,
     "types": ["node"],
     "paths": {

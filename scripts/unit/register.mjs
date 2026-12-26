@@ -1,6 +1,7 @@
 import { registerHooks } from "node:module";
 
 const root = new URL("./mocks/", import.meta.url);
+/** @type {Record<string, string>} */
 const mocks = {
   "react-native": new URL("react-native.mjs", root).href,
   "react-native-safe-area-context": new URL("safe-area.mjs", root).href,

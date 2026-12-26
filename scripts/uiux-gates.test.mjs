@@ -7,15 +7,30 @@ import { DIMENSION_IDS } from "./measure-uiux.mjs";
 import { evaluateGates, loadGates } from "./uiux-gates.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const baseline = JSON.parse(
-  readFileSync(join(repoRoot, "scripts/uiux-baseline.json"), "utf8"),
+/**
+ * @typedef {{
+ *   dimensions: Array<{ id: string, value: number | null, status?: string }>,
+ * }} UiuxReport
+ */
+
+const baseline = /** @type {UiuxReport} */ (
+  JSON.parse(readFileSync(join(repoRoot, "scripts/uiux-baseline.json"), "utf8"))
 );
 const gates = loadGates();
 
+/**
+ * @param {unknown} report
+ * @returns {UiuxReport}
+ */
 function cloneReport(report) {
   return JSON.parse(JSON.stringify(report));
 }
 
+/**
+ * @param {{ dimensions: Array<{ id: string, value: number | null }> }} report
+ * @param {string} id
+ * @param {number} value
+ */
 function setValue(report, id, value) {
   const dimension = report.dimensions.find((item) => item.id === id);
   assert.ok(dimension);
@@ -47,11 +62,15 @@ test("touchSize under 24 fails the repo floor", () => {
 
 test("a PR that lowers text contrast fails the drop gate", () => {
   const after = cloneReport(baseline);
-  setValue(
-    after,
-    "textContrast",
-    baseline.dimensions.find((item) => item.id === "textContrast").value - 0.01,
+  const beforeContrast = baseline.dimensions.find(
+    (item) => item.id === "textContrast",
   );
+  assert.ok(beforeContrast);
+  const beforeValue = beforeContrast.value;
+  if (typeof beforeValue !== "number") {
+    assert.fail("textContrast is unmeasured");
+  }
+  setValue(after, "textContrast", beforeValue - 0.01);
   const failures = evaluateGates({ report: after, previous: baseline, gates });
   assert.match(failures.join("\n"), /textContrast dropped/);
 });
@@ -76,6 +95,7 @@ test("a PR that adds two controls on the densest screen fails the drop gate", ()
 test("taskOutcome stays outside the gates", () => {
   const after = cloneReport(baseline);
   const outcome = after.dimensions.find((item) => item.id === "taskOutcome");
+  assert.ok(outcome);
   outcome.value = 0;
   outcome.status = "fail";
   assert.deepEqual(
