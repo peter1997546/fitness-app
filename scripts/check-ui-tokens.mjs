@@ -40,10 +40,18 @@ function numericStylePattern() {
 
 const HEX = /#[0-9A-Fa-f]{3,8}/g;
 
+/**
+ * @param {string} root
+ * @param {string} file
+ */
 function toPosix(root, file) {
   return relative(root, file).split(sep).join("/");
 }
 
+/**
+ * @param {string} dir
+ * @param {string[]} files
+ */
 function walk(dir, files) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
@@ -60,6 +68,10 @@ function walk(dir, files) {
   }
 }
 
+/**
+ * @param {string} text
+ * @param {number} index
+ */
 function lineAt(text, index) {
   let line = 1;
   for (let i = 0; i < index; i += 1) {
@@ -70,7 +82,12 @@ function lineAt(text, index) {
   return line;
 }
 
+/**
+ * @param {string} rel
+ * @param {string} text
+ */
 function problemsIn(rel, text) {
+  /** @type {string[]} */
   const problems = [];
   if (text.includes("rgb(")) {
     problems.push(`${rel}: rgb(`);
@@ -80,22 +97,25 @@ function problemsIn(rel, text) {
   }
   for (const match of text.matchAll(HEX)) {
     const index = match.index ?? 0;
-    problems.push(`${rel}:${lineAt(text, index)}: hex ${match[0]}`);
+    problems.push(`${rel}:${lineAt(text, index)}: hex ${match[0] ?? ""}`);
   }
   for (const match of text.matchAll(numericStylePattern())) {
     const index = match.index ?? 0;
-    problems.push(`${rel}:${lineAt(text, index)}: ${match[0]}`);
+    problems.push(`${rel}:${lineAt(text, index)}: ${match[0] ?? ""}`);
   }
   return problems;
 }
 
+/** @param {string} root */
 export function lintUiTokens(root) {
   const src = join(root, "src");
   if (!existsSync(src)) {
     return [];
   }
+  /** @type {string[]} */
   const files = [];
   walk(src, files);
+  /** @type {string[]} */
   const problems = [];
   for (const file of files) {
     const rel = toPosix(root, file);

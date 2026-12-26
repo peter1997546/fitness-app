@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const gatesPath = path.join(scriptDir, "coverage-gates.json");
 
+/** @param {string} [filePath] */
 export function loadGates(filePath = gatesPath) {
   const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
   if (!parsed || typeof parsed !== "object") {
@@ -22,6 +23,10 @@ export function loadGates(filePath = gatesPath) {
   return parsed;
 }
 
+/**
+ * @param {unknown} covered
+ * @param {unknown} total
+ */
 export function functionPercent(covered, total) {
   if (typeof covered !== "number" || typeof total !== "number" || total <= 0) {
     return null;
@@ -37,6 +42,7 @@ export function functionPercent(covered, total) {
  * }} input
  */
 export function evaluateGates({ report, previous = null, gates }) {
+  /** @type {string[]} */
   const failures = [];
   const current = functionPercent(report?.covered, report?.total);
   if (current === null) {

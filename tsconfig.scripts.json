@@ -4,17 +4,24 @@
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
-    "noImplicitAny": false,
+    "noImplicitAny": true,
     "allowImportingTsExtensions": true
   },
   "include": [
     "scripts/**/*.mjs",
     "scripts/**/*.js",
+    "scripts/unit/mjs.d.ts",
     "plugins/**/*.js",
     "eslint.config.mjs",
     "prettier.config.mjs",
     ".cursor/skills/verify-training-save/scripts/**/*.ts",
-    ".cursor/skills/verify-training-save/scripts/**/*.mjs"
+    ".cursor/skills/verify-training-save/scripts/**/*.mjs",
+    ".cursor/skills/verify-fitness-app/scripts/**/*.mjs",
+    ".cursor/skills/verify-fitness-app/scripts/**/*.js"
   ],
-  "exclude": ["scripts/fixtures/**"]
+  "exclude": [
+    "scripts/fixtures/**",
+    ".cursor/skills/verify-fitness-app/scripts/fixtures/**",
+    ".cursor/skills/verify-fitness-app/scripts/node_modules/**"
+  ]
 }

@@ -144,14 +144,14 @@ const CREDIT_PRESETS: readonly {
 ];
 
 export function parseRpManifest(value: unknown): RpManifest | null {
-  if (!isRecord(value) || value.format !== 1) return null;
-  if (!Array.isArray(value.exercises) || !Array.isArray(value.gyms))
+  if (!isRecord(value) || value["format"] !== 1) return null;
+  if (!Array.isArray(value["exercises"]) || !Array.isArray(value["gyms"]))
     return null;
   return {
     format: 1,
-    exercises: parseExercises(value.exercises),
-    gyms: parseGyms(value.gyms),
-    logs: Array.isArray(value.logs) ? parseLogs(value.logs) : [],
+    exercises: parseExercises(value["exercises"]),
+    gyms: parseGyms(value["gyms"]),
+    logs: Array.isArray(value["logs"]) ? parseLogs(value["logs"]) : [],
   };
 }
 
@@ -545,20 +545,20 @@ function parseExercises(value: readonly unknown[]): RpExercise[] {
 
 function parseExercise(value: unknown): RpExercise | null {
   if (!isRecord(value)) return null;
-  if (typeof value.id !== "string" || value.id.length === 0) return null;
-  if (typeof value.name !== "string") return null;
+  if (typeof value["id"] !== "string" || value["id"].length === 0) return null;
+  if (typeof value["name"] !== "string") return null;
   if (
-    !Array.isArray(value.tags) ||
-    !Array.isArray(value.credits) ||
-    !Array.isArray(value.photos)
+    !Array.isArray(value["tags"]) ||
+    !Array.isArray(value["credits"]) ||
+    !Array.isArray(value["photos"])
   )
     return null;
   return {
-    id: value.id,
-    name: value.name,
-    tags: parseTags(value.tags),
-    credits: normalizeCredits(parseCredits(value.credits)),
-    photos: parsePhotos(value.photos),
+    id: value["id"],
+    name: value["name"],
+    tags: parseTags(value["tags"]),
+    credits: normalizeCredits(parseCredits(value["credits"])),
+    photos: parsePhotos(value["photos"]),
   };
 }
 
@@ -573,13 +573,13 @@ function parseTags(value: readonly unknown[]): RpTag[] {
 
 function parseTag(value: unknown): RpTag | null {
   if (!isRecord(value)) return null;
-  if (typeof value.muscleId !== "string" || value.muscleId.length === 0)
+  if (typeof value["muscleId"] !== "string" || value["muscleId"].length === 0)
     return null;
-  if (value.categoryId === null || value.categoryId === undefined) {
-    return { muscleId: value.muscleId, categoryId: null };
+  if (value["categoryId"] === null || value["categoryId"] === undefined) {
+    return { muscleId: value["muscleId"], categoryId: null };
   }
-  if (typeof value.categoryId !== "string") return null;
-  return { muscleId: value.muscleId, categoryId: value.categoryId };
+  if (typeof value["categoryId"] !== "string") return null;
+  return { muscleId: value["muscleId"], categoryId: value["categoryId"] };
 }
 
 function parseCredits(value: readonly unknown[]): RpCredit[] {
@@ -593,11 +593,11 @@ function parseCredits(value: readonly unknown[]): RpCredit[] {
 
 function parseCredit(value: unknown): RpCredit | null {
   if (!isRecord(value)) return null;
-  if (typeof value.muscleId !== "string" || value.muscleId.length === 0)
+  if (typeof value["muscleId"] !== "string" || value["muscleId"].length === 0)
     return null;
-  if (typeof value.milli !== "number" || !Number.isFinite(value.milli))
+  if (typeof value["milli"] !== "number" || !Number.isFinite(value["milli"]))
     return null;
-  return { muscleId: value.muscleId, milli: value.milli };
+  return { muscleId: value["muscleId"], milli: value["milli"] };
 }
 
 function parsePhotos(value: readonly unknown[]): RpPhotoRef[] {
@@ -611,11 +611,17 @@ function parsePhotos(value: readonly unknown[]): RpPhotoRef[] {
 
 function parsePhoto(value: unknown): RpPhotoRef | null {
   if (!isRecord(value)) return null;
-  if (typeof value.fileName !== "string" || !acceptableFileName(value.fileName))
+  if (
+    typeof value["fileName"] !== "string" ||
+    !acceptableFileName(value["fileName"])
+  )
     return null;
-  if (typeof value.sortOrder !== "number" || !Number.isFinite(value.sortOrder))
+  if (
+    typeof value["sortOrder"] !== "number" ||
+    !Number.isFinite(value["sortOrder"])
+  )
     return null;
-  return { fileName: value.fileName, sortOrder: value.sortOrder };
+  return { fileName: value["fileName"], sortOrder: value["sortOrder"] };
 }
 
 function acceptableFileName(fileName: string): boolean {
@@ -635,16 +641,16 @@ function parseGyms(value: readonly unknown[]): RpGym[] {
 
 function parseGym(value: unknown): RpGym | null {
   if (!isRecord(value)) return null;
-  if (typeof value.id !== "string" || value.id.length === 0) return null;
-  if (typeof value.name !== "string") return null;
-  if (!Array.isArray(value.exerciseIds)) return null;
+  if (typeof value["id"] !== "string" || value["id"].length === 0) return null;
+  if (typeof value["name"] !== "string") return null;
+  if (!Array.isArray(value["exerciseIds"])) return null;
   const deprecatedIds =
-    value.deprecatedIds === undefined ? [] : value.deprecatedIds;
+    value["deprecatedIds"] === undefined ? [] : value["deprecatedIds"];
   if (!Array.isArray(deprecatedIds)) return null;
   return {
-    id: value.id,
-    name: value.name,
-    exerciseIds: parseStrings(value.exerciseIds),
+    id: value["id"],
+    name: value["name"],
+    exerciseIds: parseStrings(value["exerciseIds"]),
     deprecatedIds: parseStrings(deprecatedIds),
   };
 }
@@ -834,25 +840,28 @@ function parseLogs(value: readonly unknown[]): RpLog[] {
 
 function parseLog(value: unknown): RpLog | null {
   if (!isRecord(value)) return null;
-  const rowId = parseRowId(value.rowId);
+  const rowId = parseRowId(value["rowId"]);
   if (!rowId) return null;
-  if (typeof value.exerciseId !== "string" || value.exerciseId.length === 0)
+  if (
+    typeof value["exerciseId"] !== "string" ||
+    value["exerciseId"].length === 0
+  )
     return null;
-  const recordedAt = parseRecordedAt(value.recordedAt);
+  const recordedAt = parseRecordedAt(value["recordedAt"]);
   if (recordedAt === undefined) return null;
   const sets = parseLogSets(value);
   if (!sets) return null;
-  return { rowId, exerciseId: value.exerciseId, recordedAt, sets };
+  return { rowId, exerciseId: value["exerciseId"], recordedAt, sets };
 }
 
 function parseLogSets(value: Record<string, unknown>): RpLogSet[] | null {
-  if (value.sets === undefined) {
+  if (value["sets"] === undefined) {
     const legacy = parseLegacySet(value);
     return legacy ? [legacy] : null;
   }
-  if (!Array.isArray(value.sets)) return null;
+  if (!Array.isArray(value["sets"])) return null;
   const sets: RpLogSet[] = [];
-  for (const item of value.sets) {
+  for (const item of value["sets"]) {
     const set = parseLogSet(item);
     if (set) sets.push(set);
   }
@@ -861,22 +870,22 @@ function parseLogSets(value: Record<string, unknown>): RpLogSet[] | null {
 }
 
 function parseLegacySet(value: Record<string, unknown>): RpLogSet | null {
-  const reps = parseSafeInt(value.reps);
+  const reps = parseSafeInt(value["reps"]);
   if (reps === null) return null;
-  const weightHundredths = parseHundredths(value.weightHundredths);
+  const weightHundredths = parseHundredths(value["weightHundredths"]);
   if (weightHundredths === undefined) return null;
   return { setIndex: 1, reps, weightHundredths, unit: "kg" };
 }
 
 function parseLogSet(value: unknown): RpLogSet | null {
   if (!isRecord(value)) return null;
-  const setIndex = parseSafeInt(value.setIndex);
+  const setIndex = parseSafeInt(value["setIndex"]);
   if (setIndex === null || setIndex < 1) return null;
-  const reps = parseSafeInt(value.reps);
+  const reps = parseSafeInt(value["reps"]);
   if (reps === null) return null;
-  const weightHundredths = parseHundredths(value.weightHundredths);
+  const weightHundredths = parseHundredths(value["weightHundredths"]);
   if (weightHundredths === undefined) return null;
-  const unit = parseUnit(value.unit);
+  const unit = parseUnit(value["unit"]);
   if (!unit) return null;
   return { setIndex, reps, weightHundredths, unit };
 }

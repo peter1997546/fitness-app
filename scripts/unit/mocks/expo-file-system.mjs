@@ -1,6 +1,9 @@
+/** @type {Map<string, Uint8Array>} */
 const files = new Map();
+/** @type {Set<string>} */
 const folders = new Set();
 
+/** @param {unknown[]} parts */
 function joinUri(parts) {
   return parts
     .map((part) => {
@@ -19,6 +22,7 @@ export const Paths = {
 export const FileMode = { ReadOnly: "r" };
 
 export class Directory {
+  /** @param {...unknown} parts */
   constructor(...parts) {
     this.uri = joinUri(parts);
   }
@@ -31,6 +35,7 @@ export class Directory {
 }
 
 export class File {
+  /** @param {...unknown} parts */
   constructor(...parts) {
     this.uri = joinUri(parts);
   }
@@ -43,12 +48,17 @@ export class File {
   delete() {
     files.delete(this.uri);
   }
+  /** @param {Uint8Array | ArrayBuffer | ArrayLike<number>} bytes */
   async write(bytes) {
     files.set(
       this.uri,
       bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
     );
   }
+  /**
+   * @param {{ uri: string }} dest
+   * @param {{ overwrite?: boolean } | undefined} options
+   */
   async copy(dest, options) {
     const source = files.get(this.uri);
     if (!source) throw new Error("missing");
@@ -66,9 +76,11 @@ export class File {
       get offset() {
         return offset;
       },
+      /** @param {number} value */
       set offset(value) {
         offset = value;
       },
+      /** @param {number} length */
       readBytesSync(length) {
         const slice = bytes.subarray(offset, offset + length);
         offset += slice.byteLength;
@@ -84,6 +96,10 @@ export function resetFileSystem() {
   folders.clear();
 }
 
+/**
+ * @param {string} uri
+ * @param {Uint8Array | string} bytes
+ */
 export function putFile(uri, bytes) {
   files.set(
     uri,
@@ -93,6 +109,7 @@ export function putFile(uri, bytes) {
   );
 }
 
+/** @param {string} uri */
 export function readFile(uri) {
   return files.get(uri) ?? null;
 }

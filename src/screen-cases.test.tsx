@@ -62,20 +62,20 @@ void test("log screen records a set, shows history, and saves", async () => {
   assert.equal(textOf(tree).includes("換動作"), true);
   changeText(tree, "set-weight-0", "55");
   changeText(tree, "set-reps-0", "7");
-  assert.equal(byTestId(tree, "set-weight-0").props.value, "55");
-  assert.equal(byTestId(tree, "set-reps-0").props.value, "7");
+  assert.equal(byTestId(tree, "set-weight-0").props["value"], "55");
+  assert.equal(byTestId(tree, "set-reps-0").props["value"], "7");
   press(tree, "save-log");
   await flushUpdates();
-  assert.equal(byTestId(tree, "set-weight-0").props.value, "55");
-  assert.equal(byTestId(tree, "set-reps-0").props.value, "7");
+  assert.equal(byTestId(tree, "set-weight-0").props["value"], "55");
+  assert.equal(byTestId(tree, "set-reps-0").props["value"], "7");
   assert.equal(textOf(tree).includes("已儲存"), true);
   assert.equal(textOf(tree).includes("歷史紀錄"), true);
   pressLabel(tree, "換動作");
   pressLabel(tree, "高位下拉");
   press(tree, "reset-peak");
   await flushUpdates();
-  assert.equal(byTestId(tree, "set-weight-0").props.value, "");
-  assert.equal(byTestId(tree, "set-reps-0").props.value, "");
+  assert.equal(byTestId(tree, "set-weight-0").props["value"], "");
+  assert.equal(byTestId(tree, "set-reps-0").props["value"], "");
 });
 
 void test("movement detail can add and the library can rank gym members", async () => {
@@ -146,21 +146,21 @@ void test("ranked gym members can move and photos can be reordered or deleted", 
     textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
   const down = library.root.findAll(
     (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("rank-down-"),
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("rank-down-"),
   )[0];
   if (!down) throw new Error("rank down");
-  press(library, String(down.props.testID));
+  press(library, String(down.props["testID"]));
   const afterDownFirst =
     textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
   assert.equal(afterDownFirst, !beforeFirst);
   const up = library.root.findAll(
     (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("rank-up-"),
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("rank-up-"),
   )[0];
   if (!up) throw new Error("rank up");
-  press(library, String(up.props.testID));
+  press(library, String(up.props["testID"]));
   const afterUpFirst =
     textOf(library).indexOf(first.name) < textOf(library).indexOf(second.name);
   assert.equal(afterUpFirst, beforeFirst);
@@ -308,55 +308,55 @@ void test("manual board edits days, reps, sets, order, and loads the six-day she
   assert.equal(textOf(tree).includes("垂直拉"), true);
   const low = tree.root.findAll(
     (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("rep-low-"),
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("rep-low-"),
   )[0];
   const high = tree.root.findAll(
     (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("rep-high-"),
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("rep-high-"),
   )[0];
   if (!low || !high) throw new Error("reps");
-  const blockId = String(low.props.testID).slice("rep-low-".length);
+  const blockId = String(low.props["testID"]).slice("rep-low-".length);
   changeText(tree, `rep-low-${blockId}`, "5");
   changeText(tree, `rep-high-${blockId}`, "8");
-  assert.equal(byTestId(tree, `rep-low-${blockId}`).props.value, "5");
-  assert.equal(byTestId(tree, `rep-high-${blockId}`).props.value, "8");
+  assert.equal(byTestId(tree, `rep-low-${blockId}`).props["value"], "5");
+  assert.equal(byTestId(tree, `rep-high-${blockId}`).props["value"], "8");
   const sets = tree.root.findAll((node) =>
-    isManualSetsId(node.props.testID),
+    isManualSetsId(node.props["testID"]),
   )[0];
   if (!sets) throw new Error("sets");
-  const setsId = String(sets.props.testID);
-  assert.equal(byTestId(tree, setsId).props.children, "3 組");
+  const setsId = String(sets.props["testID"]);
+  assert.equal(byTestId(tree, setsId).props["children"], "3 組");
   pressLabel(tree, "多一組");
-  assert.equal(byTestId(tree, setsId).props.children, "4 組");
+  assert.equal(byTestId(tree, setsId).props["children"], "4 組");
   pressLabel(tree, "少一組");
-  assert.equal(byTestId(tree, setsId).props.children, "3 組");
+  assert.equal(byTestId(tree, setsId).props["children"], "3 組");
   const orderBefore = manualSetOrder(tree);
   const down = tree.root.findAll(
     (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("manual-down-"),
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("manual-down-"),
   )[0];
   if (!down) throw new Error("down");
-  press(tree, String(down.props.testID));
+  press(tree, String(down.props["testID"]));
   const orderAfterDown = manualSetOrder(tree);
   assert.notDeepEqual(orderAfterDown, orderBefore);
   const up = tree.root.findAll(
     (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("manual-up-"),
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("manual-up-"),
   )[0];
   if (!up) throw new Error("up");
-  press(tree, String(up.props.testID));
+  press(tree, String(up.props["testID"]));
   assert.deepEqual(manualSetOrder(tree), orderBefore);
   const remove = tree.root.findAll(
     (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("manual-remove-"),
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("manual-remove-"),
   )[0];
   if (!remove) throw new Error("remove");
-  press(tree, String(remove.props.testID));
+  press(tree, String(remove.props["testID"]));
   assert.equal(manualSetOrder(tree).length, orderBefore.length - 1);
   pressLabel(tree, "改天數");
   assert.equal(textOf(tree).includes("每週幾天"), true);
@@ -374,10 +374,10 @@ function isManualSetsId(testID: unknown): testID is string {
 function manualSetOrder(tree: Awaited<ReturnType<typeof renderApp>>): string[] {
   const ids: string[] = [];
   for (const node of tree.root.findAll((item) =>
-    isManualSetsId(item.props.testID),
+    isManualSetsId(item.props["testID"]),
   )) {
-    if (!isManualSetsId(node.props.testID)) continue;
-    const id = node.props.testID;
+    if (!isManualSetsId(node.props["testID"])) continue;
+    const id = node.props["testID"];
     if (!ids.includes(id)) ids.push(id);
   }
   return ids;

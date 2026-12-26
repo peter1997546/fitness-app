@@ -22,15 +22,36 @@ import {
 import { probeToolchain } from "./probe.mjs";
 import { ensureJdk, ensureSdk } from "./fetch.mjs";
 
+/**
+ * @typedef {import("./plan.mjs").Pins} Pins
+ * @typedef {import("./plan.mjs").NativeFixture} NativeFixture
+ * @typedef {import("node:child_process").SpawnSyncOptions} SpawnSyncOptions
+ */
+
+/**
+ * @typedef {object} FileSnapshot
+ * @property {string} file
+ * @property {boolean} existed
+ * @property {Buffer | null} bytes
+ */
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
 
-/** @returns {never} */
+/**
+ * @param {string} message
+ * @returns {never}
+ */
 function fail(message) {
   console.error(message);
   process.exit(1);
 }
 
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @param {SpawnSyncOptions} options
+ */
 function run(command, args, options) {
   const batch = process.platform === "win32" && /\.(bat|cmd)$/i.test(command);
   const launch = batch
@@ -48,6 +69,11 @@ function run(command, args, options) {
   }
 }
 
+/**
+ * @param {string | null | undefined} jdkHome
+ * @param {string | null | undefined} sdkRoot
+ * @returns {NodeJS.ProcessEnv}
+ */
 function toolEnv(jdkHome, sdkRoot) {
   const nodeDir = path.dirname(process.execPath);
   const parts = [nodeDir];
@@ -56,19 +82,23 @@ function toolEnv(jdkHome, sdkRoot) {
     parts.push(path.join(sdkRoot, "platform-tools"));
     parts.push(path.join(sdkRoot, "cmdline-tools", "latest", "bin"));
   }
-  if (process.env.PATH) parts.push(process.env.PATH);
+  if (process.env["PATH"]) parts.push(process.env["PATH"]);
   const env = /** @type {NodeJS.ProcessEnv} */ ({
     ...process.env,
     PATH: parts.join(path.delimiter),
   });
-  if (jdkHome) env.JAVA_HOME = jdkHome;
+  if (jdkHome) env["JAVA_HOME"] = jdkHome;
   if (sdkRoot) {
-    env.ANDROID_HOME = sdkRoot;
-    env.ANDROID_SDK_ROOT = sdkRoot;
+    env["ANDROID_HOME"] = sdkRoot;
+    env["ANDROID_SDK_ROOT"] = sdkRoot;
   }
   return env;
 }
 
+/**
+ * @param {string[]} files
+ * @returns {FileSnapshot[]}
+ */
 export function snapshotFiles(files) {
   return files.map((file) => {
     if (!fs.existsSync(file)) return { file, existed: false, bytes: null };
@@ -76,16 +106,23 @@ export function snapshotFiles(files) {
   });
 }
 
+/**
+ * @param {FileSnapshot[]} snapshots
+ */
 export function restoreFiles(snapshots) {
   for (const item of snapshots) {
     if (!item.existed) {
       fs.rmSync(item.file, { force: true });
       continue;
     }
-    fs.writeFileSync(item.file, item.bytes);
+    fs.writeFileSync(item.file, /** @type {Buffer} */ (item.bytes));
   }
 }
 
+/**
+ * @param {string} dir
+ * @param {(file: string) => void} visit
+ */
 function walkAndroid(dir, visit) {
   if (!fs.existsSync(dir)) return;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -109,12 +146,22 @@ const SKIP_SYNC_DIRS = new Set([
 const BUILD_MARKER = ".fitness-app-build";
 const SYNC_MANIFEST = ".fitness-app-sync.json";
 
+/**
+ * @param {string} file
+ * @returns {number | null}
+ */
 function mtimeMs(file) {
   return fs.existsSync(file) ? fs.statSync(file).mtimeMs : null;
 }
 
+/**
+ * @param {string} checkout
+ * @param {string} buildRoot
+ */
 export function syncBuildTree(checkout, buildRoot) {
+  /** @type {string[]} */
   const files = [];
+  /** @param {string} dir */
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (SKIP_SYNC_DIRS.has(entry.name)) continue;
@@ -125,9 +172,11 @@ export function syncBuildTree(checkout, buildRoot) {
   }
   walk(checkout);
   const manifestPath = path.join(buildRoot, SYNC_MANIFEST);
-  const previous = fs.existsSync(manifestPath)
-    ? JSON.parse(fs.readFileSync(manifestPath, "utf8"))
-    : [];
+  const previous = /** @type {string[]} */ (
+    fs.existsSync(manifestPath)
+      ? JSON.parse(fs.readFileSync(manifestPath, "utf8"))
+      : []
+  );
   const next = new Set(files);
   for (const rel of previous) {
     if (!next.has(rel)) fs.rmSync(path.join(buildRoot, rel), { force: true });
@@ -148,6 +197,11 @@ export function syncBuildTree(checkout, buildRoot) {
   fs.writeFileSync(manifestPath, `${JSON.stringify(files)}\n`);
 }
 
+/**
+ * @param {string} dir
+ * @param {string} checkout
+ * @returns {"missing" | "ours" | "other"}
+ */
 function inspectBuildRoot(dir, checkout) {
   if (!fs.existsSync(dir)) return "missing";
   const marker = path.join(dir, BUILD_MARKER);
@@ -159,7 +213,12 @@ function inspectBuildRoot(dir, checkout) {
     : "other";
 }
 
+/**
+ * @param {string} packageDir
+ * @returns {string[]}
+ */
 function cppFiles(packageDir) {
+  /** @type {string[]} */
   const found = [];
   const skipped = new Set([
     "node_modules",
@@ -173,6 +232,7 @@ function cppFiles(packageDir) {
     "tests",
     "docs",
   ]);
+  /** @param {string} dir */
   function walk(dir) {
     if (!fs.existsSync(dir)) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -188,7 +248,12 @@ function cppFiles(packageDir) {
   return found;
 }
 
+/**
+ * @param {string} buildRoot
+ * @returns {NativeFixture[]}
+ */
 function diskNativeFixtures(buildRoot) {
+  /** @type {Record<string, string[]>} */
   const filesByPackage = {};
   for (const fixture of nativeFixtures()) {
     const packageDir = path.join(
@@ -202,7 +267,11 @@ function diskNativeFixtures(buildRoot) {
   return withDiskFilenames(nativeFixtures(), filesByPackage);
 }
 
+/**
+ * @param {string} root
+ */
 function readDeclaredNdk(root) {
+  /** @type {{ text: string }[]} */
   const androidFiles = [];
   walkAndroid(path.join(root, "android"), (file) => {
     const base = path.basename(file);
@@ -227,6 +296,12 @@ function readDeclaredNdk(root) {
   return declaredNdkVersion({ androidFiles, versionCatalog });
 }
 
+/**
+ * @param {string} checkout
+ * @param {string} abi
+ * @param {number} objectPathMax
+ * @returns {string}
+ */
 function chooseBuildRoot(checkout, abi, objectPathMax) {
   if (process.platform !== "win32") return checkout;
   const fitting = fittingNativeRoots({ checkout, abi, objectPathMax });
@@ -257,6 +332,9 @@ function chooseBuildRoot(checkout, abi, objectPathMax) {
   return claimed;
 }
 
+/**
+ * @param {Pins} pins
+ */
 function requireBuildInputs(pins) {
   if (!nodeMeetsMinimum(process.versions.node, pins.nodeMajorMin)) {
     fail(`Node ${process.versions.node} is below ${pins.nodeMajorMin}.`);
@@ -266,6 +344,9 @@ function requireBuildInputs(pins) {
   return abiPlan;
 }
 
+/**
+ * @param {string} buildRoot
+ */
 export function npmSnapshot(buildRoot) {
   return {
     nodeModulesMtimeMs: mtimeMs(path.join(buildRoot, "node_modules")),
@@ -276,6 +357,11 @@ export function npmSnapshot(buildRoot) {
   };
 }
 
+/**
+ * @param {string} buildRoot
+ * @param {NodeJS.ProcessEnv} env
+ * @param {{ npm: { run: boolean, reason: string | null } }} plan
+ */
 function runNpmCi(buildRoot, env, plan) {
   if (!plan.npm.run) {
     console.log("Skipping npm ci. node_modules is current.");
@@ -289,6 +375,11 @@ function runNpmCi(buildRoot, env, plan) {
   run(npm, ["ci"], { cwd: buildRoot, env, stdio: "inherit" });
 }
 
+/**
+ * @param {string} buildRoot
+ * @param {string} abi
+ * @param {Pins} pins
+ */
 function requireNativeFit(buildRoot, abi, pins) {
   const diskReport = nativeBuildReport(
     buildRoot,
@@ -303,6 +394,10 @@ function requireNativeFit(buildRoot, abi, pins) {
   }
 }
 
+/**
+ * @param {string} buildRoot
+ * @param {NodeJS.ProcessEnv} env
+ */
 function prebuildAndroid(buildRoot, env) {
   const expoCli = path.join(buildRoot, "node_modules", "expo", "bin", "cli");
   if (!fs.existsSync(expoCli)) {
@@ -324,6 +419,10 @@ function prebuildAndroid(buildRoot, env) {
   restoreFiles(preserved);
 }
 
+/**
+ * @param {string} buildRoot
+ * @returns {string}
+ */
 function gradleBinary(buildRoot) {
   return path.join(
     buildRoot,
@@ -332,6 +431,11 @@ function gradleBinary(buildRoot) {
   );
 }
 
+/**
+ * @param {string} buildRoot
+ * @param {string} checkout
+ * @param {Pins} pins
+ */
 function copyReleaseApk(buildRoot, checkout, pins) {
   const releaseDir = path.join(
     buildRoot,
@@ -399,7 +503,11 @@ const calledDirectly =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (calledDirectly) {
   main().catch((error) => {
-    console.error(error && error.message ? error.message : error);
+    const message =
+      error && typeof error === "object" && "message" in error
+        ? error.message
+        : error;
+    console.error(message);
     process.exit(1);
   });
 }

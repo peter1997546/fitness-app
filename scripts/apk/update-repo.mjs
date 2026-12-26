@@ -11,20 +11,37 @@ import {
   planGitUpdate,
 } from "./plan.mjs";
 
+/**
+ * @typedef {import("./plan.mjs").GitFacts} GitFacts
+ */
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
 
+/**
+ * @param {string} message
+ * @returns {never}
+ */
 function fail(message) {
   console.error(message);
   process.exit(1);
 }
 
+/**
+ * @param {NodeJS.ErrnoException} error
+ * @returns {string}
+ */
 function gitErrorMessage(error) {
   if ("code" in error && error.code === "ENOENT")
     return "git was not found on PATH.";
   return error.message;
 }
 
+/**
+ * @param {string[]} args
+ * @param {boolean} allowFailure
+ * @returns {{ ok: boolean, stdout: string, stderr: string }}
+ */
 function git(args, allowFailure) {
   const result = spawnSync("git", args, { cwd: repoRoot, encoding: "utf8" });
   if (result.error) {
@@ -49,6 +66,9 @@ function git(args, allowFailure) {
   };
 }
 
+/**
+ * @returns {GitFacts}
+ */
 function readFacts() {
   const inside = git(["rev-parse", "--is-inside-work-tree"], true);
   if (!inside.ok || inside.stdout.trim() !== "true") {
@@ -110,7 +130,7 @@ function main() {
     console.log(first.message);
     process.exit(1);
   }
-  const fetched = git(gitFetchArgs(facts.upstream), true);
+  const fetched = git(gitFetchArgs(facts.isRepo ? facts.upstream : null), true);
   if (!fetched.ok) {
     fail((fetched.stderr || "git fetch failed.").trim());
   }

@@ -100,8 +100,243 @@ const LOWER_IS_BETTER = new Set([
 const PLAYWRIGHT_INSTALL =
   "npm ci --prefix .cursor/skills/verify-fitness-app/scripts";
 
-const READY_MS = Number(process.env.UIUX_MEASURE_READY_MS || 240000);
+const READY_MS = Number(process.env["UIUX_MEASURE_READY_MS"] || 240000);
 
+/**
+ * @typedef {object} CssColor
+ * @property {number} r
+ * @property {number} g
+ * @property {number} b
+ * @property {number} a
+ */
+
+/**
+ * @typedef {object} Box
+ * @property {number} x
+ * @property {number} y
+ * @property {number} width
+ * @property {number} height
+ */
+
+/**
+ * @typedef {object} TextSample
+ * @property {string} text
+ * @property {CssColor | string} color
+ * @property {CssColor | string} background
+ * @property {number} fontSize
+ * @property {string | number} fontWeight
+ */
+
+/**
+ * @typedef {object} ControlSample
+ * @property {string} name
+ * @property {string} role
+ * @property {string} tag
+ * @property {number} width
+ * @property {number} height
+ * @property {number} x
+ * @property {number} y
+ * @property {boolean} inDock
+ * @property {string | null} ariaSelected
+ * @property {number} borderWidth
+ * @property {CssColor | string | null} borderColor
+ * @property {CssColor | string | null} background
+ * @property {CssColor | string | null} parentBackground
+ */
+
+/**
+ * @typedef {object} DockButton
+ * @property {string} name
+ * @property {number} bottomGap
+ */
+
+/**
+ * @typedef {object} PageSample
+ * @property {string} url
+ * @property {TextSample[]} texts
+ * @property {ControlSample[]} controls
+ * @property {Box | null} dockBox
+ * @property {DockButton[]} dockButtons
+ * @property {boolean} emptyCopyVisible
+ * @property {number} [choiceCount]
+ */
+
+/**
+ * @typedef {object} SmallestControl
+ * @property {string} name
+ * @property {number} width
+ * @property {number} height
+ * @property {number} side
+ * @property {string} [screen]
+ * @property {string} [scheme]
+ */
+
+/**
+ * @typedef {object} ScreenMeasure
+ * @property {string} name
+ * @property {string} scheme
+ * @property {string} url
+ * @property {number | null} minTextContrast
+ * @property {number} failingTextCount
+ * @property {number} controlCount
+ * @property {number} undersized44Count
+ * @property {number} occludedControlCount
+ * @property {number[]} dockBottomGaps
+ * @property {boolean} [emptyCopyVisible]
+ */
+
+/**
+ * @typedef {object} Dimension
+ * @property {string} id
+ * @property {string} unit
+ * @property {number | null} value
+ * @property {string} status
+ * @property {string} evidence
+ * @property {string} [formula]
+ * @property {Record<string, unknown>} [inputs]
+ */
+
+/**
+ * @typedef {object} KnownTask
+ * @property {string} id
+ * @property {number} steps
+ * @property {string} evidence
+ */
+
+/**
+ * @typedef {object} SourceMetrics
+ * @property {number[]} fontSizes
+ * @property {number[]} spaces
+ * @property {number} navDepth
+ * @property {string[]} routes
+ * @property {string[]} errorCopy
+ * @property {string[]} emptyCopy
+ * @property {number} rawPressableInApp
+ */
+
+/**
+ * @typedef {object} LiveAggregate
+ * @property {number | null} minNonTextContrast
+ * @property {number} failingNonTextCount
+ * @property {number | null} minTouchSide
+ * @property {SmallestControl | null} [smallestControl]
+ * @property {number} undersized44Count
+ * @property {number} undersized24Count
+ * @property {number | null} maxChoiceCount
+ * @property {number | null} maxBackCost
+ * @property {number | null} choicesMissingSelected
+ * @property {number | null} unnamedControlCount
+ */
+
+/**
+ * @typedef {object} ScreenStats
+ * @property {number} failingText
+ * @property {number | null} minText
+ * @property {number | null} minDock
+ * @property {number} occluded
+ * @property {number | null} maxControls
+ * @property {ScreenMeasure[]} emptyGyms
+ * @property {ScreenMeasure[]} emptyPlans
+ * @property {boolean} emptyCopySeen
+ */
+
+/**
+ * @typedef {object} ControlStats
+ * @property {ControlSample[]} undersized44
+ * @property {ControlSample[]} undersized24
+ * @property {ControlSample[]} unnamed
+ * @property {number[]} nonText
+ * @property {number | null} minTouchSide
+ * @property {SmallestControl | null} smallestControl
+ * @property {number} choicesMissingSelected
+ * @property {number} choiceCount
+ */
+
+/**
+ * @typedef {object} FailingText
+ * @property {string} text
+ * @property {number} ratio
+ * @property {number} fontSize
+ * @property {number} need
+ */
+
+/**
+ * @typedef {object} MeasuredSample
+ * @property {number | null} minTextContrast
+ * @property {number} failingTextCount
+ * @property {FailingText[]} failingText
+ * @property {number} controlCount
+ * @property {number} undersized44Count
+ * @property {number} undersized24Count
+ * @property {ControlSample[]} undersized44
+ * @property {number | null} minTouchSide
+ * @property {SmallestControl | null} smallestControl
+ * @property {number} occludedControlCount
+ * @property {ControlSample[]} occluded
+ * @property {number[]} dockBottomGaps
+ * @property {number | null} minNonTextContrast
+ * @property {number} failingNonTextCount
+ * @property {number} unnamedControlCount
+ * @property {ControlSample[]} unnamed
+ * @property {number} choiceCount
+ * @property {number} choicesMissingSelected
+ * @property {boolean} emptyCopyVisible
+ */
+
+/**
+ * @typedef {MeasuredSample & { name: string, scheme: string, backCost: number }} LiveScreen
+ */
+
+/**
+ * @typedef {object} MeasureReport
+ * @property {string} measuredAt
+ * @property {{ width: number, height: number }} viewport
+ * @property {ReturnType<typeof screenRows>} screens
+ * @property {Array<Dimension | undefined>} dimensions
+ * @property {KnownTask[]} tasks
+ */
+
+/**
+ * @typedef {object} LocatorLike
+ * @property {(options: { visible?: boolean }) => LocatorLike} filter
+ * @property {() => LocatorLike} first
+ * @property {(options?: { timeout?: number }) => Promise<void>} waitFor
+ * @property {() => Promise<void>} click
+ */
+
+/**
+ * @typedef {object} MeasurePage
+ * @property {(timeout: number) => void} setDefaultTimeout
+ * @property {() => string} url
+ * @property {(url: string, options?: { waitUntil?: string }) => Promise<unknown>} goto
+ * @property {(pageFunction: () => boolean, arg?: unknown, options?: { timeout?: number }) => Promise<unknown>} waitForFunction
+ * @property {(url: (url: URL) => boolean, options?: { timeout?: number }) => Promise<unknown>} waitForURL
+ * @property {(selector: string) => { innerText: () => Promise<string> }} locator
+ * @property {(text: string, options?: { exact?: boolean }) => LocatorLike} getByText
+ * @property {(testId: string) => LocatorLike} getByTestId
+ * @property {(role: string, options?: { name?: string, exact?: boolean }) => LocatorLike} getByRole
+ * @property {<T>(pageFunction: () => T) => Promise<T>} evaluate
+ */
+
+/**
+ * @typedef {object} MeasureBrowser
+ * @property {(options: { viewport: { width: number, height: number }, locale: string, colorScheme: string, deviceScaleFactor: number }) => Promise<{ newPage: () => Promise<MeasurePage>, close: () => Promise<void> }>} newContext
+ * @property {() => Promise<void>} close
+ */
+
+/**
+ * @typedef {object} ScreenSpec
+ * @property {string | RegExp} [path]
+ * @property {string} [testid]
+ * @property {string} [title]
+ * @property {string} [text]
+ * @property {boolean} [exact]
+ */
+
+/**
+ * @param {unknown} value
+ * @returns {CssColor | null}
+ */
 export function parseCssColor(value) {
   if (typeof value !== "string") return null;
   const text = value.trim().toLowerCase();
@@ -129,11 +364,19 @@ export function parseCssColor(value) {
   return null;
 }
 
+/**
+ * @param {number} channel
+ * @returns {number}
+ */
 function channelLuminance(channel) {
   const scaled = channel / 255;
   return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
 }
 
+/**
+ * @param {CssColor} color
+ * @returns {number}
+ */
 export function relativeLuminance(color) {
   return (
     0.2126 * channelLuminance(color.r) +
@@ -142,6 +385,11 @@ export function relativeLuminance(color) {
   );
 }
 
+/**
+ * @param {CssColor} foreground
+ * @param {CssColor} background
+ * @returns {number}
+ */
 export function contrastRatio(foreground, background) {
   const first = relativeLuminance(foreground);
   const second = relativeLuminance(background);
@@ -150,6 +398,10 @@ export function contrastRatio(foreground, background) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/**
+ * @param {unknown} weight
+ * @returns {number}
+ */
 export function fontWeightNumber(weight) {
   if (weight === "bold" || weight === "bolder") return 700;
   if (weight === "normal" || weight === "lighter") return 400;
@@ -157,22 +409,41 @@ export function fontWeightNumber(weight) {
   return Number.isFinite(numeric) ? numeric : 400;
 }
 
+/**
+ * @param {unknown} fontSize
+ * @param {unknown} fontWeight
+ * @returns {boolean}
+ */
 export function isLargeText(fontSize, fontWeight) {
   const size = Number(fontSize);
   const weight = fontWeightNumber(fontWeight);
   return size >= 24 || (size >= 18.67 && weight >= 700);
 }
 
+/**
+ * @param {unknown} fontSize
+ * @param {unknown} fontWeight
+ * @returns {number}
+ */
 export function contrastNeed(fontSize, fontWeight) {
   return isLargeText(fontSize, fontWeight)
     ? TEXT_CONTRAST_LARGE
     : TEXT_CONTRAST_NORMAL;
 }
 
+/**
+ * @param {number} ratio
+ * @param {unknown} fontSize
+ * @param {unknown} fontWeight
+ * @returns {boolean}
+ */
 export function textMeetsContrast(ratio, fontSize, fontWeight) {
   return ratio >= contrastNeed(fontSize, fontWeight);
 }
 
+/**
+ * @returns {KnownTask[]}
+ */
 export function knownTasks() {
   return [
     {
@@ -196,6 +467,11 @@ export function knownTasks() {
   ];
 }
 
+/**
+ * @param {string} dir
+ * @param {string[]} files
+ * @returns {void}
+ */
 function walkFiles(dir, files) {
   if (!fs.existsSync(dir)) return;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -213,10 +489,19 @@ function walkFiles(dir, files) {
   }
 }
 
+/**
+ * @param {number[]} values
+ * @returns {number[]}
+ */
 function uniqueSorted(values) {
   return [...new Set(values)].sort((left, right) => left - right);
 }
 
+/**
+ * @param {string} text
+ * @param {string} marker
+ * @returns {string}
+ */
 function blockAfter(text, marker) {
   const start = text.indexOf(marker);
   if (start < 0) return "";
@@ -233,14 +518,24 @@ function blockAfter(text, marker) {
   return "";
 }
 
+/**
+ * @param {string} block
+ * @param {RegExp} pattern
+ * @returns {number[]}
+ */
 function tokenNumbers(block, pattern) {
   return uniqueSorted(
     [...block.matchAll(pattern)].map((match) => Number(match[1])),
   );
 }
 
+/**
+ * @param {string} root
+ * @returns {string[]}
+ */
 function appRoutes(root) {
   const appDir = path.join(root, "src/app");
+  /** @type {string[]} */
   const routeFiles = [];
   walkFiles(appDir, routeFiles);
   return routeFiles
@@ -248,6 +543,10 @@ function appRoutes(root) {
     .filter((rel) => rel !== "_layout.tsx" && !rel.endsWith("/_layout.tsx"));
 }
 
+/**
+ * @param {string} rel
+ * @returns {number}
+ */
 function routeDepth(rel) {
   return rel
     .replace(/\.tsx$/, "")
@@ -255,6 +554,10 @@ function routeDepth(rel) {
     .filter((part) => part !== "index").length;
 }
 
+/**
+ * @param {string[]} routes
+ * @returns {number}
+ */
 function navDepthOf(routes) {
   if (routes.length === 0) return 0;
   return Math.max(...routes.map(routeDepth));
@@ -270,11 +573,21 @@ const ERROR_COPY_MARKERS = [
 ];
 const EMPTY_COPY_MARKERS = ["還沒有", "尚無", "還沒有紀錄", "這種類還沒有"];
 
+/**
+ * @param {string} copy
+ * @param {readonly string[]} markers
+ * @returns {boolean}
+ */
 function copyHasMarker(copy, markers) {
   return markers.some((marker) => copy.includes(marker));
 }
 
+/**
+ * @param {string} root
+ * @returns {{ errorCopy: string[], emptyCopy: string[], rawPressableInApp: number }}
+ */
 function scanSrcCopy(root) {
+  /** @type {string[]} */
   const srcFiles = [];
   walkFiles(path.join(root, "src"), srcFiles);
   const errorCopy = new Set();
@@ -288,6 +601,7 @@ function scanSrcCopy(root) {
     }
     for (const match of text.matchAll(/["'`]([^"'`]+)["'`]/g)) {
       const copy = match[1];
+      if (copy === undefined) continue;
       if (copyHasMarker(copy, ERROR_COPY_MARKERS)) errorCopy.add(copy);
       if (copyHasMarker(copy, EMPTY_COPY_MARKERS)) emptyCopy.add(copy);
     }
@@ -299,6 +613,10 @@ function scanSrcCopy(root) {
   };
 }
 
+/**
+ * @param {string} [root]
+ * @returns {SourceMetrics}
+ */
 export function readSourceMetrics(root = repoRoot) {
   const tokens = fs.readFileSync(path.join(root, "src/ui/tokens.ts"), "utf8");
   const fontSizes = tokenNumbers(
@@ -322,45 +640,94 @@ export function readSourceMetrics(root = repoRoot) {
   };
 }
 
+/**
+ * @param {string} id
+ * @param {string} unit
+ * @param {number | null} value
+ * @param {string} status
+ * @param {string} evidence
+ * @param {string} formula
+ * @param {Record<string, unknown>} [inputs]
+ * @returns {Dimension}
+ */
 function reading(id, unit, value, status, evidence, formula, inputs = {}) {
   return { id, unit, value, status, evidence, formula, inputs };
 }
 
+/**
+ * @param {number | null} count
+ * @returns {number | null}
+ */
 function choiceEntropy(count) {
   if (typeof count !== "number" || count < 1) return null;
   return Math.log2(count);
 }
 
+/**
+ * @param {number} pointing
+ * @param {number} mental
+ * @param {number} keystrokes
+ * @returns {number}
+ */
 function klmSeconds(pointing, mental, keystrokes) {
   return pointing * 1.1 + mental * 1.35 + keystrokes * 0.2;
 }
 
+/**
+ * @param {Array<number | null | undefined>} values
+ * @returns {number | null}
+ */
 function minNumber(values) {
   const present = values.filter(
+    /**
+     * @param {number | null | undefined} value
+     * @returns {value is number}
+     */
     (value) => typeof value === "number" && Number.isFinite(value),
   );
   if (present.length === 0) return null;
   return Math.min(...present);
 }
 
+/**
+ * @param {Array<number | null | undefined>} values
+ * @returns {number | null}
+ */
 function maxNumber(values) {
   const present = values.filter(
+    /**
+     * @param {number | null | undefined} value
+     * @returns {value is number}
+     */
     (value) => typeof value === "number" && Number.isFinite(value),
   );
   if (present.length === 0) return null;
   return Math.max(...present);
 }
 
+/**
+ * @param {number | null} value
+ * @param {boolean} failing
+ * @returns {string}
+ */
 function statusOrUnmeasured(value, failing) {
   if (value === null) return "unmeasured";
   if (failing) return "fail";
   return "pass";
 }
 
+/**
+ * @param {number | null} value
+ * @returns {string}
+ */
 function passIfPresent(value) {
   return value === null ? "unmeasured" : "pass";
 }
 
+/**
+ * @param {ScreenMeasure[]} screens
+ * @returns {ScreenStats}
+ */
 function assembleScreenStats(screens) {
   const emptyGyms = screens.filter((screen) => screen.name === "gyms-empty");
   const emptyPlans = screens.filter((screen) => screen.name === "plans-empty");
@@ -382,6 +749,11 @@ function assembleScreenStats(screens) {
   };
 }
 
+/**
+ * @param {ScreenMeasure[]} emptyGyms
+ * @param {ScreenMeasure[]} emptyPlans
+ * @returns {boolean}
+ */
 function emptyCopySeenOn(emptyGyms, emptyPlans) {
   if (emptyGyms.length === 0 || emptyPlans.length === 0) return false;
   return (
@@ -390,18 +762,35 @@ function emptyCopySeenOn(emptyGyms, emptyPlans) {
   );
 }
 
+/**
+ * @param {number[]} fontSizes
+ * @returns {number[]}
+ */
 function typeStepsOf(fontSizes) {
+  /** @type {number[]} */
   const typeSteps = [];
   for (let index = 1; index < fontSizes.length; index += 1) {
-    typeSteps.push(fontSizes[index] / fontSizes[index - 1]);
+    const current = fontSizes[index];
+    const previous = fontSizes[index - 1];
+    if (current === undefined || previous === undefined) continue;
+    typeSteps.push(current / previous);
   }
   return typeSteps;
 }
 
+/**
+ * @param {number[]} typeSteps
+ * @returns {number | null}
+ */
 function minTypeStepOf(typeSteps) {
   return typeSteps.length ? Math.min(...typeSteps) : null;
 }
 
+/**
+ * @param {number | null} minText
+ * @param {number} failingText
+ * @returns {Dimension}
+ */
 function textContrastReading(minText, failingText) {
   return reading(
     "textContrast",
@@ -416,6 +805,10 @@ function textContrastReading(minText, failingText) {
   );
 }
 
+/**
+ * @param {LiveAggregate} live
+ * @returns {Dimension}
+ */
 function nonTextContrastReading(live) {
   return reading(
     "nonTextContrast",
@@ -430,11 +823,20 @@ function nonTextContrastReading(live) {
   );
 }
 
+/**
+ * @param {SmallestControl | null | undefined} smallest
+ * @returns {string}
+ */
 function smallestTouchNote(smallest) {
   if (!smallest) return "";
   return ` on ${smallest.scheme}-${smallest.screen} ${smallest.name || "(unnamed)"}`;
 }
 
+/**
+ * @param {LiveAggregate} live
+ * @param {number} undersized44
+ * @returns {Dimension}
+ */
 function touchSizeReading(live, undersized44) {
   const smallest = live.smallestControl;
   return reading(
@@ -455,6 +857,10 @@ function touchSizeReading(live, undersized44) {
   );
 }
 
+/**
+ * @param {number | null} minDock
+ * @returns {Dimension}
+ */
 function dockClearanceReading(minDock) {
   return reading(
     "dockClearance",
@@ -469,6 +875,10 @@ function dockClearanceReading(minDock) {
   );
 }
 
+/**
+ * @param {number} occluded
+ * @returns {Dimension}
+ */
 function occlusionReading(occluded) {
   return reading(
     "occlusion",
@@ -481,6 +891,12 @@ function occlusionReading(occluded) {
   );
 }
 
+/**
+ * @param {SourceMetrics} source
+ * @param {number[]} typeSteps
+ * @param {number | null} minTypeStep
+ * @returns {Dimension}
+ */
 function typeScaleReading(source, typeSteps, minTypeStep) {
   return reading(
     "typeScale",
@@ -495,6 +911,10 @@ function typeScaleReading(source, typeSteps, minTypeStep) {
   );
 }
 
+/**
+ * @param {SourceMetrics} source
+ * @returns {Dimension}
+ */
 function spaceScaleReading(source) {
   return reading(
     "spaceScale",
@@ -509,6 +929,10 @@ function spaceScaleReading(source) {
   );
 }
 
+/**
+ * @param {number | null} maxControls
+ * @returns {Dimension}
+ */
 function densityReading(maxControls) {
   return reading(
     "density",
@@ -523,6 +947,11 @@ function densityReading(maxControls) {
   );
 }
 
+/**
+ * @param {LiveAggregate} live
+ * @param {number | null} entropy
+ * @returns {Dimension}
+ */
 function choiceLoadReading(live, entropy) {
   return reading(
     "choiceLoad",
@@ -537,6 +966,10 @@ function choiceLoadReading(live, entropy) {
   );
 }
 
+/**
+ * @param {SourceMetrics} source
+ * @returns {Dimension}
+ */
 function navDepthReading(source) {
   return reading(
     "navDepth",
@@ -549,6 +982,11 @@ function navDepthReading(source) {
   );
 }
 
+/**
+ * @param {number} logKlm
+ * @param {number} adoptKlm
+ * @returns {Dimension}
+ */
 function taskStepsReading(logKlm, adoptKlm) {
   return reading(
     "taskSteps",
@@ -566,6 +1004,10 @@ function taskStepsReading(logKlm, adoptKlm) {
   );
 }
 
+/**
+ * @param {LiveAggregate} live
+ * @returns {Dimension}
+ */
 function backCostReading(live) {
   return reading(
     "backCost",
@@ -580,6 +1022,10 @@ function backCostReading(live) {
   );
 }
 
+/**
+ * @param {SourceMetrics} source
+ * @returns {Dimension}
+ */
 function errorRecoveryReading(source) {
   return reading(
     "errorRecovery",
@@ -594,10 +1040,19 @@ function errorRecoveryReading(source) {
   );
 }
 
+/**
+ * @param {ScreenStats} stats
+ * @returns {boolean}
+ */
 function emptyScreensMissing(stats) {
   return stats.emptyGyms.length === 0 || stats.emptyPlans.length === 0;
 }
 
+/**
+ * @param {SourceMetrics} source
+ * @param {ScreenStats} stats
+ * @returns {Dimension}
+ */
 function emptyStateReading(source, stats) {
   const missing = emptyScreensMissing(stats);
   return reading(
@@ -613,6 +1068,10 @@ function emptyStateReading(source, stats) {
   );
 }
 
+/**
+ * @param {LiveAggregate} live
+ * @returns {Dimension}
+ */
 function stateVisibilityReading(live) {
   return reading(
     "stateVisibility",
@@ -620,7 +1079,7 @@ function stateVisibilityReading(live) {
     live.choicesMissingSelected,
     statusOrUnmeasured(
       live.choicesMissingSelected,
-      live.choicesMissingSelected > 0,
+      live.choicesMissingSelected !== null && live.choicesMissingSelected > 0,
     ),
     live.choicesMissingSelected === null
       ? "Selected-state attributes were not measured."
@@ -630,6 +1089,10 @@ function stateVisibilityReading(live) {
   );
 }
 
+/**
+ * @param {SourceMetrics} source
+ * @returns {Dimension}
+ */
 function consistencyReading(source) {
   return reading(
     "consistency",
@@ -642,12 +1105,19 @@ function consistencyReading(source) {
   );
 }
 
+/**
+ * @param {LiveAggregate} live
+ * @returns {Dimension}
+ */
 function a11yNameReading(live) {
   return reading(
     "a11yName",
     "count",
     live.unnamedControlCount,
-    statusOrUnmeasured(live.unnamedControlCount, live.unnamedControlCount > 0),
+    statusOrUnmeasured(
+      live.unnamedControlCount,
+      live.unnamedControlCount !== null && live.unnamedControlCount > 0,
+    ),
     live.unnamedControlCount === null
       ? "Accessible names were not measured."
       : `${live.unnamedControlCount} visible controls have an empty accessible name.`,
@@ -656,6 +1126,9 @@ function a11yNameReading(live) {
   );
 }
 
+/**
+ * @returns {Dimension}
+ */
 function taskOutcomeReading() {
   return reading(
     "taskOutcome",
@@ -668,6 +1141,10 @@ function taskOutcomeReading() {
   );
 }
 
+/**
+ * @param {{ screens: ScreenMeasure[], live: LiveAggregate, source: SourceMetrics }} input
+ * @returns {Dimension[]}
+ */
 function buildDimensions({ screens, live, source }) {
   const stats = assembleScreenStats(screens);
   const typeSteps = typeStepsOf(source.fontSizes);
@@ -697,6 +1174,20 @@ function buildDimensions({ screens, live, source }) {
   ];
 }
 
+/**
+ * @param {ScreenMeasure[]} screens
+ * @returns {Array<{
+ *   name: string,
+ *   scheme: string,
+ *   url: string,
+ *   minTextContrast: number | null,
+ *   failingTextCount: number,
+ *   controlCount: number,
+ *   undersized44Count: number,
+ *   occludedControlCount: number,
+ *   dockBottomGaps: number[],
+ * }>}
+ */
 function screenRows(screens) {
   return screens.map((screen) => ({
     name: screen.name,
@@ -711,6 +1202,16 @@ function screenRows(screens) {
   }));
 }
 
+/**
+ * @param {{
+ *   measuredAt: string,
+ *   screens: ScreenMeasure[],
+ *   live: LiveAggregate,
+ *   source: SourceMetrics,
+ *   tasks?: KnownTask[],
+ * }} input
+ * @returns {MeasureReport}
+ */
 export function assembleReport({
   measuredAt,
   screens,
@@ -729,15 +1230,26 @@ export function assembleReport({
   };
 }
 
+/**
+ * @param {object} report
+ * @returns {boolean}
+ */
 export function reportHasScoreField(report) {
   const keys = Object.keys(report);
   return keys.some((key) => /score|total|overall/i.test(key));
 }
 
+/**
+ * @param {unknown} dimensions
+ * @returns {string[]}
+ */
 function dimensionProblems(dimensions) {
   if (!Array.isArray(dimensions)) return ["dimensions is missing"];
+  /** @type {string[]} */
   const problems = [];
-  const ids = dimensions.map((item) => item.id);
+  /** @type {Array<{ id: string, formula?: string }>} */
+  const items = dimensions;
+  const ids = items.map((item) => item.id);
   for (const id of DIMENSION_IDS) {
     if (ids.filter((item) => item === id).length !== 1) {
       problems.push(`dimension ${id} is missing or repeated`);
@@ -746,7 +1258,7 @@ function dimensionProblems(dimensions) {
   if (ids.length !== DIMENSION_IDS.length) {
     problems.push("dimensions length is not 18");
   }
-  for (const dimension of dimensions) {
+  for (const dimension of items) {
     if (!dimension.formula) {
       problems.push(`dimension ${dimension.id} has no formula`);
     }
@@ -754,12 +1266,19 @@ function dimensionProblems(dimensions) {
   return problems;
 }
 
+/**
+ * @param {unknown} screens
+ * @returns {string[]}
+ */
 function screenProblems(screens) {
   if (!Array.isArray(screens)) return ["screens is missing"];
+  /** @type {string[]} */
   const problems = [];
+  /** @type {Array<{ scheme?: string, name?: string }>} */
+  const items = screens;
   for (const scheme of ["light", "dark"]) {
     for (const name of REQUIRED_SCREEN_NAMES) {
-      const found = screens.some(
+      const found = items.some(
         (screen) => screen.scheme === scheme && screen.name === name,
       );
       if (!found) problems.push(`missing screen ${scheme} ${name}`);
@@ -768,6 +1287,10 @@ function screenProblems(screens) {
   return problems;
 }
 
+/**
+ * @param {{ width?: unknown, height?: unknown } | null | undefined} viewport
+ * @returns {string[]}
+ */
 function viewportProblems(viewport) {
   if (viewport?.width !== 390 || viewport?.height !== 844) {
     return ["viewport is not 390x844"];
@@ -775,16 +1298,30 @@ function viewportProblems(viewport) {
   return [];
 }
 
+/**
+ * @param {unknown} report
+ * @returns {string[]}
+ */
 export function validateReport(report) {
   if (!report || typeof report !== "object") return ["report is missing"];
+  /** @type {string[]} */
   const problems = [];
   if (reportHasScoreField(report)) problems.push("report has a score field");
-  problems.push(...dimensionProblems(report.dimensions));
-  problems.push(...screenProblems(report.screens));
-  problems.push(...viewportProblems(report.viewport));
+  const rec =
+    /** @type {{ dimensions?: unknown, screens?: unknown, viewport?: { width?: unknown, height?: unknown } | null }} */ (
+      report
+    );
+  problems.push(...dimensionProblems(rec.dimensions));
+  problems.push(...screenProblems(rec.screens));
+  problems.push(...viewportProblems(rec.viewport));
   return problems;
 }
 
+/**
+ * @param {unknown} left
+ * @param {unknown} right
+ * @returns {boolean}
+ */
 function valuesEqual(left, right) {
   if (left === right) return true;
   if (typeof left === "number" && typeof right === "number") {
@@ -793,12 +1330,23 @@ function valuesEqual(left, right) {
   return false;
 }
 
+/**
+ * @param {{ status: string }} before
+ * @param {{ status: string }} after
+ * @returns {"better" | "worse" | null}
+ */
 function statusShift(before, after) {
   if (after.status === "pass" && before.status === "fail") return "better";
   if (after.status === "fail" && before.status === "pass") return "worse";
   return null;
 }
 
+/**
+ * @param {string} id
+ * @param {number} before
+ * @param {number} after
+ * @returns {"better" | "worse" | null}
+ */
 function numericDirection(id, before, after) {
   if (HIGHER_IS_BETTER.has(id)) {
     return after > before ? "better" : "worse";
@@ -809,6 +1357,11 @@ function numericDirection(id, before, after) {
   return null;
 }
 
+/**
+ * @param {Dimension} before
+ * @param {Dimension} after
+ * @returns {string | null}
+ */
 function compareNumeric(before, after) {
   if (typeof before.value !== "number" || typeof after.value !== "number") {
     return null;
@@ -820,17 +1373,32 @@ function compareNumeric(before, after) {
   return numericDirection(after.id, before.value, after.value);
 }
 
+/**
+ * @param {Dimension | null | undefined} before
+ * @param {Dimension | null | undefined} after
+ * @returns {boolean}
+ */
 function pairComparable(before, after) {
   if (!before || !after) return false;
   return before.status !== "unmeasured" && after.status !== "unmeasured";
 }
 
+/**
+ * @param {Dimension} before
+ * @param {Dimension} after
+ * @returns {boolean}
+ */
 function sameMeasured(before, after) {
   return (
     valuesEqual(before.value, after.value) && before.status === after.status
   );
 }
 
+/**
+ * @param {Dimension} before
+ * @param {Dimension} after
+ * @returns {string}
+ */
 function fallbackCompare(before, after) {
   if (before.status !== after.status) {
     const shift = statusShift(before, after);
@@ -839,18 +1407,33 @@ function fallbackCompare(before, after) {
   return valuesEqual(before.value, after.value) ? "same" : "incomparable";
 }
 
+/**
+ * @param {Dimension | null | undefined} before
+ * @param {Dimension | null | undefined} after
+ * @returns {string}
+ */
 export function compareDimension(before, after) {
   if (!pairComparable(before, after)) return "incomparable";
+  if (!before || !after) return "incomparable";
   if (sameMeasured(before, after)) return "same";
   return compareNumeric(before, after) ?? fallbackCompare(before, after);
 }
 
+/**
+ * @param {{ dimensions?: Array<Dimension | undefined> }} before
+ * @param {{ dimensions?: Array<Dimension | undefined> }} after
+ * @returns {Array<{ id: string, before: Dimension, after: Dimension, change: string }>}
+ */
 export function compareReports(before, after) {
   const beforeById = new Map(
-    (before.dimensions ?? []).map((item) => [item.id, item]),
+    (before.dimensions ?? [])
+      .filter(/** @returns {item is Dimension} */ (item) => item !== undefined)
+      .map((item) => [item.id, item]),
   );
   const afterById = new Map(
-    (after.dimensions ?? []).map((item) => [item.id, item]),
+    (after.dimensions ?? [])
+      .filter(/** @returns {item is Dimension} */ (item) => item !== undefined)
+      .map((item) => [item.id, item]),
   );
   return DIMENSION_IDS.map((id) => {
     const left = beforeById.get(id) ?? {
@@ -876,7 +1459,14 @@ export function compareReports(before, after) {
   });
 }
 
+/**
+ * @returns {PageSample}
+ */
 function collectPageSample() {
+  /**
+   * @param {unknown} value
+   * @returns {CssColor | null}
+   */
   function parsePageColor(value) {
     if (!value) return null;
     const text = String(value).trim().toLowerCase();
@@ -893,7 +1483,12 @@ function collectPageSample() {
     };
   }
 
+  /**
+   * @param {Element} element
+   * @returns {CssColor}
+   */
   function backgroundOf(element) {
+    /** @type {Element | null} */
     let node = element;
     while (node && node.nodeType === 1) {
       const parsed = parsePageColor(getComputedStyle(node).backgroundColor);
@@ -903,6 +1498,10 @@ function collectPageSample() {
     return { r: 255, g: 255, b: 255, a: 1 };
   }
 
+  /**
+   * @param {CSSStyleDeclaration} style
+   * @returns {boolean}
+   */
   function hiddenByStyle(style) {
     return (
       style.display === "none" ||
@@ -911,6 +1510,10 @@ function collectPageSample() {
     );
   }
 
+  /**
+   * @param {Element} element
+   * @returns {DOMRect | null}
+   */
   function visibleBox(element) {
     if (typeof element.checkVisibility === "function") {
       if (
@@ -929,6 +1532,10 @@ function collectPageSample() {
     return box;
   }
 
+  /**
+   * @param {HTMLElement} element
+   * @returns {string}
+   */
   function accessibleName(element) {
     const labelled = element.getAttribute("aria-label");
     if (labelled && labelled.trim()) return labelled.trim();
@@ -939,6 +1546,10 @@ function collectPageSample() {
       .trim();
   }
 
+  /**
+   * @param {Element} element
+   * @returns {string}
+   */
   function ownText(element) {
     let own = "";
     for (const node of element.childNodes) {
@@ -947,7 +1558,11 @@ function collectPageSample() {
     return own.replace(/\s+/g, " ").trim();
   }
 
+  /**
+   * @returns {TextSample[]}
+   */
   function collectTextSamples() {
+    /** @type {TextSample[]} */
     const texts = [];
     for (const element of document.querySelectorAll("body *")) {
       if (!(element instanceof HTMLElement)) continue;
@@ -969,12 +1584,20 @@ function collectPageSample() {
     return texts;
   }
 
+  /**
+   * @param {Element} field
+   * @returns {field is HTMLInputElement | HTMLTextAreaElement}
+   */
   function isField(field) {
     return (
       field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement
     );
   }
 
+  /**
+   * @param {TextSample[]} texts
+   * @returns {void}
+   */
   function collectPlaceholderSamples(texts) {
     for (const field of document.querySelectorAll("input, textarea")) {
       if (!isField(field)) continue;
@@ -997,11 +1620,20 @@ function collectPageSample() {
     }
   }
 
+  /**
+   * @param {Element} element
+   * @returns {string}
+   */
   function controlRole(element) {
     return element.getAttribute("role") || element.tagName.toLowerCase();
   }
 
+  /**
+   * @param {Element | null} dock
+   * @returns {ControlSample[]}
+   */
   function collectControls(dock) {
+    /** @type {ControlSample[]} */
     const controls = [];
     const selector =
       'button, [role="button"], input, textarea, select, [role="textbox"]';
@@ -1030,7 +1662,12 @@ function collectPageSample() {
     return controls;
   }
 
+  /**
+   * @param {Element | null} dock
+   * @returns {DockButton[]}
+   */
   function collectDockButtons(dock) {
+    /** @type {DockButton[]} */
     const dockButtons = [];
     if (!dock) return dockButtons;
     for (const element of dock.querySelectorAll('button, [role="button"]')) {
@@ -1045,6 +1682,10 @@ function collectPageSample() {
     return dockButtons;
   }
 
+  /**
+   * @param {Element | null} dock
+   * @returns {Box | null}
+   */
   function dockBoxOf(dock) {
     if (!dock) return null;
     const dockBox = dock.getBoundingClientRect();
@@ -1056,6 +1697,10 @@ function collectPageSample() {
     };
   }
 
+  /**
+   * @param {ControlSample[]} controls
+   * @returns {number}
+   */
   function buttonChoiceCount(controls) {
     return controls.filter(
       (control) => control.role === "button" || control.tag === "button",
@@ -1078,6 +1723,11 @@ function collectPageSample() {
   };
 }
 
+/**
+ * @param {Box} left
+ * @param {Box} right
+ * @returns {boolean}
+ */
 function boxesIntersect(left, right) {
   return (
     left.x < right.x + right.width &&
@@ -1087,14 +1737,24 @@ function boxesIntersect(left, right) {
   );
 }
 
+/**
+ * @param {unknown} value
+ * @returns {CssColor | null}
+ */
 function colorFromSample(value) {
   if (!value) return null;
   if (typeof value === "string") return parseCssColor(value);
-  return value;
+  return /** @type {CssColor} */ (value);
 }
 
+/**
+ * @param {PageSample} sample
+ * @returns {{ failingText: FailingText[], ratios: number[] }}
+ */
 function measureTextSample(sample) {
+  /** @type {FailingText[]} */
   const failingText = [];
+  /** @type {number[]} */
   const ratios = [];
   for (const item of sample.texts) {
     const foreground = colorFromSample(item.color);
@@ -1114,11 +1774,14 @@ function measureTextSample(sample) {
   return { failingText, ratios };
 }
 
+/**
+ * @returns {ControlStats}
+ */
 function emptyControlStats() {
   return {
-    undersized44: /** @type {unknown[]} */ ([]),
-    undersized24: /** @type {unknown[]} */ ([]),
-    unnamed: /** @type {unknown[]} */ ([]),
+    undersized44: /** @type {ControlSample[]} */ ([]),
+    undersized24: /** @type {ControlSample[]} */ ([]),
+    unnamed: /** @type {ControlSample[]} */ ([]),
     nonText: /** @type {number[]} */ ([]),
     minTouchSide: null,
     smallestControl: null,
@@ -1127,6 +1790,11 @@ function emptyControlStats() {
   };
 }
 
+/**
+ * @param {ControlStats} stats
+ * @param {ControlSample} control
+ * @returns {void}
+ */
 function noteTouchSide(stats, control) {
   const side = Math.min(control.width, control.height);
   if (stats.minTouchSide !== null && side >= stats.minTouchSide) return;
@@ -1139,6 +1807,11 @@ function noteTouchSide(stats, control) {
   };
 }
 
+/**
+ * @param {ControlStats} stats
+ * @param {ControlSample} control
+ * @returns {void}
+ */
 function noteTouchFloors(stats, control) {
   if (control.width < TOUCH_MIN || control.height < TOUCH_MIN) {
     stats.undersized44.push(control);
@@ -1148,19 +1821,38 @@ function noteTouchFloors(stats, control) {
   }
 }
 
+/**
+ * @param {ControlSample} control
+ * @returns {boolean}
+ */
 function isChoiceControl(control) {
   return control.role === "button" || control.tag === "button";
 }
 
+/**
+ * @param {ControlSample} control
+ * @returns {boolean}
+ */
 function missingSelected(control) {
   if (control.ariaSelected === null) return false;
   return control.ariaSelected !== "true" && control.ariaSelected !== "false";
 }
 
+/**
+ * @param {CssColor | null | undefined} color
+ * @returns {color is CssColor}
+ */
 function opaqueColor(color) {
   return Boolean(color && color.a >= 0.99);
 }
 
+/**
+ * @param {ControlStats} stats
+ * @param {CssColor} border
+ * @param {CssColor | null} fill
+ * @param {CssColor | null} parentBackground
+ * @returns {void}
+ */
 function noteBorderContrast(stats, border, fill, parentBackground) {
   if (opaqueColor(fill)) stats.nonText.push(contrastRatio(border, fill));
   if (parentBackground) {
@@ -1168,12 +1860,23 @@ function noteBorderContrast(stats, border, fill, parentBackground) {
   }
 }
 
+/**
+ * @param {ControlStats} stats
+ * @param {CssColor | null} fill
+ * @param {CssColor | null} parentBackground
+ * @returns {void}
+ */
 function noteFillContrast(stats, fill, parentBackground) {
   if (!opaqueColor(fill) || !parentBackground) return;
   const fillRatio = contrastRatio(fill, parentBackground);
   if (fillRatio > 1) stats.nonText.push(fillRatio);
 }
 
+/**
+ * @param {ControlStats} stats
+ * @param {ControlSample} control
+ * @returns {void}
+ */
 function noteNonText(stats, control) {
   const parentBackground = colorFromSample(control.parentBackground);
   const fill = colorFromSample(control.background);
@@ -1185,6 +1888,10 @@ function noteNonText(stats, control) {
   noteFillContrast(stats, fill, parentBackground);
 }
 
+/**
+ * @param {PageSample} sample
+ * @returns {ControlStats}
+ */
 function measureControls(sample) {
   const stats = emptyControlStats();
   for (const control of sample.controls) {
@@ -1198,7 +1905,12 @@ function measureControls(sample) {
   return stats;
 }
 
+/**
+ * @param {PageSample} sample
+ * @returns {ControlSample[]}
+ */
 function occludedControls(sample) {
+  /** @type {ControlSample[]} */
   const occluded = [];
   if (!sample.dockBox) return occluded;
   for (const control of sample.controls) {
@@ -1214,6 +1926,10 @@ function occludedControls(sample) {
   return occluded;
 }
 
+/**
+ * @param {PageSample} sample
+ * @returns {MeasuredSample}
+ */
 export function measureSample(sample) {
   const { failingText, ratios } = measureTextSample(sample);
   const stats = measureControls(sample);
@@ -1245,10 +1961,18 @@ export function measureSample(sample) {
   };
 }
 
+/**
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * @param {string} value
+ * @returns {string}
+ */
 function stripAnsi(value) {
   return value.replace(
     new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"),
@@ -1256,6 +1980,10 @@ function stripAnsi(value) {
   );
 }
 
+/**
+ * @param {number | undefined} pid
+ * @returns {boolean}
+ */
 function alive(pid) {
   if (!pid || pid <= 1) return false;
   try {
@@ -1266,8 +1994,12 @@ function alive(pid) {
   }
 }
 
+/**
+ * @param {number | undefined} pid
+ * @returns {void}
+ */
 function killPid(pid) {
-  if (!alive(pid)) return;
+  if (!alive(pid) || pid === undefined) return;
   try {
     process.kill(-pid, "SIGTERM");
   } catch {
@@ -1279,10 +2011,14 @@ function killPid(pid) {
   }
 }
 
+/**
+ * @param {number | undefined} pid
+ * @returns {Promise<void>}
+ */
 async function waitForExit(pid) {
   const start = Date.now();
   while (alive(pid) && Date.now() - start < 5000) await sleep(200);
-  if (!alive(pid)) return;
+  if (!alive(pid) || pid === undefined) return;
   try {
     process.kill(-pid, "SIGKILL");
   } catch {
@@ -1294,6 +2030,10 @@ async function waitForExit(pid) {
   }
 }
 
+/**
+ * @param {number} port
+ * @returns {Promise<boolean>}
+ */
 function portFree(port) {
   return new Promise((resolve) => {
     const server = net.createServer();
@@ -1304,6 +2044,9 @@ function portFree(port) {
   });
 }
 
+/**
+ * @returns {Promise<number>}
+ */
 async function freePort() {
   for (let port = 4174; port <= 4274; port += 1) {
     if (await portFree(port)) return port;
@@ -1311,9 +2054,12 @@ async function freePort() {
   throw new Error("No free port in 4174-4274.");
 }
 
+/**
+ * @returns {string | undefined}
+ */
 function chromeExecutable() {
-  if (process.env.FITNESS_VERIFY_CHROME)
-    return process.env.FITNESS_VERIFY_CHROME;
+  if (process.env["FITNESS_VERIFY_CHROME"])
+    return process.env["FITNESS_VERIFY_CHROME"];
   for (const candidate of [
     "/usr/local/bin/google-chrome",
     "/usr/bin/google-chrome",
@@ -1326,6 +2072,14 @@ function chromeExecutable() {
   return undefined;
 }
 
+/**
+ * @typedef {object} PlaywrightModule
+ * @property {{ launch: (options: { headless: boolean, executablePath?: string | undefined, args: string[] }) => Promise<MeasureBrowser> }} chromium
+ */
+
+/**
+ * @returns {Promise<PlaywrightModule>}
+ */
 export async function loadPlaywright() {
   const pkg = path.join(
     repoRoot,
@@ -1337,9 +2091,16 @@ export async function loadPlaywright() {
     );
     throw Object.assign(error, { exitCode: 1 });
   }
-  return import(pathToFileURL(pkg).href);
+  return /** @type {Promise<PlaywrightModule>} */ (
+    import(pathToFileURL(pkg).href)
+  );
 }
 
+/**
+ * @param {number} port
+ * @param {string} logPath
+ * @returns {Promise<{ pid: number | undefined, url: string }>}
+ */
 async function startExpo(port, logPath) {
   if (!fs.existsSync(path.join(repoRoot, "node_modules/expo/bin/cli"))) {
     throw new Error(
@@ -1384,7 +2145,7 @@ async function startExpo(port, logPath) {
     const text = stripAnsi(fs.readFileSync(logPath, "utf8"));
     const match = text.match(/Waiting on\s+(https?:\/\/\S+)/);
     if (match) {
-      url = match[1].replace(/[)\].,]+$/, "");
+      url = /** @type {string} */ (match[1]).replace(/[)\].,]+$/, "");
       break;
     }
     await sleep(400);
@@ -1399,6 +2160,10 @@ async function startExpo(port, logPath) {
   return { pid: child.pid, url };
 }
 
+/**
+ * @param {MeasurePage} page
+ * @returns {Promise<void>}
+ */
 async function waitForIdle(page) {
   await page.waitForFunction(
     () => {
@@ -1410,6 +2175,11 @@ async function waitForIdle(page) {
   );
 }
 
+/**
+ * @param {MeasurePage} page
+ * @param {string} label
+ * @returns {Promise<void>}
+ */
 async function dumpPage(page, label) {
   const url = page.url();
   const text = await page
@@ -1419,6 +2189,12 @@ async function dumpPage(page, label) {
   process.stderr.write(`${label} url=${url}\n${text.slice(0, 800)}\n`);
 }
 
+/**
+ * @param {MeasurePage} page
+ * @param {string} text
+ * @param {boolean} exact
+ * @returns {Promise<void>}
+ */
 async function waitForVisibleText(page, text, exact) {
   await page
     .getByText(text, { exact })
@@ -1427,11 +2203,20 @@ async function waitForVisibleText(page, text, exact) {
     .waitFor({ timeout: 60000 });
 }
 
+/**
+ * @param {MeasurePage} page
+ * @param {ScreenSpec} spec
+ * @returns {Promise<void>}
+ */
 async function waitForScreen(page, spec) {
   try {
     await waitForIdle(page);
     if (spec.path) {
       await page.waitForURL(
+        /**
+         * @param {URL} url
+         * @returns {boolean}
+         */
         (url) => {
           const pathname = new URL(url).pathname;
           return spec.path instanceof RegExp
@@ -1461,6 +2246,11 @@ async function waitForScreen(page, spec) {
   }
 }
 
+/**
+ * @param {MeasurePage} page
+ * @param {string} name
+ * @returns {Promise<void>}
+ */
 async function clickButton(page, name) {
   await page
     .getByRole("button", { name, exact: true })
@@ -1469,10 +2259,19 @@ async function clickButton(page, name) {
     .click();
 }
 
+/**
+ * @param {MeasurePage} page
+ * @param {string} testid
+ * @returns {Promise<void>}
+ */
 async function clickTestId(page, testid) {
   await page.getByTestId(testid).filter({ visible: true }).first().click();
 }
 
+/**
+ * @param {MeasurePage} page
+ * @returns {Promise<void>}
+ */
 async function goHome(page) {
   const origin = new URL(page.url()).origin;
   await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
@@ -1484,6 +2283,12 @@ async function goHome(page) {
   await waitForIdle(page);
 }
 
+/**
+ * @param {MeasurePage} page
+ * @param {string} name
+ * @param {string} scheme
+ * @returns {Promise<{ screen: ScreenMeasure, measured: MeasuredSample, sample: PageSample }>}
+ */
 async function measureCurrent(page, name, scheme) {
   const sample = await page.evaluate(collectPageSample);
   const measured = measureSample(sample);
@@ -1505,6 +2310,10 @@ async function measureCurrent(page, name, scheme) {
   };
 }
 
+/**
+ * @param {string} name
+ * @returns {number}
+ */
 function backCostFor(name) {
   if (name === "home-empty" || name === "home-plan") return 0;
   if (name === "library-detail") return 3;
@@ -1513,6 +2322,12 @@ function backCostFor(name) {
   return 1;
 }
 
+/**
+ * @param {MeasureBrowser} browser
+ * @param {string} url
+ * @param {string} scheme
+ * @returns {Promise<{ screens: ScreenMeasure[], lives: LiveScreen[] }>}
+ */
 async function measureScheme(browser, url, scheme) {
   const context = await browser.newContext({
     viewport: VIEWPORT,
@@ -1522,9 +2337,15 @@ async function measureScheme(browser, url, scheme) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
+  /** @type {ScreenMeasure[]} */
   const screens = [];
+  /** @type {LiveScreen[]} */
   const lives = [];
 
+  /**
+   * @param {string} name
+   * @returns {Promise<void>}
+   */
   const take = async (name) => {
     process.stderr.write(`measure ${scheme} ${name}\n`);
     const result = await measureCurrent(page, name, scheme);
@@ -1661,6 +2482,10 @@ async function measureScheme(browser, url, scheme) {
   return { screens, lives };
 }
 
+/**
+ * @param {LiveScreen[]} lives
+ * @returns {LiveAggregate}
+ */
 function aggregateLive(lives) {
   return {
     minNonTextContrast: minNumber(lives.map((item) => item.minNonTextContrast)),
@@ -1669,17 +2494,25 @@ function aggregateLive(lives) {
       0,
     ),
     minTouchSide: minNumber(lives.map((item) => item.minTouchSide)),
-    smallestControl: lives.reduce((best, item) => {
-      if (!item.smallestControl) return best;
-      if (!best || item.smallestControl.side < best.side) {
-        return {
-          ...item.smallestControl,
-          screen: item.name,
-          scheme: item.scheme,
-        };
-      }
-      return best;
-    }, null),
+    smallestControl: lives.reduce(
+      /**
+       * @param {SmallestControl | null} best
+       * @param {LiveScreen} item
+       * @returns {SmallestControl | null}
+       */
+      (best, item) => {
+        if (!item.smallestControl) return best;
+        if (!best || item.smallestControl.side < best.side) {
+          return {
+            ...item.smallestControl,
+            screen: item.name,
+            scheme: item.scheme,
+          };
+        }
+        return best;
+      },
+      null,
+    ),
     undersized44Count: lives.reduce(
       (sum, item) => sum + item.undersized44Count,
       0,
@@ -1701,6 +2534,10 @@ function aggregateLive(lives) {
   };
 }
 
+/**
+ * @param {string} outPath
+ * @returns {Promise<MeasureReport>}
+ */
 export async function measureToFile(outPath) {
   requireCjkFont();
   const playwright = await loadPlaywright();
@@ -1709,7 +2546,7 @@ export async function measureToFile(outPath) {
   const logPath = path.join(scratch, "expo.log");
   /** @type {{ pid?: number | undefined, url: string } | null} */
   let expo = null;
-  /** @type {{ close: () => Promise<void> } | null} */
+  /** @type {MeasureBrowser | null} */
   let browser = null;
   try {
     expo = await startExpo(port, logPath);
@@ -1728,11 +2565,17 @@ export async function measureToFile(outPath) {
       });
     }
 
+    /** @type {ScreenMeasure[]} */
     const screens = [];
+    /** @type {LiveScreen[]} */
     const lives = [];
     for (const scheme of ["light", "dark"]) {
       if (!expo) throw new Error("expo did not start");
-      const result = await measureScheme(browser, expo.url, scheme);
+      const result = await measureScheme(
+        /** @type {MeasureBrowser} */ (browser),
+        expo.url,
+        scheme,
+      );
       screens.push(...result.screens);
       lives.push(...result.lives);
     }
@@ -1763,6 +2606,10 @@ export async function measureToFile(outPath) {
   }
 }
 
+/**
+ * @param {string[]} argv
+ * @returns {{ positional: string[], flags: Record<string, string | boolean> }}
+ */
 function parseArgs(argv) {
   /** @type {string[]} */
   const positional = [];
@@ -1770,6 +2617,7 @@ function parseArgs(argv) {
   const flags = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    if (arg === undefined) continue;
     if (!arg.startsWith("--")) {
       positional.push(arg);
       continue;
@@ -1786,6 +2634,9 @@ function parseArgs(argv) {
   return { positional, flags };
 }
 
+/**
+ * @returns {string}
+ */
 function usage() {
   return [
     "Usage:",
@@ -1794,17 +2645,21 @@ function usage() {
   ].join("\n");
 }
 
+/**
+ * @param {string[]} argv
+ * @returns {Promise<void>}
+ */
 async function main(argv) {
   const { positional, flags } = parseArgs(argv);
   const command = positional[0];
   if (command === "measure") {
-    if (typeof flags.out !== "string") {
+    if (typeof flags["out"] !== "string") {
       console.error(usage());
       process.exit(1);
     }
     try {
-      const report = await measureToFile(flags.out);
-      process.stdout.write(`wrote ${flags.out}\n`);
+      const report = await measureToFile(flags["out"]);
+      process.stdout.write(`wrote ${flags["out"]}\n`);
       for (const dimension of report.dimensions) {
         if (!dimension) continue;
         process.stdout.write(
@@ -1818,12 +2673,19 @@ async function main(argv) {
     return;
   }
   if (command === "compare") {
-    if (typeof flags.before !== "string" || typeof flags.after !== "string") {
+    if (
+      typeof flags["before"] !== "string" ||
+      typeof flags["after"] !== "string"
+    ) {
       console.error(usage());
       process.exit(1);
     }
-    const before = JSON.parse(fs.readFileSync(flags.before, "utf8"));
-    const after = JSON.parse(fs.readFileSync(flags.after, "utf8"));
+    const before = /** @type {{ dimensions?: Dimension[] }} */ (
+      JSON.parse(fs.readFileSync(flags["before"], "utf8"))
+    );
+    const after = /** @type {{ dimensions?: Dimension[] }} */ (
+      JSON.parse(fs.readFileSync(flags["after"], "utf8"))
+    );
     const deltas = compareReports(before, after);
     process.stdout.write(`${JSON.stringify(deltas, null, 2)}\n`);
     return;

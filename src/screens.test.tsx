@@ -50,7 +50,7 @@ void test("root layout mounts the stack", async () => {
   globalThis.__colorScheme = "dark";
   const dark = await renderApp(createElement(RootLayout));
   const bar = dark.root.findByType("StatusBar");
-  assert.equal(bar.props.style, "light");
+  assert.equal(bar.props["style"], "light");
 });
 
 void test("home without a plan opens manual, library, gyms, plans, and import", async () => {
@@ -369,8 +369,8 @@ void test("import screen reports a cancelled pick and a bad file", async () => {
 async function editAndSave(tree: Awaited<ReturnType<typeof renderApp>>) {
   changeText(tree, "set-weight-0", "55");
   changeText(tree, "set-reps-0", "7");
-  assert.equal(byTestId(tree, "set-weight-0").props.value, "55");
-  assert.equal(byTestId(tree, "set-reps-0").props.value, "7");
+  assert.equal(byTestId(tree, "set-weight-0").props["value"], "55");
+  assert.equal(byTestId(tree, "set-reps-0").props["value"], "7");
   press(tree, "save-log");
   await flushUpdates();
   assert.equal(textOf(tree).includes("已儲存"), true);

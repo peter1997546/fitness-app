@@ -6,6 +6,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const gatesPath = path.join(scriptDir, "line-coverage-gates.json");
 export const baselinePath = path.join(scriptDir, "line-coverage-baseline.json");
 
+/** @param {string} [filePath] */
 export function loadGates(filePath = gatesPath) {
   const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
   if (!parsed || typeof parsed !== "object") {
@@ -23,6 +24,7 @@ export function loadGates(filePath = gatesPath) {
   return parsed;
 }
 
+/** @param {string} [filePath] */
 export function loadBaseline(filePath = baselinePath) {
   const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
   if (!parsed || typeof parsed !== "object") {
@@ -37,6 +39,10 @@ export function loadBaseline(filePath = baselinePath) {
   return parsed;
 }
 
+/**
+ * @param {unknown} covered
+ * @param {unknown} total
+ */
 export function linePercent(covered, total) {
   if (typeof covered !== "number" || typeof total !== "number" || total <= 0) {
     return null;
@@ -52,6 +58,7 @@ export function linePercent(covered, total) {
  * }} input
  */
 export function evaluateGates({ report, previous = null, gates }) {
+  /** @type {string[]} */
   const failures = [];
   const current = linePercent(report?.covered, report?.total);
   if (current === null) {
