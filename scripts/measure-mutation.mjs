@@ -444,7 +444,9 @@ async function scoreParallel(selected, roots, related) {
   let next = 0;
   let killed = 0;
   let survived = 0;
-  console.error(`mutation workers ${roots.length} mutants ${selected.length}`);
+  console.error(
+    `mutation cpus ${os.availableParallelism()} workers ${roots.length} mutants ${selected.length}`,
+  );
   /** @param {string} root */
   async function worker(root) {
     while (next < selected.length) {
