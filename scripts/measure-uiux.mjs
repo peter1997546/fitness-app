@@ -82,6 +82,7 @@ const HIGHER_IS_BETTER = new Set([
   "typeScale",
   "errorRecovery",
   "emptyState",
+  "taskOutcome",
 ]);
 
 const LOWER_IS_BETTER = new Set([
@@ -656,19 +657,56 @@ function a11yNameReading(live) {
   );
 }
 
-function taskOutcomeReading() {
+export const VERIFY_MAP_FEATURE_COUNT = 7;
+export const VERIFY_MAP_OUTCOME =
+  process.env.FITNESS_VERIFY_MAP_OUTCOME ||
+  "/tmp/fitness-verify-map-outcome.json";
+
+export function readTaskOutcome(filePath = VERIFY_MAP_OUTCOME) {
+  if (!fs.existsSync(filePath)) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    if (
+      typeof parsed?.completed !== "number" ||
+      typeof parsed?.attempted !== "number" ||
+      parsed.attempted <= 0
+    ) {
+      return null;
+    }
+    return { completed: parsed.completed, attempted: parsed.attempted };
+  } catch {
+    return null;
+  }
+}
+
+function taskOutcomeReading(outcome) {
+  if (!outcome) {
+    return reading(
+      "taskOutcome",
+      "ratio",
+      null,
+      "unmeasured",
+      "Task completion was not driven in this measure run. verify-fitness-app records journey proof.",
+      "completed tasks / attempted tasks",
+      { measured: false },
+    );
+  }
+  const value = outcome.completed / outcome.attempted;
+  const passed =
+    outcome.attempted === VERIFY_MAP_FEATURE_COUNT &&
+    outcome.completed === outcome.attempted;
   return reading(
     "taskOutcome",
     "ratio",
-    null,
-    "unmeasured",
-    "Task completion was not driven in this measure run. verify-fitness-app records journey proof.",
+    value,
+    passed ? "pass" : "fail",
+    `${outcome.completed} of ${outcome.attempted} verify-fitness-app features completed.`,
     "completed tasks / attempted tasks",
-    { measured: false },
+    { completed: outcome.completed, attempted: outcome.attempted },
   );
 }
 
-function buildDimensions({ screens, live, source }) {
+function buildDimensions({ screens, live, source, taskOutcome }) {
   const stats = assembleScreenStats(screens);
   const typeSteps = typeStepsOf(source.fontSizes);
   const minTypeStep = minTypeStepOf(typeSteps);
@@ -693,7 +731,7 @@ function buildDimensions({ screens, live, source }) {
     stateVisibilityReading(live),
     consistencyReading(source),
     a11yNameReading(live),
-    taskOutcomeReading(),
+    taskOutcomeReading(taskOutcome),
   ];
 }
 
@@ -717,8 +755,9 @@ export function assembleReport({
   live,
   source,
   tasks = knownTasks(),
+  taskOutcome = readTaskOutcome(),
 }) {
-  const dimensions = buildDimensions({ screens, live, source });
+  const dimensions = buildDimensions({ screens, live, source, taskOutcome });
   const byId = new Map(dimensions.map((item) => [item.id, item]));
   return {
     measuredAt,
@@ -1742,6 +1781,7 @@ export async function measureToFile(outPath) {
       screens,
       live: aggregateLive(lives),
       source: readSourceMetrics(repoRoot),
+      taskOutcome: readTaskOutcome(),
     });
     const problems = validateReport(report);
     if (problems.length > 0) {

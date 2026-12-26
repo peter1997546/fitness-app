@@ -58,6 +58,9 @@ jobs:
       - name: Test the APK plan
         run: node --test scripts/apk/*.test.mjs
 
+      - name: Test the APK artifact check
+        run: node --test scripts/check-apk-artifact.test.mjs
+
       - name: Install dependencies
         run: npm ci
 
