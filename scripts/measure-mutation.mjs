@@ -1,5 +1,6 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,6 +32,33 @@ function walk(dir, acc = []) {
     }
   }
   return acc;
+}
+
+/**
+ * @param {string} dir
+ * @param {string[]} acc
+ */
+function walkAll(dir, acc = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkAll(full, acc);
+    else acc.push(full);
+  }
+  return acc;
+}
+
+/**
+ * @param {string} file
+ */
+function isTestFile(file) {
+  return file.endsWith(".test.ts") || file.endsWith(".test.tsx");
+}
+
+/**
+ * @param {string} file
+ */
+function isSourceFile(file) {
+  return (file.endsWith(".ts") || file.endsWith(".tsx")) && !isTestFile(file);
 }
 
 /**
@@ -142,16 +170,179 @@ export function coverageEnv() {
 }
 
 /**
- * @param {string} [root]
+ * @param {string} fromFile
+ * @param {string} spec
  */
-export function runTests(root = repoRoot) {
-  const result = spawnSync("npm", ["run", "test:unit"], {
+function resolveImport(fromFile, spec) {
+  if (!spec.startsWith(".")) return null;
+  const base = path.resolve(path.dirname(fromFile), spec);
+  for (const candidate of [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    path.join(base, "index.ts"),
+    path.join(base, "index.tsx"),
+  ]) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {string} file
+ */
+function importedFiles(file) {
+  const source = fs.readFileSync(file, "utf8");
+  /** @type {string[]} */
+  const specs = [];
+  for (const re of [/from\s+["']([^"']+)["']/g, /import\s+["']([^"']+)["']/g]) {
+    let match;
+    while ((match = re.exec(source))) {
+      if (match[1]) specs.push(match[1]);
+    }
+  }
+  return specs
+    .map((spec) => resolveImport(file, spec))
+    .filter((value) => value !== null);
+}
+
+/**
+ * @param {string} root
+ * @param {string} file
+ */
+function posixRel(root, file) {
+  return path.relative(root, file).split(path.sep).join("/");
+}
+
+/**
+ * @param {string} source
+ * @param {Map<string, string[]>} reverse
+ */
+function testsReaching(source, reverse) {
+  const seen = new Set();
+  const queue = [source];
+  const hitTests = new Set();
+  while (queue.length) {
+    const current = queue.pop();
+    if (!current || seen.has(current)) continue;
+    seen.add(current);
+    if (isTestFile(current)) hitTests.add(current);
+    for (const parent of reverse.get(current) ?? []) queue.push(parent);
+  }
+  return hitTests;
+}
+
+/**
+ * @param {string} root
+ */
+export function relatedTests(root) {
+  const absRoot = path.resolve(root);
+  const srcDir = path.join(absRoot, "src");
+  /** @type {Map<string, { colocated: string | null, tests: string[] }>} */
+  const related = new Map();
+  if (!fs.existsSync(srcDir)) return related;
+  const files = walkAll(srcDir);
+  const sources = files.filter(isSourceFile);
+  const tests = files.filter(isTestFile);
+  /** @type {Map<string, string[]>} */
+  const reverse = new Map();
+  for (const file of [...sources, ...tests]) {
+    for (const dep of importedFiles(file)) {
+      const list = reverse.get(dep) ?? [];
+      list.push(file);
+      reverse.set(dep, list);
+    }
+  }
+  for (const source of sources) {
+    const hitTests = testsReaching(source, reverse);
+    const colocatedPath = source.endsWith(".tsx")
+      ? source.replace(/\.tsx$/, ".test.tsx")
+      : source.replace(/\.ts$/, ".test.ts");
+    const colocated = fs.existsSync(colocatedPath)
+      ? posixRel(absRoot, colocatedPath)
+      : null;
+    if (fs.existsSync(colocatedPath)) hitTests.add(colocatedPath);
+    related.set(posixRel(absRoot, source), {
+      colocated,
+      tests: [...hitTests]
+        .filter(isTestFile)
+        .map((file) => posixRel(absRoot, file))
+        .sort(),
+    });
+  }
+  return related;
+}
+
+/**
+ * @param {string} root
+ * @param {string[]} [files]
+ */
+function testArgs(root, files) {
+  const register = path.join(root, "scripts", "unit", "register.mjs");
+  if (!fs.existsSync(register)) return null;
+  /** @type {string[]} */
+  let selected = [];
+  if (files && files.length) {
+    selected = files.filter((file) => fs.existsSync(path.join(root, file)));
+  } else {
+    const srcDir = path.join(root, "src");
+    if (fs.existsSync(srcDir)) {
+      selected = walkAll(srcDir)
+        .filter(isTestFile)
+        .map((file) => path.relative(root, file).split(path.sep).join("/"));
+    }
+  }
+  if (!selected.length) return null;
+  return [
+    "--import",
+    "./scripts/unit/register.mjs",
+    "--import",
+    "tsx",
+    "--test",
+    ...selected,
+  ];
+}
+
+/**
+ * @param {string} [root]
+ * @param {string[]} [files]
+ */
+export function runTests(root = repoRoot, files) {
+  const args = testArgs(root, files);
+  if (!args) return false;
+  const result = spawnSync("node", args, {
     cwd: root,
     encoding: "utf8",
     env: coverageEnv(),
     timeout: 30000,
   });
   return result.status === 0;
+}
+
+/**
+ * @param {string} root
+ * @param {string[]} [files]
+ */
+function runTestsAsync(root, files) {
+  const args = testArgs(root, files);
+  if (!args) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const child = spawn("node", args, {
+      cwd: root,
+      env: coverageEnv(),
+      stdio: "ignore",
+    });
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve(false);
+    }, 30000);
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code === 0);
+    });
+  });
 }
 
 /**
@@ -188,20 +379,120 @@ function scoreMutant(root, mutant, run) {
 }
 
 /**
+ * @param {string} root
+ * @param {Map<string, { colocated: string | null, tests: string[] }>} related
+ * @param {string} mutantPath
+ */
+async function relatedMutantSurvived(root, related, mutantPath) {
+  const info = related.get(mutantPath);
+  if (info?.colocated && !(await runTestsAsync(root, [info.colocated]))) {
+    return false;
+  }
+  const rest = (info?.tests ?? []).filter((file) => file !== info?.colocated);
+  if (rest.length) return runTestsAsync(root, rest);
+  if (info?.colocated) return true;
+  return runTestsAsync(root);
+}
+
+/**
+ * @param {string} root
+ * @param {{ path: string, index: number, from: string, to: string }} mutant
+ * @param {Map<string, { colocated: string | null, tests: string[] }>} related
+ */
+async function scoreRelatedMutant(root, mutant, related) {
+  const filePath = path.join(root, mutant.path);
+  const original = fs.readFileSync(filePath, "utf8");
+  fs.writeFileSync(filePath, applyMutant(original, mutant));
+  try {
+    return (await relatedMutantSurvived(root, related, mutant.path))
+      ? "survived"
+      : "killed";
+  } finally {
+    fs.writeFileSync(filePath, original);
+  }
+}
+
+/**
+ * @param {string} root
+ */
+function copyWorkerRoot(root) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-worker-"));
+  for (const name of fs.readdirSync(root)) {
+    if (name === ".git" || name === "node_modules") continue;
+    fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
+  }
+  const modules = path.join(root, "node_modules");
+  if (fs.existsSync(modules)) {
+    fs.symlinkSync(modules, path.join(dir, "node_modules"));
+  }
+  return dir;
+}
+
+/**
+ * @param {Array<{ path: string, index: number, from: string, to: string }>} selected
+ * @param {string[]} roots
+ * @param {Map<string, { colocated: string | null, tests: string[] }>} related
+ */
+async function scoreParallel(selected, roots, related) {
+  let next = 0;
+  let killed = 0;
+  let survived = 0;
+  /** @param {string} root */
+  async function worker(root) {
+    while (next < selected.length) {
+      const index = next;
+      next += 1;
+      const mutant = selected[index];
+      if (!mutant) continue;
+      if ((await scoreRelatedMutant(root, mutant, related)) === "survived") {
+        survived += 1;
+      } else {
+        killed += 1;
+      }
+    }
+  }
+  await Promise.all(roots.map((root) => worker(root)));
+  return { killed, survived };
+}
+
+/**
+ * @param {number} killed
+ * @param {number} survived
+ * @param {number} planned
+ */
+function reportOf(killed, survived, planned) {
+  const total = killed + survived;
+  const score = total ? (100 * killed) / total : 100;
+  return { killed, survived, total, score, planned };
+}
+
+/**
  * @param {{
  *   limit?: number,
  *   root?: string,
  *   runTests?: (root: string) => boolean,
  * }} [options]
  */
-export function measureMutation(options = {}) {
+export async function measureMutation(options = {}) {
   const root = options.root ?? repoRoot;
-  const run = options.runTests ?? runTests;
   const planned = planMutants(root);
   const selected =
     typeof options.limit === "number"
       ? planned.slice(0, options.limit)
       : planned;
+  if (options.runTests) {
+    return scoreInjected(root, selected, planned.length, options.runTests);
+  }
+  return scoreDefault(root, selected, planned.length);
+}
+
+/**
+ * @param {string} root
+ * @param {Array<{ path: string, index: number, from: string, to: string }>} selected
+ * @param {number} planned
+ * @param {(root: string) => boolean} run
+ */
+function scoreInjected(root, selected, planned, run) {
   if (!run(root)) {
     throw new Error("mutation baseline tests failed");
   }
@@ -211,7 +502,28 @@ export function measureMutation(options = {}) {
     if (scoreMutant(root, mutant, run) === "survived") survived += 1;
     else killed += 1;
   }
-  const total = killed + survived;
-  const score = total ? (100 * killed) / total : 100;
-  return { killed, survived, total, score, planned: planned.length };
+  return reportOf(killed, survived, planned);
+}
+
+/**
+ * @param {string} root
+ * @param {Array<{ path: string, index: number, from: string, to: string }>} selected
+ * @param {number} planned
+ */
+async function scoreDefault(root, selected, planned) {
+  if (!runTests(root)) {
+    throw new Error("mutation baseline tests failed");
+  }
+  const related = relatedTests(root);
+  const workerCount = Math.max(
+    1,
+    Math.min(os.availableParallelism(), selected.length || 1),
+  );
+  const roots = Array.from({ length: workerCount }, () => copyWorkerRoot(root));
+  try {
+    const scored = await scoreParallel(selected, roots, related);
+    return reportOf(scored.killed, scored.survived, planned);
+  } finally {
+    for (const dir of roots) fs.rmSync(dir, { recursive: true, force: true });
+  }
 }

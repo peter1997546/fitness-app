@@ -9,6 +9,8 @@ import {
   coverageEnv,
   measureMutation,
   mutantsFor,
+  relatedTests,
+  repoRoot,
   runTests,
 } from "./measure-mutation.mjs";
 import {
@@ -134,7 +136,7 @@ test("a broken mutation baseline fails to load", () => {
   }
 });
 
-test("mutation measurement scores a temp tree without touching src", () => {
+test("mutation measurement scores a temp tree without touching src", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-tree-"));
   const srcDir = path.join(dir, "src");
   fs.mkdirSync(srcDir);
@@ -150,7 +152,7 @@ test("mutation measurement scores a temp tree without touching src", () => {
   );
   let calls = 0;
   try {
-    const report = measureMutation({
+    const report = await measureMutation({
       root: dir,
       limit: 1,
       runTests: () => {
@@ -161,7 +163,7 @@ test("mutation measurement scores a temp tree without touching src", () => {
     assert.equal(report.planned, 2);
     assert.equal(report.total, 1);
     assert.equal(report.killed, 1);
-    const survived = measureMutation({
+    const survived = await measureMutation({
       root: dir,
       limit: 1,
       runTests: () => true,
@@ -177,11 +179,11 @@ test("mutation measurement scores a temp tree without touching src", () => {
   }
 });
 
-test("a failing mutation baseline run throws", () => {
+test("a failing mutation baseline run throws", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-fail-"));
   fs.mkdirSync(path.join(dir, "src"));
   try {
-    assert.throws(
+    await assert.rejects(
       () =>
         measureMutation({
           root: dir,
@@ -211,7 +213,7 @@ test("mutation helpers expose the test environment", () => {
   }
 });
 
-test("the mutation checker writes a baseline and reports a pass", () => {
+test("the mutation checker writes a baseline and reports a pass", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-check-"));
   const baselineFile = path.join(dir, "baseline.json");
   const gatesFile = path.join(dir, "gates.json");
@@ -234,37 +236,264 @@ test("the mutation checker writes a baseline and reports a pass", () => {
   try {
     printReport(report, null);
     assert.equal(
-      main(["--write-baseline"], {
-        measure: () => report,
+      await main(["--write-baseline"], {
+        measure: async () => report,
         baselineFile,
       }),
       0,
     );
     assert.equal(
-      main([], {
-        measure: () => report,
+      await main([], {
+        measure: async () => report,
         gatesFile,
         baselineFile,
       }),
       0,
     );
     assert.equal(
-      main([], {
-        measure: () => ({ ...report, killed: 1, score: 10 }),
+      await main([], {
+        measure: async () => ({ ...report, killed: 1, score: 10 }),
         gatesFile,
         baselineFile,
       }),
       1,
     );
-    assert.throws(
+    await assert.rejects(
       () =>
         main([], {
-          measure: () => report,
+          measure: async () => report,
           gatesFile,
           baselineFile: path.join(dir, "missing.json"),
         }),
       /Missing/,
     );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("related tests include colocated files and importers", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-related-"));
+  const srcDir = path.join(dir, "src");
+  fs.mkdirSync(srcDir);
+  try {
+    fs.writeFileSync(
+      path.join(srcDir, "flag.ts"),
+      "export const same = (left: number, right: number) => left === right;\n",
+    );
+    fs.writeFileSync(
+      path.join(srcDir, "flag.test.ts"),
+      'import { same } from "./flag";\nexport { same };\n',
+    );
+    fs.writeFileSync(
+      path.join(srcDir, "use.ts"),
+      'import { same } from "./flag";\nexport const ok = same(1, 1);\n',
+    );
+    fs.writeFileSync(
+      path.join(srcDir, "use.test.ts"),
+      'import { ok } from "./use";\nexport { ok };\n',
+    );
+    fs.writeFileSync(path.join(srcDir, "bare.ts"), "export const n = 1;\n");
+    const related = relatedTests(dir);
+    assert.deepEqual(related.get("src/flag.ts"), {
+      colocated: "src/flag.test.ts",
+      tests: ["src/flag.test.ts", "src/use.test.ts"],
+    });
+    assert.deepEqual(related.get("src/use.ts"), {
+      colocated: "src/use.test.ts",
+      tests: ["src/use.test.ts"],
+    });
+    assert.deepEqual(related.get("src/bare.ts"), {
+      colocated: null,
+      tests: [],
+    });
+    assert.equal(relatedTests(path.join(dir, "missing")).size, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the default mutation run scores a tiny tree with related tests", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-default-"));
+  try {
+    fs.cpSync(path.join(repoRoot, "scripts"), path.join(dir, "scripts"), {
+      recursive: true,
+    });
+    fs.symlinkSync(
+      path.join(repoRoot, "node_modules"),
+      path.join(dir, "node_modules"),
+    );
+    fs.mkdirSync(path.join(dir, "src"));
+    fs.writeFileSync(
+      path.join(dir, "src", "flag.ts"),
+      "export function same(left: number, right: number) {\n  return left === right;\n}\n",
+    );
+    fs.writeFileSync(
+      path.join(dir, "src", "flag.test.ts"),
+      [
+        'import assert from "node:assert/strict";',
+        'import test from "node:test";',
+        'import { same } from "./flag.ts";',
+        'test("same", () => {',
+        "  assert.equal(same(1, 1), true);",
+        "  assert.equal(same(1, 2), false);",
+        "});",
+        "",
+      ].join("\n"),
+    );
+    const report = await measureMutation({ root: dir });
+    assert.equal(report.planned, 1);
+    assert.equal(report.killed, 1);
+    assert.equal(report.survived, 0);
+    assert.equal(
+      fs.readFileSync(path.join(dir, "src", "flag.ts"), "utf8").includes("==="),
+      true,
+    );
+    assert.equal(runTests(dir, ["src/flag.test.ts"]), true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a default mutation baseline fails when tests cannot run", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-default-fail-"));
+  fs.mkdirSync(path.join(dir, "src"));
+  try {
+    await assert.rejects(
+      () => measureMutation({ root: dir }),
+      /baseline tests failed/,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a mutant with no related tests falls back to the full suite", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-fallback-"));
+  try {
+    fs.cpSync(path.join(repoRoot, "scripts"), path.join(dir, "scripts"), {
+      recursive: true,
+    });
+    fs.symlinkSync(
+      path.join(repoRoot, "node_modules"),
+      path.join(dir, "node_modules"),
+    );
+    fs.mkdirSync(path.join(dir, "src"));
+    fs.writeFileSync(
+      path.join(dir, "src", "flag.ts"),
+      "export function same(left: number, right: number) {\n  return left === right;\n}\n",
+    );
+    fs.writeFileSync(
+      path.join(dir, "src", "flag.test.ts"),
+      [
+        'import assert from "node:assert/strict";',
+        'import test from "node:test";',
+        'test("same", async () => {',
+        '  const { same } = await import("./flag.ts");',
+        "  assert.equal(same(1, 1), true);",
+        "  assert.equal(same(1, 2), false);",
+        "});",
+        "",
+      ].join("\n"),
+    );
+    assert.deepEqual(relatedTests(dir).get("src/flag.ts"), {
+      colocated: "src/flag.test.ts",
+      tests: ["src/flag.test.ts"],
+    });
+    fs.writeFileSync(
+      path.join(dir, "src", "flag.ts"),
+      "export function same(left: number, right: number) {\n  return left === right;\n}\n",
+    );
+    fs.unlinkSync(path.join(dir, "src", "flag.test.ts"));
+    fs.writeFileSync(
+      path.join(dir, "src", "cover.test.ts"),
+      [
+        'import assert from "node:assert/strict";',
+        'import test from "node:test";',
+        'test("same", async () => {',
+        '  const { same } = await import("./flag.ts");',
+        "  assert.equal(same(1, 1), true);",
+        "  assert.equal(same(1, 2), false);",
+        "});",
+        "",
+      ].join("\n"),
+    );
+    assert.deepEqual(relatedTests(dir).get("src/flag.ts"), {
+      colocated: null,
+      tests: [],
+    });
+    const report = await measureMutation({ root: dir });
+    assert.equal(report.killed, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("related tests follow tsx files and side-effect imports", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-tsx-"));
+  const srcDir = path.join(dir, "src");
+  fs.mkdirSync(path.join(srcDir, "box"), { recursive: true });
+  try {
+    fs.writeFileSync(
+      path.join(srcDir, "view.tsx"),
+      "export const n = 1 === 1 ? 1 : 0;\n",
+    );
+    fs.writeFileSync(
+      path.join(srcDir, "view.test.tsx"),
+      'import { n } from "./view";\nexport { n };\n',
+    );
+    fs.writeFileSync(
+      path.join(srcDir, "box", "index.ts"),
+      "export const n = 1;\n",
+    );
+    fs.writeFileSync(
+      path.join(srcDir, "load.ts"),
+      'import "./box";\nexport const n = 1;\n',
+    );
+    fs.writeFileSync(
+      path.join(srcDir, "load.test.ts"),
+      'import { n } from "./load";\nexport { n };\n',
+    );
+    const related = relatedTests(dir);
+    assert.equal(related.get("src/view.tsx")?.colocated, "src/view.test.tsx");
+    assert.deepEqual(related.get("src/box/index.ts")?.tests, [
+      "src/load.test.ts",
+    ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a related mutant can survive", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-survive-"));
+  try {
+    fs.cpSync(path.join(repoRoot, "scripts"), path.join(dir, "scripts"), {
+      recursive: true,
+    });
+    fs.symlinkSync(
+      path.join(repoRoot, "node_modules"),
+      path.join(dir, "node_modules"),
+    );
+    fs.mkdirSync(path.join(dir, "src"));
+    fs.writeFileSync(
+      path.join(dir, "src", "flag.ts"),
+      "export const same = true === true;\n",
+    );
+    fs.writeFileSync(
+      path.join(dir, "src", "flag.test.ts"),
+      [
+        'import assert from "node:assert/strict";',
+        'import test from "node:test";',
+        'import { same } from "./flag.ts";',
+        'test("same", () => {',
+        '  assert.equal(typeof same, "boolean");',
+        "});",
+        "",
+      ].join("\n"),
+    );
+    const report = await measureMutation({ root: dir });
+    assert.equal(report.survived, 1);
+    assert.equal(report.killed, 0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

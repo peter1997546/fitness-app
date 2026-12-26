@@ -33,16 +33,18 @@ export function printReport(report, baseline) {
 /**
  * @param {string[]} argv
  * @param {{
- *   measure?: typeof measureMutation,
+ *   measure?: () =>
+ *     | { killed: number, survived: number, total: number, score: number }
+ *     | Promise<{ killed: number, survived: number, total: number, score: number }>,
  *   gatesFile?: string,
  *   baselineFile?: string,
  * }} [options]
  */
-export function main(argv, options = {}) {
+export async function main(argv, options = {}) {
   const measure = options.measure ?? measureMutation;
   const gatesFile = options.gatesFile;
   const baselineFile = options.baselineFile ?? baselinePath;
-  const report = measure();
+  const report = await measure();
   if (argv.includes("--write-baseline")) {
     fs.writeFileSync(
       baselineFile,
@@ -82,10 +84,12 @@ const invoked =
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
-  try {
-    process.exit(main(process.argv.slice(2)));
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
+  main(process.argv.slice(2))
+    .then((code) => {
+      process.exit(code);
+    })
+    .catch((error) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    });
 }
