@@ -414,6 +414,42 @@ void test("MovementDraft ignores delete while a submit is running", async () => 
   await flushUpdates();
 });
 
+void test("MovementDraft drops a staged photo after the movement exists", async () => {
+  await resetUnitEnv();
+  const seeded = withGymMovement();
+  const movement = seeded.movements[0];
+  if (!movement) throw new Error("movement");
+  await seedState({
+    ...seeded,
+    movements: seeded.movements.map((item) =>
+      item.id === movement.id
+        ? { ...item, photoIds: [`photo_${"9".repeat(400)}` as never] }
+        : item,
+    ),
+  });
+  putFile("file://cache/drop.jpg", new Uint8Array([1]));
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/drop.jpg" }],
+  });
+  const tree = await renderApp(
+    createElement(MovementDraft, {
+      categoryId: categoryNamed("chest_horizontal"),
+      onCancel: () => undefined,
+      onDone: () => undefined,
+    }),
+  );
+  changePlaceholder(tree, "請輸入動作名稱", "先建再刪");
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  pressLabel(tree, "加入");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("無法加入照片"), true);
+  pressLabel(tree, "刪除");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("刪除"), false);
+});
+
 void test("MovementDraft reports a gym that disappeared before submit", async () => {
   await resetUnitEnv();
   await seedState(withGymMovement());

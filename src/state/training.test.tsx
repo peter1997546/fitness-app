@@ -502,6 +502,32 @@ void test("a saved gym write leaves an unsaved visit off the disk", async () => 
   assert.equal(currentTraining(api).state.visits.length, 1);
 });
 
+void test("renaming a gym back before the disk write leaves the saved name", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.state.gyms.map((gym) => gym.name).join(","),
+    });
+  }
+  await renderApp(createElement(Grab));
+  const training = currentTraining(api);
+  const gym = training.state.gyms[0];
+  if (!gym) throw new Error("gym");
+  act(() => {
+    training.renameGym({ gymId: gym.id, name: "北館二" });
+    training.renameGym({ gymId: gym.id, name: "北館" });
+  });
+  await flushUpdates();
+  const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!raw) throw new Error("disk");
+  const disk = parseSnapshot(JSON.parse(raw), program);
+  assert.equal(disk.gyms[0]?.name, "北館");
+});
+
 void test("a saved gym write keeps the sealed visit weight", async () => {
   await resetUnitEnv();
   await seedState(withLoggedSet());

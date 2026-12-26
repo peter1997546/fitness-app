@@ -333,6 +333,37 @@ void test("snapshot parse ignores a category fallback slot that already has a bl
   );
 });
 
+void test("snapshot parse drops a kept slot whose category is missing", () => {
+  const seeded = gymPull();
+  const dayId = seeded.state.plan?.week.days[0]?.id;
+  if (!dayId) throw new Error("day");
+  const opened = mustOpen(seeded.state, dayId);
+  const raw = jsonOf(opened.state);
+  const visit = visitOf(raw) as { dayId: string; slots: unknown[] };
+  visit.dayId = "no_such_day";
+  visit.slots = [
+    { categoryId: null, movementId: seeded.pull.id, rows: [] },
+    {
+      categoryId: "lat_vertical",
+      movementId: seeded.pull.id,
+      rows: [{ weight: "40", reps: "8" }],
+    },
+  ];
+  const slots = parseSnapshot(raw, program).visits[0]?.slots;
+  if (!slots?.[0]) throw new Error("slots");
+  assert.equal(slots.length, 1);
+  assert.equal(slots[0].categoryId, "lat_vertical");
+});
+
+void test("snapshot parse drops a photo id that is not a photo id", () => {
+  const seeded = gymPull();
+  const raw = jsonOf(seeded.state);
+  const movements = raw["movements"];
+  if (!Array.isArray(movements) || !movements[0]) throw new Error("movement");
+  (movements[0] as { photoIds: unknown[] }).photoIds = ["nope"];
+  assert.deepEqual(parseSnapshot(raw, program).movements[0]?.photoIds, []);
+});
+
 void test("loadPlan can return to the earlier saved week", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const saved = savePlan(planned, {
