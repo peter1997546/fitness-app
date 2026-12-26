@@ -710,3 +710,65 @@ void test("zip64 readers cover leftover size, extra, and payload misses", () => 
   };
   assert.equal(readRpManifest(shortPayload), null);
 });
+
+void test("a directory offset past the archive returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const smashed = Uint8Array.from(built.bytes);
+  const eocd = smashed.length - 22;
+  smashed[eocd + 16] = 0xff;
+  smashed[eocd + 17] = 0xff;
+  smashed[eocd + 18] = 0;
+  smashed[eocd + 19] = 0;
+  assert.equal(readRpManifest(tracked(smashed).reader), null);
+});
+
+void test("a zip64 directory with one unsafe field returns null", () => {
+  const manifest = text("zip64");
+  const full = zip64Manifest(manifest);
+  const countHuge = Uint8Array.from(full);
+  const header = countHuge.length - 22 - 20 - 56;
+  countHuge.fill(0xff, header + 32, header + 40);
+  assert.equal(readRpManifest(tracked(countHuge).reader), null);
+  const sizeHuge = Uint8Array.from(full);
+  sizeHuge.fill(0xff, header + 40, header + 48);
+  assert.equal(readRpManifest(tracked(sizeHuge).reader), null);
+  const offsetHuge = Uint8Array.from(full);
+  offsetHuge.fill(0xff, header + 48, header + 56);
+  assert.equal(readRpManifest(tracked(offsetHuge).reader), null);
+});
+
+void test("a zip64 count of zero hides the manifest even when the sentinel is set", () => {
+  const manifest = text("zip64-zero");
+  const bytes = Uint8Array.from(zip64Partial(manifest, "count"));
+  const header = bytes.length - 22 - 20 - 56;
+  bytes[header + 32] = 0;
+  bytes[header + 33] = 0;
+  bytes[header + 34] = 0;
+  bytes[header + 35] = 0;
+  bytes[header + 36] = 0;
+  bytes[header + 37] = 0;
+  bytes[header + 38] = 0;
+  bytes[header + 39] = 0;
+  assert.equal(readRpManifest(tracked(bytes).reader), null);
+});
+
+void test("a central directory cut inside one header returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const cut = Uint8Array.from(built.bytes);
+  const eocd = cut.length - 22;
+  cut[eocd + 12] = 30;
+  cut[eocd + 13] = 0;
+  cut[eocd + 14] = 0;
+  cut[eocd + 15] = 0;
+  assert.equal(readRpManifest(tracked(cut).reader), null);
+});
+
+void test("a zip64 header that only marks uncompressed size still reads", () => {
+  const manifest = text("zip64-uncomp");
+  const partial = Uint8Array.from(zip64Partial(manifest, "size"));
+  assert.deepEqual(readRpManifest(tracked(partial).reader), manifest);
+});

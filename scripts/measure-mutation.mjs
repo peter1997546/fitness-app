@@ -446,6 +446,8 @@ async function scoreParallel(selected, roots, related) {
   let survived = 0;
   /** @type {Record<string, { killed: number, survived: number, mutants: number }>} */
   const files = {};
+  /** @type {Array<{ path: string, index: number, from: string, to: string }>} */
+  const survivors = [];
   console.error(
     `mutation cpus ${os.availableParallelism()} workers ${roots.length} mutants ${selected.length}`,
   );
@@ -466,6 +468,7 @@ async function scoreParallel(selected, roots, related) {
       if ((await scoreRelatedMutant(root, mutant, related)) === "survived") {
         survived += 1;
         row.survived += 1;
+        survivors.push(mutant);
       } else {
         killed += 1;
         row.killed += 1;
@@ -480,7 +483,11 @@ async function scoreParallel(selected, roots, related) {
     }
   }
   await Promise.all(roots.map((root) => worker(root)));
-  return { killed, survived, files };
+  survivors.sort(
+    (left, right) =>
+      left.path.localeCompare(right.path) || left.index - right.index,
+  );
+  return { killed, survived, files, survivors };
 }
 
 /**
@@ -488,11 +495,12 @@ async function scoreParallel(selected, roots, related) {
  * @param {number} survived
  * @param {number} planned
  * @param {Record<string, { killed: number, survived: number, mutants: number }>} [files]
+ * @param {Array<{ path: string, index: number, from: string, to: string }>} [survivors]
  */
-function reportOf(killed, survived, planned, files = {}) {
+function reportOf(killed, survived, planned, files = {}, survivors = []) {
   const total = killed + survived;
   const score = total ? (100 * killed) / total : 100;
-  return { killed, survived, total, score, planned, files };
+  return { killed, survived, total, score, planned, files, survivors };
 }
 
 /**
@@ -531,6 +539,8 @@ function scoreInjected(root, selected, planned, run) {
   let survived = 0;
   /** @type {Record<string, { killed: number, survived: number, mutants: number }>} */
   const files = {};
+  /** @type {Array<{ path: string, index: number, from: string, to: string }>} */
+  const survivors = [];
   for (const mutant of selected) {
     const row = files[mutant.path] ?? { killed: 0, survived: 0, mutants: 0 };
     files[mutant.path] = row;
@@ -538,12 +548,13 @@ function scoreInjected(root, selected, planned, run) {
     if (scoreMutant(root, mutant, run) === "survived") {
       survived += 1;
       row.survived += 1;
+      survivors.push(mutant);
     } else {
       killed += 1;
       row.killed += 1;
     }
   }
-  return reportOf(killed, survived, planned, files);
+  return reportOf(killed, survived, planned, files, survivors);
 }
 
 /**
@@ -563,7 +574,13 @@ async function scoreDefault(root, selected, planned) {
   const roots = Array.from({ length: workerCount }, () => copyWorkerRoot(root));
   try {
     const scored = await scoreParallel(selected, roots, related);
-    return reportOf(scored.killed, scored.survived, planned, scored.files);
+    return reportOf(
+      scored.killed,
+      scored.survived,
+      planned,
+      scored.files,
+      scored.survivors,
+    );
   } finally {
     for (const dir of roots) fs.rmSync(dir, { recursive: true, force: true });
   }

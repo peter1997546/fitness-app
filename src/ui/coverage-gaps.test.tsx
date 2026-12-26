@@ -440,6 +440,36 @@ void test("MovementDraft reports a gym that disappeared before submit", async ()
   await flushUpdates();
 });
 
+void test("MovementDraft stages one photo when two picks overlap", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  putFile("file://cache/overlap.jpg", new Uint8Array([1]));
+  let release: (() => void) | undefined;
+  globalThis.__imagePermission = () =>
+    new Promise((resolve) => {
+      release = () => {
+        resolve({ granted: true });
+      };
+    });
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/overlap.jpg" }],
+  });
+  const tree = await renderApp(
+    createElement(MovementDraft, {
+      categoryId: categoryNamed("chest_horizontal"),
+      onCancel: () => undefined,
+      onDone: () => undefined,
+    }),
+  );
+  pressLabel(tree, "加入照片");
+  pressLabel(tree, "加入照片");
+  if (!release) throw new Error("permission");
+  release();
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image").length, 1);
+});
+
 void test("manual flow keeps a full day from taking the same category twice", () => {
   let board = emptyBoard(program, 4);
   board = addCategory(program, board, {

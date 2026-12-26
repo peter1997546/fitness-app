@@ -494,6 +494,9 @@ test("a related mutant can survive", async () => {
     const report = await measureMutation({ root: dir });
     assert.equal(report.survived, 1);
     assert.equal(report.killed, 0);
+    assert.equal(report.survivors.length, 1);
+    assert.equal(report.survivors[0]?.path, "src/flag.ts");
+    assert.equal(report.survivors[0]?.from, "===");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

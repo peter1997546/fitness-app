@@ -275,6 +275,14 @@ void test("a rep draft that does not match the stored range is not ready", () =>
     repDraftsReady(step.board, { [block.id]: { low: "8", high: "12" } }),
     false,
   );
+  assert.equal(
+    repDraftsReady(step.board, { [block.id]: { low: "8", high: "10" } }),
+    false,
+  );
+  assert.equal(
+    repDraftsReady(step.board, { [block.id]: { low: "6", high: "12" } }),
+    false,
+  );
   const edited = editReps(step, block.id, [8, 12]);
   if (edited.kind !== "board") throw new Error(edited.kind);
   assert.deepEqual(edited.board.days[0]?.blocks[0]?.reps, [8, 12]);

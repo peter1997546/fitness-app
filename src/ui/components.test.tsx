@@ -105,6 +105,25 @@ void test("text, stack, surface, field, and choice render and take input", async
   const style = field.props["style"] as { fontFamily?: string };
   assert.equal(style.fontFamily, undefined);
   assert.equal(field.props["placeholder"], "公斤");
+  const androidCopy = renderUi(
+    createElement(Text, {
+      role: "body",
+      testID: "android-copy",
+      children: "安卓",
+    }),
+  );
+  const androidText = androidCopy.root.findByType("Text").props["style"] as {
+    fontFamily?: string;
+  };
+  assert.equal(androidText.fontFamily, undefined);
+  globalThis.__platformOS = "web";
+  const web = renderUi(
+    createElement(Text, { role: "body", testID: "web-copy", children: "網頁" }),
+  );
+  const webText = web.root.findByType("Text").props["style"] as {
+    fontFamily?: string;
+  };
+  assert.equal(webText.fontFamily, "Droid Sans Fallback, System");
 });
 
 void test("peer layout, photo frame, and screen chrome cover dock, back, and keyboard", async () => {
@@ -150,6 +169,13 @@ void test("peer layout, photo frame, and screen chrome cover dock, back, and key
           direction: "row",
           gap: "xs",
           grow: true,
+          testID: "row-stack",
+        }),
+        createElement(Stack, {
+          key: "center-stack",
+          gap: "xs",
+          align: "center",
+          testID: "center-stack",
         }),
       ],
     }),
@@ -158,6 +184,39 @@ void test("peer layout, photo frame, and screen chrome cover dock, back, and key
   assert.equal(backs, 1);
   assert.ok(byTestId(tree, "screen-dock"));
   pressLabel(tree, "返回");
+  const rowStack = byTestId(tree, "row-stack").props["style"] as {
+    alignItems?: string;
+    flexDirection?: string;
+  };
+  const centerStack = byTestId(tree, "center-stack").props["style"] as {
+    alignItems?: string;
+  };
+  assert.equal(rowStack.flexDirection, "row");
+  assert.equal(rowStack.alignItems, "stretch");
+  assert.equal(centerStack.alignItems, "center");
+  const board = tree.root.findAllByType("View").find((node) => {
+    const style = node.props["style"] as { flex?: number; gap?: number };
+    return style.flex === 1 && style.gap === 8;
+  });
+  if (!board) throw new Error("board");
+  const rows = board.children.filter(
+    (child) => typeof child !== "string",
+  ) as Array<{ children: unknown[] }>;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1]?.children.length, 2);
+  const keyboard = tree.root.findByType("KeyboardAvoidingView");
+  assert.equal(keyboard.props["behavior"], undefined);
+  globalThis.__platformOS = "ios";
+  const ios = renderUi(
+    createElement(Screen, {
+      avoidKeyboard: true,
+      children: createElement(Text, { role: "body", children: "鍵盤" }),
+    }),
+  );
+  assert.equal(
+    ios.root.findByType("KeyboardAvoidingView").props["behavior"],
+    "padding",
+  );
 });
 
 void test("popRoute goes back when it can and otherwise replaces home", async () => {
