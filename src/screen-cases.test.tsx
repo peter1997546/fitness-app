@@ -175,17 +175,14 @@ void test("ranked gym members can move and photos can be reordered or deleted", 
   assert.equal(textOf(detail).includes("刪除"), true);
   pressLabel(detail, "下移");
   pressLabel(detail, "上移");
-  const photosBefore = detail.root.findAllByType("Image" as never).length;
+  const photosBefore = detail.root.findAllByType("Image").length;
   if (photosBefore < 2) throw new Error("photos");
   pressLabel(detail, "刪除");
   await flushUpdates();
-  assert.equal(
-    detail.root.findAllByType("Image" as never).length,
-    photosBefore - 1,
-  );
+  assert.equal(detail.root.findAllByType("Image").length, photosBefore - 1);
   pressLabel(detail, "刪除");
   await flushUpdates();
-  assert.equal(detail.root.findAllByType("Image" as never).length, 0);
+  assert.equal(detail.root.findAllByType("Image").length, 0);
   assert.equal(textOf(detail).includes("刪除"), false);
 });
 

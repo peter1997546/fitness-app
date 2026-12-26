@@ -32,6 +32,8 @@
     "check:unit-coverage": "node scripts/check-unit-coverage.mjs",
     "test": "node --import ./scripts/unit/register.mjs --import tsx --test 'src/**/*.test.ts' 'src/**/*.test.tsx'",
     "verify:training-save": "node --import tsx .cursor/skills/verify-training-save/scripts/check.ts",
+    "check:verify-map": "node scripts/check-verify-map.mjs",
+    "check:apk-artifact": "node scripts/check-apk-artifact.mjs",
     "test:apk-plan": "node --test scripts/apk/*.test.mjs"
   },
   "dependencies": {
@@ -61,14 +63,14 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
-    "@types/react-test-renderer": "^19.3.1",
+    "@types/react-reconciler": "^0.34.1",
     "@typescript/native": "npm:typescript@~7.0.2",
     "c8": "^12.0.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
-    "react-test-renderer": "^19.3.1",
+    "react-reconciler": "^0.34.0",
     "tsx": "^4.23.16",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.76.0"

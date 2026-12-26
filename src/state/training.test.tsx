@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createElement } from "react";
-import { act } from "react-test-renderer";
+import { act, createElement } from "react";
 import {
   holdAsyncStorage,
   releaseAsyncStorage,

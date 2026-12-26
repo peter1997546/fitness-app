@@ -1,9 +1,9 @@
-import { createElement, type ReactNode } from "react";
-import TestRenderer, {
-  act,
-  type ReactTestInstance,
-  type ReactTestRenderer,
-} from "react-test-renderer";
+import { act, createElement, type ReactNode } from "react";
+import {
+  createTestRenderer,
+  type TestNode,
+  type TestRenderer,
+} from "./host-renderer";
 import { ThemeProvider } from "../../src/ui/theme";
 import { TrainingProvider } from "../../src/state/training";
 import { resetAsyncStorage } from "./mocks/async-storage.mjs";
@@ -14,7 +14,7 @@ import { resetRouter } from "./mocks/expo-router.mjs";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const mounted: ReactTestRenderer[] = [];
+const mounted: TestRenderer[] = [];
 
 function mountedSnapshot(): string {
   return mounted.map((tree) => JSON.stringify(tree.toJSON())).join("\n");
@@ -66,20 +66,20 @@ export async function resetUnitEnv() {
   globalThis.__asyncStorageFail = null;
 }
 
-export function renderUi(node: ReactNode): ReactTestRenderer {
-  let tree: ReactTestRenderer | undefined;
+export function renderUi(node: ReactNode): TestRenderer {
+  let tree: TestRenderer | undefined;
   act(() => {
-    tree = TestRenderer.create(createElement(ThemeProvider, null, node));
+    tree = createTestRenderer(createElement(ThemeProvider, null, node));
   });
   if (!tree) throw new Error("render");
   mounted.push(tree);
   return tree;
 }
 
-export function renderAppPending(node: ReactNode): ReactTestRenderer {
-  let tree: ReactTestRenderer | undefined;
+export function renderAppPending(node: ReactNode): TestRenderer {
+  let tree: TestRenderer | undefined;
   act(() => {
-    tree = TestRenderer.create(
+    tree = createTestRenderer(
       createElement(
         ThemeProvider,
         null,
@@ -92,20 +92,17 @@ export function renderAppPending(node: ReactNode): ReactTestRenderer {
   return tree;
 }
 
-export async function renderApp(node: ReactNode): Promise<ReactTestRenderer> {
+export async function renderApp(node: ReactNode): Promise<TestRenderer> {
   const tree = renderAppPending(node);
   await flushUpdates();
   return tree;
 }
 
-export function textOf(tree: ReactTestRenderer): string {
+export function textOf(tree: TestRenderer): string {
   return collect(tree.toJSON());
 }
 
-export function byTestId(
-  tree: ReactTestRenderer,
-  testID: string,
-): ReactTestInstance {
+export function byTestId(tree: TestRenderer, testID: string): TestNode {
   return tree.root.findByProps({ testID });
 }
 
@@ -117,7 +114,7 @@ function asHandler(
   return handler as (...args: unknown[]) => void;
 }
 
-export function press(tree: ReactTestRenderer, testID: string) {
+export function press(tree: TestRenderer, testID: string) {
   const node = byTestId(tree, testID);
   const onPress = asHandler(node.props.onPress, `no onPress ${testID}`);
   act(() => {
@@ -125,7 +122,7 @@ export function press(tree: ReactTestRenderer, testID: string) {
   });
 }
 
-export function pressLabel(tree: ReactTestRenderer, label: string) {
+export function pressLabel(tree: TestRenderer, label: string) {
   const nodes = tree.root.findAll(
     (node) => typeof node.props.onPress === "function",
   );
@@ -143,7 +140,7 @@ export function pressLabel(tree: ReactTestRenderer, label: string) {
 }
 
 export function pressInside(
-  tree: ReactTestRenderer,
+  tree: TestRenderer,
   parentText: string,
   label: string,
 ) {
@@ -167,11 +164,7 @@ export function pressInside(
   });
 }
 
-export function changeText(
-  tree: ReactTestRenderer,
-  testID: string,
-  value: string,
-) {
+export function changeText(tree: TestRenderer, testID: string, value: string) {
   const node = byTestId(tree, testID);
   const onChangeText = asHandler(
     node.props.onChangeText,
@@ -183,7 +176,7 @@ export function changeText(
 }
 
 export function changePlaceholder(
-  tree: ReactTestRenderer,
+  tree: TestRenderer,
   placeholder: string,
   value: string,
 ) {
@@ -193,10 +186,7 @@ export function changePlaceholder(
   });
 }
 
-export function submitPlaceholder(
-  tree: ReactTestRenderer,
-  placeholder: string,
-) {
+export function submitPlaceholder(tree: TestRenderer, placeholder: string) {
   const node = tree.root.findByProps({ placeholder });
   act(() => {
     asHandler(
@@ -206,7 +196,7 @@ export function submitPlaceholder(
   });
 }
 
-function nodeText(node: ReactTestInstance): string {
+function nodeText(node: TestNode): string {
   return collect(node.children);
 }
 

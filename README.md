@@ -38,7 +38,7 @@ The first run downloads Node, JDK 17, or the Android SDK into `.toolchain` when 
 
 The home screen is the week of categories. The log screen stores weight and reps for the exercise chosen in the gym against the previous session.
 
-The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene`, `mobile`, `audit`, `client`, and `boot`.
+The repository also has editor defaults, contributor files, and CI. CI jobs are `hygiene`, `mobile`, `audit`, `client`, `apk`, and `boot`.
 
 ## Check the repository
 
@@ -52,12 +52,13 @@ The command reads `.editorconfig` and checks the contributor files, the editor d
 
 Unit test line coverage stays at or above 98%. Branch coverage stays at or above 85%. Statement coverage stays at or above 98%. Function coverage stays at 100%.
 
-CI has five jobs.
+CI has six jobs.
 
 - `hygiene` runs that command, `python3 scripts/check-program-docs.py`, `python3 scripts/emit-program.py --check`, and `bash scripts/run-actionlint.sh`.
 - `mobile` runs `node --test scripts/apk/*.test.mjs`, `npm ci`, `npm run check:format`, `npm run check:app-json`, `npm run test:app-json`, `npm test`, `npm run lint`, `npm run test:lint`, `npm run check:unit-coverage`, `npm run verify:training-save`, `npm run test:coverage`, `npm run check:coverage`, `npm run test:branch-coverage`, `npm run check:branch-coverage`, `npm run test:line-coverage`, `npm run check:line-coverage`, `npm run test:complexity`, `npm run check:complexity`, `npm run typecheck`, `npm run check:ui`, and `npm run test:uiux`.
 - `audit` runs `npm audit --audit-level=info` for the root lockfile and for `.cursor/skills/verify-fitness-app/scripts`.
-- `client` runs `bash scripts/check-dock-clearance.sh` and `npm run check:uiux`.
+- `client` runs `bash scripts/check-dock-clearance.sh`, `npm run check:verify-map`, and `npm run check:uiux`.
+- `apk` runs `node scripts/apk/build-apk.mjs` on Windows and then `npm run check:apk-artifact`.
 - `boot` runs `bash scripts/check-cloud-agent-boot.test.sh`, `bash scripts/check-cloud-agent-build-handoff.test.sh`, and `bash scripts/check-cloud-agent-boot.sh`.
 
 ## Layout
