@@ -531,6 +531,7 @@ function currentHead() {
   }).trim();
 }
 
+/** @param {number} completed */
 function writeOutcome(completed) {
   const report = {
     head: currentHead(),

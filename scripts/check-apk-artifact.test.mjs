@@ -14,6 +14,7 @@ const rpZip = path.join(
   ".cursor/skills/verify-fitness-app/scripts/fixtures/rp-fitness-backup.zip",
 );
 
+/** @param {Buffer} bytes */
 function crc32(bytes) {
   let crc = 0xffffffff;
   for (const byte of bytes) {
@@ -25,6 +26,10 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+/**
+ * @param {string} name
+ * @param {string} data
+ */
 function storedZip(name, data) {
   const nameBytes = Buffer.from(name, "utf8");
   const payload = Buffer.from(data);
@@ -55,6 +60,7 @@ function storedZip(name, data) {
   return Buffer.concat([localPart, centralPart, eocd]);
 }
 
+/** @param {string} apkPath */
 function runChecker(apkPath) {
   return spawnSync(process.execPath, [checker, apkPath], {
     encoding: "utf8",

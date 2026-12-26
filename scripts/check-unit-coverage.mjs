@@ -13,8 +13,8 @@ const fileBranchFloor = 80;
 
 function coverageEnv() {
   const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  delete env.NODE_V8_COVERAGE;
+  delete env["NODE_TEST_CONTEXT"];
+  delete env["NODE_V8_COVERAGE"];
   return env;
 }
 

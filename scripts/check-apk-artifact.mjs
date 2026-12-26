@@ -15,6 +15,7 @@ function fail(message) {
   process.exit(1);
 }
 
+/** @param {Buffer} bytes */
 function findEocd(bytes) {
   const min = Math.max(0, bytes.length - 22 - 65535);
   for (let offset = bytes.length - 22; offset >= min; offset -= 1) {
@@ -25,6 +26,10 @@ function findEocd(bytes) {
   return -1;
 }
 
+/**
+ * @param {Buffer} bytes
+ * @returns {string[] | null}
+ */
 export function zipEntryNames(bytes) {
   if (bytes.length < 22) return null;
   const eocd = findEocd(bytes);
@@ -47,6 +52,11 @@ export function zipEntryNames(bytes) {
   return names;
 }
 
+/**
+ * @param {Buffer} bytes
+ * @param {string} apkPath
+ * @returns {string | null}
+ */
 export function apkProblem(bytes, apkPath) {
   if (bytes.length < 4) return `${apkPath} is too small to be an APK`;
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
@@ -60,6 +70,7 @@ export function apkProblem(bytes, apkPath) {
   return null;
 }
 
+/** @param {string} apkPath */
 function main(apkPath) {
   if (!fs.existsSync(apkPath)) fail(`missing ${apkPath}`);
   const bytes = fs.readFileSync(apkPath);

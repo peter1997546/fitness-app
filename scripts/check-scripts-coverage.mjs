@@ -7,6 +7,21 @@ import {
 } from "./measure-scripts-coverage.mjs";
 import { evaluateGates, loadGates } from "./scripts-coverage-gates.mjs";
 
+/**
+ * @param {{
+ *   lines: number,
+ *   branches: number,
+ *   functions: number,
+ *   covered: { lines: number, branches: number, functions: number },
+ *   total: { lines: number, branches: number, functions: number },
+ *   files: Array<{
+ *     path: string,
+ *     lines: { covered: number, total: number },
+ *     branches: { covered: number, total: number },
+ *     functions: { covered: number, total: number },
+ *   }>,
+ * }} report
+ */
 function printReport(report) {
   console.log("path\tlines\tbranches\tfunctions");
   for (const file of report.files) {
