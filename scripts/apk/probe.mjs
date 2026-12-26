@@ -216,6 +216,9 @@ export function probeToolchain(repoRoot, pins, ndkVersion) {
     npm: {
       nodeModulesMtimeMs: mtime(path.join(repoRoot, "node_modules")),
       lockfileMtimeMs: mtime(path.join(repoRoot, "package-lock.json")),
+      expoCliPresent: fs.existsSync(
+        path.join(repoRoot, "node_modules", "expo", "bin", "cli"),
+      ),
     },
   };
 }

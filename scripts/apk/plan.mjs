@@ -227,17 +227,22 @@ export function planAbi(args, { abiChoices, abiDefault }) {
  * @param {{
  *   nodeModulesMtimeMs?: number | null,
  *   lockfileMtimeMs?: number | null,
+ *   expoCliPresent?: boolean,
  * }} [input]
  */
 export function planNpmCi({
   nodeModulesMtimeMs = null,
   lockfileMtimeMs = null,
+  expoCliPresent = false,
 } = {}) {
   if (lockfileMtimeMs == null) {
     return { run: false, reason: null, error: "package-lock.json is missing." };
   }
   if (nodeModulesMtimeMs == null) {
     return { run: true, reason: "node_modules is missing", error: null };
+  }
+  if (!expoCliPresent) {
+    return { run: true, reason: "expo is not installed", error: null };
   }
   if (nodeModulesMtimeMs < lockfileMtimeMs) {
     return {

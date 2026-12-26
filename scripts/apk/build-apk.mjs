@@ -266,10 +266,13 @@ function requireBuildInputs(pins) {
   return abiPlan;
 }
 
-function npmSnapshot(buildRoot) {
+export function npmSnapshot(buildRoot) {
   return {
     nodeModulesMtimeMs: mtimeMs(path.join(buildRoot, "node_modules")),
     lockfileMtimeMs: mtimeMs(path.join(buildRoot, "package-lock.json")),
+    expoCliPresent: fs.existsSync(
+      path.join(buildRoot, "node_modules", "expo", "bin", "cli"),
+    ),
   };
 }
 

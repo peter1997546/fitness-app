@@ -3,7 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { restoreFiles, snapshotFiles, syncBuildTree } from "./build-apk.mjs";
+import {
+  npmSnapshot,
+  restoreFiles,
+  snapshotFiles,
+  syncBuildTree,
+} from "./build-apk.mjs";
+import { planNpmCi } from "./plan.mjs";
 
 test("prebuild edits to package files are restored, and a new file is removed", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apk-preserve-"));
@@ -26,6 +32,28 @@ test("prebuild edits to package files are restored, and a new file is removed", 
   assert.equal(fs.readFileSync(lock, "utf8"), '{"lock":1}\n');
   assert.equal(fs.existsSync(created), false);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("npm ci runs when the short build root has node_modules but no expo", () => {
+  const buildRoot = fs.mkdtempSync(path.join(os.tmpdir(), "apk-npm-"));
+  const lock = path.join(buildRoot, "package-lock.json");
+  fs.writeFileSync(lock, "{}\n");
+  const lockTime = new Date("2026-01-01T00:00:00Z");
+  fs.utimesSync(lock, lockTime, lockTime);
+  fs.mkdirSync(path.join(buildRoot, "node_modules"));
+  try {
+    assert.equal(planNpmCi(npmSnapshot(buildRoot)).run, true);
+    fs.mkdirSync(path.join(buildRoot, "node_modules", "expo", "bin"), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(buildRoot, "node_modules", "expo", "bin", "cli"),
+      "cli\n",
+    );
+    assert.equal(planNpmCi(npmSnapshot(buildRoot)).run, false);
+  } finally {
+    fs.rmSync(buildRoot, { recursive: true, force: true });
+  }
 });
 
 test("the short build tree copies source files and leaves node_modules in place", () => {
