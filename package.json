@@ -37,7 +37,8 @@
     "verify:training-save": "node --import tsx .cursor/skills/verify-training-save/scripts/check.ts",
     "check:verify-map": "node scripts/check-verify-map.mjs",
     "check:apk-artifact": "node scripts/check-apk-artifact.mjs",
-    "test:apk-plan": "node --test scripts/apk/*.test.mjs"
+    "test:apk-plan": "node --test scripts/apk/*.test.mjs",
+    "test:apk-artifact": "node --test scripts/check-apk-artifact.test.mjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^3.2.1",
