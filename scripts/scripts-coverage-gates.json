@@ -1,0 +1,6 @@
+{
+  "lines": 55,
+  "branches": 73,
+  "functions": 79,
+  "source": "c8 --all line, branch, and function coverage from npm test over scripts and plugins. Unloaded files count as uncovered. Nested c8 runs use a separate V8 directory so spawned children stay visible. Percents are 100 * covered / total from coverage-summary.json totals. Two runs both measured 3478/6245 lines (55.69), 772/1046 branches (73.80), and 367/463 functions (79.27). Floors sit at the integer below those measurements. Product floors stay in check:unit-coverage."
+}

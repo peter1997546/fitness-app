@@ -135,15 +135,18 @@ export function applyMutant(source, mutant) {
   );
 }
 
-function coverageEnv() {
+export function coverageEnv() {
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   return env;
 }
 
-function runTests() {
-  const result = spawnSync("npm", ["test"], {
-    cwd: repoRoot,
+/**
+ * @param {string} [root]
+ */
+export function runTests(root = repoRoot) {
+  const result = spawnSync("npm", ["run", "test:unit"], {
+    cwd: root,
     encoding: "utf8",
     env: coverageEnv(),
     timeout: 30000,
@@ -152,38 +155,61 @@ function runTests() {
 }
 
 /**
- * @param {{ limit?: number }} [options]
+ * @param {string} root
  */
-export function measureMutation(options = {}) {
-  const files = walk(path.join(repoRoot, "src")).sort();
+function planMutants(root) {
+  const files = walk(path.join(root, "src")).sort();
   /** @type {Array<{ path: string, index: number, from: string, to: string }>} */
   const planned = [];
   for (const filePath of files) {
     const source = fs.readFileSync(filePath, "utf8");
-    const rel = path.relative(repoRoot, filePath).split(path.sep).join("/");
+    const rel = path.relative(root, filePath).split(path.sep).join("/");
     for (const mutant of mutantsFor(source)) {
       planned.push({ path: rel, ...mutant });
     }
   }
+  return planned;
+}
+
+/**
+ * @param {string} root
+ * @param {{ path: string, index: number, from: string, to: string }} mutant
+ * @param {(root: string) => boolean} run
+ */
+function scoreMutant(root, mutant, run) {
+  const filePath = path.join(root, mutant.path);
+  const original = fs.readFileSync(filePath, "utf8");
+  fs.writeFileSync(filePath, applyMutant(original, mutant));
+  try {
+    return run(root) ? "survived" : "killed";
+  } finally {
+    fs.writeFileSync(filePath, original);
+  }
+}
+
+/**
+ * @param {{
+ *   limit?: number,
+ *   root?: string,
+ *   runTests?: (root: string) => boolean,
+ * }} [options]
+ */
+export function measureMutation(options = {}) {
+  const root = options.root ?? repoRoot;
+  const run = options.runTests ?? runTests;
+  const planned = planMutants(root);
   const selected =
     typeof options.limit === "number"
       ? planned.slice(0, options.limit)
       : planned;
-  if (!runTests()) {
+  if (!run(root)) {
     throw new Error("mutation baseline tests failed");
   }
   let killed = 0;
   let survived = 0;
   for (const mutant of selected) {
-    const filePath = path.join(repoRoot, mutant.path);
-    const original = fs.readFileSync(filePath, "utf8");
-    fs.writeFileSync(filePath, applyMutant(original, mutant));
-    try {
-      if (runTests()) survived += 1;
-      else killed += 1;
-    } finally {
-      fs.writeFileSync(filePath, original);
-    }
+    if (scoreMutant(root, mutant, run) === "survived") survived += 1;
+    else killed += 1;
   }
   const total = killed + survived;
   const score = total ? (100 * killed) / total : 100;

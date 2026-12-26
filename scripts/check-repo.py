@@ -21,7 +21,20 @@ REQUIRED = [
     "prettier.config.mjs",
     ".prettierignore",
     "scripts/complexity-gates.json",
+    "scripts/coverage-gates.json",
     "scripts/branch-coverage-gates.json",
+    "scripts/line-coverage-gates.json",
+    "scripts/coverage-baseline.json",
+    "scripts/branch-coverage-baseline.json",
+    "scripts/line-coverage-baseline.json",
+    "scripts/uiux-gates.json",
+    "scripts/uiux-baseline.json",
+    "scripts/scripts-coverage-gates.json",
+    "tsconfig.scripts.json",
+    "scripts/check-unit-coverage.mjs",
+    "scripts/check-scripts-coverage.mjs",
+    "scripts/measure-scripts-coverage.mjs",
+    "AGENTS.md",
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
@@ -33,6 +46,8 @@ REQUIRED = [
     ".github/ISSUE_TEMPLATE/feature.yml",
     ".github/dependabot.yml",
     ".github/workflows/ci.yml",
+    ".github/workflows/codeql.yml",
+    ".nvmrc",
     "scripts/check-repo.py",
     "scripts/run-actionlint.sh",
 ]
@@ -46,6 +61,7 @@ ROOT_FILES = [
     "SECURITY.md",
     "LICENSE",
     "CODE_OF_CONDUCT.md",
+    ".nvmrc",
 ]
 
 ROOT_DIRS = [".github", "scripts", "src"]
@@ -154,6 +170,8 @@ def problems_in_text(name, text, props):
 def workflow_problems(name, data):
     if not isinstance(data, dict):
         return [f"{name}: workflow is not a mapping"]
+    if name != "ci.yml" and not name.endswith("/ci.yml"):
+        return []
     problems = []
     if data.get("permissions") != {"contents": "read"}:
         problems.append(f"{name}: permissions must set contents to read")
@@ -423,6 +441,16 @@ def self_test():
         "ci.yml",
         {"permissions": {"contents": "read"}, "jobs": complete_jobs},
     ) == []
+    assert (
+        workflow_problems(
+            ".github/workflows/codeql.yml",
+            {
+                "permissions": {"contents": "read"},
+                "jobs": {"analyze": {}},
+            },
+        )
+        == []
+    )
     assert template_problems("\n".join(HEADINGS) + "\n") == []
     assert gitignore_problems(".env\n.env.*\n!.env.example\n") == []
     assert license_problems(

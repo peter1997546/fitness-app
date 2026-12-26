@@ -10,7 +10,7 @@ import {
   loadGates,
 } from "./mutation-gates.mjs";
 
-function printReport(report, baseline) {
+export function printReport(report, baseline) {
   const before = baseline ? baseline.score : null;
   const delta = before === null ? "baseline" : report.score - before;
   console.log("killed\tsurvived\ttotal\tscore\tbaseline\tdelta");
@@ -26,11 +26,22 @@ function printReport(report, baseline) {
   );
 }
 
-function main(argv) {
-  const report = measureMutation();
+/**
+ * @param {string[]} argv
+ * @param {{
+ *   measure?: typeof measureMutation,
+ *   gatesFile?: string,
+ *   baselineFile?: string,
+ * }} [options]
+ */
+export function main(argv, options = {}) {
+  const measure = options.measure ?? measureMutation;
+  const gatesFile = options.gatesFile;
+  const baselineFile = options.baselineFile ?? baselinePath;
+  const report = measure();
   if (argv.includes("--write-baseline")) {
     fs.writeFileSync(
-      baselinePath,
+      baselineFile,
       `${JSON.stringify(
         {
           killed: report.killed,
@@ -43,23 +54,24 @@ function main(argv) {
       )}\n`,
     );
     printReport(report, null);
-    console.log(`wrote ${baselinePath}`);
-    return;
+    console.log(`wrote ${baselineFile}`);
+    return 0;
   }
-  const gates = loadGates();
-  if (!fs.existsSync(baselinePath)) {
+  const gates = gatesFile ? loadGates(gatesFile) : loadGates();
+  if (!fs.existsSync(baselineFile)) {
     throw new Error(
-      `Missing ${baselinePath}. Run node scripts/check-mutation.mjs --write-baseline`,
+      `Missing ${baselineFile}. Run node scripts/check-mutation.mjs --write-baseline`,
     );
   }
-  const baseline = loadBaseline();
+  const baseline = loadBaseline(baselineFile);
   printReport(report, baseline);
   const failures = evaluateGates({ report, previous: baseline, gates });
   if (failures.length) {
     for (const failure of failures) console.error(failure);
-    process.exit(1);
+    return 1;
   }
   console.log("check:mutation gates pass");
+  return 0;
 }
 
 const invoked =
@@ -67,7 +79,7 @@ const invoked =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
   try {
-    main(process.argv.slice(2));
+    process.exit(main(process.argv.slice(2)));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

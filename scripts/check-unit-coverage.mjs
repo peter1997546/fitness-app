@@ -15,13 +15,25 @@ const statementFloor = 100;
 const branchFloor = 100;
 const fileBranchFloor = 85;
 
+function coverageEnv() {
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  delete env.NODE_V8_COVERAGE;
+  return env;
+}
+
 function runC8() {
   const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), "unit-coverage-"));
+  const tempDirectory = fs.mkdtempSync(
+    path.join(os.tmpdir(), "unit-coverage-v8-"),
+  );
   try {
     const result = spawnSync(
       process.execPath,
       [
         c8Bin,
+        "--temp-directory",
+        tempDirectory,
         "--all",
         "--include",
         "src/**/*.ts",
@@ -37,9 +49,15 @@ function runC8() {
         "--reporter=json-summary",
         `--reports-dir=${reportsDir}`,
         "npm",
-        "test",
+        "run",
+        "test:unit",
       ],
-      { cwd: repoRoot, encoding: "utf8", stdio: "inherit" },
+      {
+        cwd: repoRoot,
+        encoding: "utf8",
+        stdio: "inherit",
+        env: coverageEnv(),
+      },
     );
     if (result.status !== 0) {
       process.exit(result.status ?? 1);
@@ -48,6 +66,7 @@ function runC8() {
     assertFloors(report);
   } finally {
     fs.rmSync(reportsDir, { recursive: true, force: true });
+    fs.rmSync(tempDirectory, { recursive: true, force: true });
   }
 }
 

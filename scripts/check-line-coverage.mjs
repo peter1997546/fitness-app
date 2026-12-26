@@ -20,6 +20,7 @@ const c8Bin = path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
 function coverageEnv() {
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
+  delete env.NODE_V8_COVERAGE;
   return env;
 }
 
@@ -39,11 +40,16 @@ function measureLineCoverage() {
     throw new Error(`Missing ${c8Bin}. Run npm ci`);
   }
   const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), "line-coverage-"));
+  const tempDirectory = fs.mkdtempSync(
+    path.join(os.tmpdir(), "line-coverage-v8-"),
+  );
   try {
     const result = spawnSync(
       process.execPath,
       [
         c8Bin,
+        "--temp-directory",
+        tempDirectory,
         "--all",
         "--include",
         "src/**/*.ts",
@@ -57,7 +63,8 @@ function measureLineCoverage() {
         "--reporter=json-summary",
         `--reports-dir=${reportsDir}`,
         "npm",
-        "test",
+        "run",
+        "test:unit",
       ],
       {
         cwd: repoRoot,
@@ -78,6 +85,7 @@ function measureLineCoverage() {
     return readLineTotals(reportsDir);
   } finally {
     fs.rmSync(reportsDir, { recursive: true, force: true });
+    fs.rmSync(tempDirectory, { recursive: true, force: true });
   }
 }
 
