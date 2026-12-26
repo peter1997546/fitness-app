@@ -172,6 +172,16 @@ test("npm ci runs when node_modules is missing or older than the lockfile", () =
   );
 });
 
+test("npm ci runs when node_modules is current but expo is missing", () => {
+  const plan = planNpmCi({
+    nodeModulesMtimeMs: 9,
+    lockfileMtimeMs: 5,
+    expoCliPresent: false,
+  });
+  assert.equal(plan.run, true);
+  assert.match(plan.reason ?? "", /expo/);
+});
+
 test("a fast-forward is the only git mutation, and a dirty or diverged tree stops", () => {
   const cleanBehind = planGitUpdate(gitFacts({ behind: 3 }));
   assert.equal(cleanBehind.mayPull, true);
