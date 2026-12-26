@@ -67,6 +67,7 @@ function mockReport(overrides = {}) {
     screens: mockScreens(),
     live: { ...mockLive(), ...overrides.live },
     source: readSourceMetrics(repoRoot),
+    taskOutcome: { completed: 7, attempted: 7 },
   });
 }
 
@@ -188,7 +189,9 @@ test("assembled report contains every dimension and no score field", () => {
   assert.equal("score" in report, false);
   assert.equal(validateReport(report).length, 0);
   const outcome = report.dimensions.find((item) => item?.id === "taskOutcome");
-  assert.equal(outcome?.status, "unmeasured");
+  assert.equal(outcome?.status, "pass");
+  assert.equal(outcome?.value, 1);
+  assert.equal(outcome?.formula, "completed tasks / attempted tasks");
   for (const dimension of report.dimensions) {
     assert.ok(dimension);
     assert.equal(typeof dimension.formula, "string");

@@ -1,15 +1,20 @@
 #!/usr/bin/env node
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  VERIFY_MAP_FEATURE_COUNT,
+  VERIFY_MAP_OUTCOME,
   compareReports,
   measureToFile,
+  readTaskOutcome,
   validateReport,
 } from "./measure-uiux.mjs";
 import { evaluateGates, loadGates } from "./uiux-gates.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.join(scriptDir, "..");
 const baselinePath = path.join(scriptDir, "uiux-baseline.json");
 
 function printReport(report, baseline) {
@@ -35,7 +40,41 @@ function printReport(report, baseline) {
   }
 }
 
+function currentHead() {
+  return execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  }).trim();
+}
+
+function mapOutcomeFresh() {
+  if (!fs.existsSync(VERIFY_MAP_OUTCOME)) return false;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(VERIFY_MAP_OUTCOME, "utf8"));
+    return (
+      parsed?.head === currentHead() &&
+      parsed?.attempted === VERIFY_MAP_FEATURE_COUNT &&
+      typeof parsed?.completed === "number"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function ensureMapOutcome() {
+  if (mapOutcomeFresh() && readTaskOutcome()) return;
+  const result = spawnSync(process.execPath, ["scripts/check-verify-map.mjs"], {
+    cwd: repoRoot,
+    env: process.env,
+    stdio: "inherit",
+  });
+  if (result.status !== 0) {
+    throw new Error(`verify map exited ${result.status}`);
+  }
+}
+
 async function measureCurrent() {
+  ensureMapOutcome();
   const out = `/tmp/uiux-check-${process.pid}.json`;
   const report = await measureToFile(out);
   const problems = validateReport(report);
