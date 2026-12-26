@@ -152,8 +152,11 @@ jobs:
       - name: Test mutation gates
         run: npm run test:mutation
 
+      - name: Plan affected mutation files
+        run: npm run plan:mutation
+
       - name: Check mutation score floor
-        run: npm run check:mutation
+        run: npm run check:mutation:ci
 
   audit:
     name: audit

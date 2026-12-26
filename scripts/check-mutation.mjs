@@ -9,6 +9,8 @@ import {
   loadBaseline,
   loadGates,
 } from "./mutation-gates.mjs";
+import { mergeMutationReport, planMutation } from "./mutation-plan.mjs";
+import { printPlan } from "./plan-mutation.mjs";
 
 /**
  * @param {{ killed: number, survived: number, total: number, score: number }} report
@@ -31,46 +33,57 @@ export function printReport(report, baseline) {
 }
 
 /**
- * @param {string[]} argv
  * @param {{
- *   measure?: () =>
- *     | { killed: number, survived: number, total: number, score: number }
- *     | Promise<{ killed: number, survived: number, total: number, score: number }>,
- *   gatesFile?: string,
- *   baselineFile?: string,
- * }} [options]
+ *   killed: number,
+ *   survived: number,
+ *   total: number,
+ *   score: number,
+ *   files?: Record<string, { killed: number, survived: number, mutants: number }>,
+ * }} report
  */
-export async function main(argv, options = {}) {
-  const measure = options.measure ?? measureMutation;
-  const gatesFile = options.gatesFile;
-  const baselineFile = options.baselineFile ?? baselinePath;
-  const report = await measure();
-  if (argv.includes("--write-baseline")) {
-    fs.writeFileSync(
-      baselineFile,
-      `${JSON.stringify(
-        {
-          killed: report.killed,
-          survived: report.survived,
-          total: report.total,
-          score: report.score,
-        },
-        null,
-        2,
-      )}\n`,
-    );
-    printReport(report, null);
-    console.log(`wrote ${baselineFile}`);
-    return 0;
+function baselinePayload(report) {
+  if (!report.files) {
+    return {
+      killed: report.killed,
+      survived: report.survived,
+      total: report.total,
+      score: report.score,
+    };
   }
-  const gates = gatesFile ? loadGates(gatesFile) : loadGates();
-  if (!fs.existsSync(baselineFile)) {
-    throw new Error(
-      `Missing ${baselineFile}. Run node scripts/check-mutation.mjs --write-baseline`,
+  const plan = planMutation({ cache: null });
+  return mergeMutationReport(report, { files: {} }, plan);
+}
+
+/**
+ * @param {ReturnType<typeof loadBaseline>} baseline
+ */
+async function measureIncremental(baseline) {
+  const plan = planMutation({ cache: baseline });
+  printPlan(plan);
+  if (plan.mode === "reuse") {
+    return mergeMutationReport(
+      { killed: 0, survived: 0, files: {} },
+      baseline,
+      plan,
     );
   }
-  const baseline = loadBaseline(baselineFile);
+  const fresh =
+    plan.mode === "full"
+      ? await measureMutation()
+      : await measureMutation({
+          paths: plan.affected.map((row) => row.path),
+        });
+  return mergeMutationReport(fresh, baseline, plan);
+}
+
+/**
+ * @param {{ killed: number, survived: number, total: number, score: number }} report
+ * @param {{ killed: number, total: number, score: number }} baseline
+ * @param {string | undefined} gatesFile
+ */
+function finishCheck(report, baseline, gatesFile) {
   printReport(report, baseline);
+  const gates = gatesFile ? loadGates(gatesFile) : loadGates();
   const failures = evaluateGates({ report, previous: baseline, gates });
   if (failures.length) {
     for (const failure of failures) console.error(failure);
@@ -78,6 +91,59 @@ export async function main(argv, options = {}) {
   }
   console.log("check:mutation gates pass");
   return 0;
+}
+
+/**
+ * @param {string[]} argv
+ * @param {{
+ *   measure?: () =>
+ *     | {
+ *         killed: number,
+ *         survived: number,
+ *         total: number,
+ *         score: number,
+ *         files?: Record<string, { killed: number, survived: number, mutants: number }>,
+ *       }
+ *     | Promise<{
+ *         killed: number,
+ *         survived: number,
+ *         total: number,
+ *         score: number,
+ *         files?: Record<string, { killed: number, survived: number, mutants: number }>,
+ *       }>,
+ *   gatesFile?: string,
+ *   baselineFile?: string,
+ * }} [options]
+ */
+export async function main(argv, options = {}) {
+  const gatesFile = options.gatesFile;
+  const baselineFile = options.baselineFile ?? baselinePath;
+  if (!options.measure && argv.includes("--incremental")) {
+    if (!fs.existsSync(baselineFile)) {
+      throw new Error(
+        `Missing ${baselineFile}. Run node scripts/check-mutation.mjs --write-baseline`,
+      );
+    }
+    const baseline = loadBaseline(baselineFile);
+    return finishCheck(await measureIncremental(baseline), baseline, gatesFile);
+  }
+  const measure = options.measure ?? measureMutation;
+  const report = await measure();
+  if (argv.includes("--write-baseline")) {
+    fs.writeFileSync(
+      baselineFile,
+      `${JSON.stringify(baselinePayload(report), null, 2)}\n`,
+    );
+    printReport(report, null);
+    console.log(`wrote ${baselineFile}`);
+    return 0;
+  }
+  if (!fs.existsSync(baselineFile)) {
+    throw new Error(
+      `Missing ${baselineFile}. Run node scripts/check-mutation.mjs --write-baseline`,
+    );
+  }
+  return finishCheck(report, loadBaseline(baselineFile), gatesFile);
 }
 
 const invoked =
