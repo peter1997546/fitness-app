@@ -8,6 +8,15 @@ import { measureCoverage } from "./measure-coverage.mjs";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const baselinePath = path.join(scriptDir, "coverage-baseline.json");
 
+/**
+ * @param {{
+ *   covered: number,
+ *   total: number,
+ *   functions: number,
+ *   files: Array<{ path: string, covered: number, total: number }>,
+ * }} report
+ * @param {{ functions: number } | null} baseline
+ */
 function printReport(report, baseline) {
   console.log("path\tcovered\ttotal\tfunctions");
   for (const file of report.files) {
@@ -28,6 +37,7 @@ function printReport(report, baseline) {
   );
 }
 
+/** @param {string[]} argv */
 function main(argv) {
   const gates = loadGates();
   const report = measureCoverage(gates);

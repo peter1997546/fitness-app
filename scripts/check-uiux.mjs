@@ -17,6 +17,25 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(scriptDir, "..");
 const baselinePath = path.join(scriptDir, "uiux-baseline.json");
 
+/**
+ * @typedef {{
+ *   id: string,
+ *   unit: string,
+ *   value: number | null,
+ *   status: string,
+ *   evidence: string,
+ *   formula?: string,
+ * }} UiuxDimension
+ *
+ * @typedef {{
+ *   dimensions: UiuxDimension[],
+ * }} UiuxReport
+ */
+
+/**
+ * @param {UiuxReport} report
+ * @param {UiuxReport | null} baseline
+ */
 function printReport(report, baseline) {
   const beforeById = new Map(
     (baseline?.dimensions ?? []).map((item) => [item.id, item]),
@@ -73,6 +92,7 @@ function ensureMapOutcome() {
   }
 }
 
+/** @returns {Promise<UiuxReport>} */
 async function measureCurrent() {
   ensureMapOutcome();
   const out = `/tmp/uiux-check-${process.pid}.json`;
@@ -82,9 +102,10 @@ async function measureCurrent() {
   if (problems.length) {
     throw new Error(`Incomplete report: ${problems.join("; ")}`);
   }
-  return report;
+  return /** @type {UiuxReport} */ (report);
 }
 
+/** @param {string[]} argv */
 async function main(argv) {
   const report = await measureCurrent();
   if (argv.includes("--write-baseline")) {
@@ -98,7 +119,9 @@ async function main(argv) {
       `Missing ${baselinePath}. Run node scripts/check-uiux.mjs --write-baseline`,
     );
   }
-  const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+  const baseline = /** @type {UiuxReport} */ (
+    JSON.parse(fs.readFileSync(baselinePath, "utf8"))
+  );
   printReport(report, baseline);
   console.log("check:uiux measured 18 dimensions");
   const failures = evaluateGates({

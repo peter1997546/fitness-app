@@ -102,9 +102,9 @@ void test("text, stack, surface, field, and choice render and take input", async
     }),
   );
   const field = android.root.findByType("TextInput");
-  const style = field.props.style as { fontFamily?: string };
+  const style = field.props["style"] as { fontFamily?: string };
   assert.equal(style.fontFamily, undefined);
-  assert.equal(field.props.placeholder, "公斤");
+  assert.equal(field.props["placeholder"], "公斤");
 });
 
 void test("peer layout, photo frame, and screen chrome cover dock, back, and keyboard", async () => {
@@ -212,7 +212,7 @@ void test("photo frame keeps the default ratio when size lookup fails or is inva
 
 function photoRatio(tree: ReturnType<typeof renderUi>): number {
   const image = tree.root.findByType("Image");
-  const style: unknown = image.props.style;
+  const style: unknown = image.props["style"];
   if (
     !style ||
     typeof style !== "object" ||

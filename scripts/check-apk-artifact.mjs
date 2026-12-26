@@ -9,6 +9,7 @@ const EOCD = 0x06054b50;
 const CENTRAL = 0x02014b50;
 const ANDROID_MANIFEST = "AndroidManifest.xml";
 
+/** @param {string} message */
 function fail(message) {
   console.error(message);
   process.exit(1);

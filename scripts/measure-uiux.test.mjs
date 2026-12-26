@@ -22,6 +22,7 @@ import {
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+/** @param {string} value */
 function rgb(value) {
   const parsed = parseCssColor(value);
   assert.ok(parsed);
@@ -136,6 +137,8 @@ test("compare marks higher contrast better and lower contrast worse", () => {
   );
   assert.ok(beforeContrast && betterContrast && worseContrast);
   if (!beforeContrast || !betterContrast || !worseContrast) return;
+  assert.equal(typeof beforeContrast.value, "number");
+  if (typeof beforeContrast.value !== "number") return;
   betterContrast.value = beforeContrast.value + 1;
   worseContrast.value = beforeContrast.value - 1;
   const better = compareReports(before, afterBetter).find(
@@ -157,6 +160,8 @@ test("compare marks a larger type step better", () => {
   const afterScale = after.dimensions.find((item) => item?.id === "typeScale");
   assert.ok(beforeScale && afterScale);
   if (!beforeScale || !afterScale) return;
+  assert.equal(typeof beforeScale.value, "number");
+  if (typeof beforeScale.value !== "number") return;
   afterScale.value = beforeScale.value + 0.1;
   const delta = compareReports(before, after).find(
     (item) => item.id === "typeScale",
@@ -198,7 +203,7 @@ test("assembled report contains every dimension and no score field", () => {
   for (const dimension of report.dimensions) {
     assert.ok(dimension);
     assert.equal(typeof dimension.formula, "string");
-    assert.ok(dimension.formula.length > 0);
+    assert.ok((dimension.formula ?? "").length > 0);
   }
 });
 

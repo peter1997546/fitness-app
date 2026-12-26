@@ -101,7 +101,7 @@ function removeChild(parent: HostParent, child: HostChild) {
 
 function publicProps(props: Record<string, unknown>): Record<string, unknown> {
   const next = { ...props };
-  delete next.children;
+  delete next["children"];
   return next;
 }
 
@@ -109,7 +109,10 @@ function toPublic(node: HostNode): TestNode {
   const children = node.children.map((child) =>
     isHost(child) ? toPublic(child) : child.text,
   );
-  const props = { ...publicProps(node.props), children: node.props.children };
+  const props = {
+    ...publicProps(node.props),
+    children: node.props["children"],
+  };
   const self: TestNode = {
     type: node.type,
     props,

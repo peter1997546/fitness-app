@@ -1,5 +1,6 @@
 import { createElement, forwardRef } from "react";
 
+/** @param {string} name */
 function host(name) {
   const Comp = forwardRef(function MockHost(props, ref) {
     const { children, style, ...rest } =
@@ -22,6 +23,11 @@ export const KeyboardAvoidingView = host("KeyboardAvoidingView");
 export const Pressable = host("Pressable");
 
 export const Image = Object.assign(host("Image"), {
+  /**
+   * @param {unknown} _uri
+   * @param {(width: number, height: number) => void} success
+   * @param {(() => void) | undefined} failure
+   */
   getSize(_uri, success, failure) {
     if (globalThis.__imageSize === "fail") {
       failure?.();

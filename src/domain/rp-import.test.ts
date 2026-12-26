@@ -993,16 +993,16 @@ void test("a history visit with more sets than a block round-trips and does not 
   const stored: unknown = JSON.parse(JSON.stringify(toSnapshot(planned.state)));
   if (
     !isRecord(stored) ||
-    !isUnknownList(stored.visits) ||
-    !isRecord(stored.visits[0])
+    !isUnknownList(stored["visits"]) ||
+    !isRecord(stored["visits"][0])
   )
     throw new Error("snapshot");
-  assert.equal(stored.visits[0].rpLogId, "6");
-  stored.visits[0].rpLogId = "nope";
+  assert.equal(stored["visits"][0]["rpLogId"], "6");
+  stored["visits"][0]["rpLogId"] = "nope";
   const broken = parseSnapshot(stored, program);
   assert.equal(broken.visits[0]?.rpLogId, undefined);
   assert.deepEqual(movementProgress(broken, movement.id), peak);
-  delete stored.visits[0].rpLogId;
+  delete stored["visits"][0]["rpLogId"];
   assert.deepEqual(
     movementProgress(parseSnapshot(stored, program), movement.id),
     peak,
@@ -1027,11 +1027,14 @@ void test("two stored visits that share one rp log id keep the first", () => {
   const stored: unknown = JSON.parse(JSON.stringify(toSnapshot(planned.state)));
   if (
     !isRecord(stored) ||
-    !isUnknownList(stored.visits) ||
-    !isRecord(stored.visits[0])
+    !isUnknownList(stored["visits"]) ||
+    !isRecord(stored["visits"][0])
   )
     throw new Error("snapshot");
-  stored.visits = [stored.visits[0], { ...stored.visits[0], id: "visit_2" }];
+  stored["visits"] = [
+    stored["visits"][0],
+    { ...stored["visits"][0], id: "visit_2" },
+  ];
   const parsed = parseSnapshot(stored, program);
   assert.equal(parsed.visits.length, 1);
   assert.equal(parsed.visits[0]?.id, "visit_1");

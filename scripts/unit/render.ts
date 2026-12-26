@@ -116,7 +116,7 @@ function asHandler(
 
 export function press(tree: TestRenderer, testID: string) {
   const node = byTestId(tree, testID);
-  const onPress = asHandler(node.props.onPress, `no onPress ${testID}`);
+  const onPress = asHandler(node.props["onPress"], `no onPress ${testID}`);
   act(() => {
     onPress();
   });
@@ -124,18 +124,18 @@ export function press(tree: TestRenderer, testID: string) {
 
 export function pressLabel(tree: TestRenderer, label: string) {
   const nodes = tree.root.findAll(
-    (node) => typeof node.props.onPress === "function",
+    (node) => typeof node.props["onPress"] === "function",
   );
   const labeled = nodes.map((node) => ({
     node,
-    text: nodeText(node) || collect(node.props.children),
+    text: nodeText(node) || collect(node.props["children"]),
   }));
   const match =
     labeled.find((item) => item.text === label)?.node ??
     labeled.find((item) => item.text.includes(label))?.node;
   if (!match) throw new Error(`no pressable ${label}`);
   act(() => {
-    asHandler(match.props.onPress, `no onPress ${label}`)();
+    asHandler(match.props["onPress"], `no onPress ${label}`)();
   });
 }
 
@@ -153,21 +153,24 @@ export function pressInside(
   )[0];
   if (!parent) throw new Error(`no parent ${parentText}`);
   const match = parent
-    .findAll((node) => typeof node.props.onPress === "function")
+    .findAll((node) => typeof node.props["onPress"] === "function")
     .find((node) => {
-      const text = `${collect(node.props.children)}${nodeText(node)}`;
+      const text = `${collect(node.props["children"])}${nodeText(node)}`;
       return text === label || text.includes(label);
     });
   if (!match) throw new Error(`no pressable ${label} in ${parentText}`);
   act(() => {
-    asHandler(match.props.onPress, `no pressable ${label} in ${parentText}`)();
+    asHandler(
+      match.props["onPress"],
+      `no pressable ${label} in ${parentText}`,
+    )();
   });
 }
 
 export function changeText(tree: TestRenderer, testID: string, value: string) {
   const node = byTestId(tree, testID);
   const onChangeText = asHandler(
-    node.props.onChangeText,
+    node.props["onChangeText"],
     `no onChangeText ${testID}`,
   );
   act(() => {
@@ -182,7 +185,10 @@ export function changePlaceholder(
 ) {
   const node = tree.root.findByProps({ placeholder });
   act(() => {
-    asHandler(node.props.onChangeText, `no onChangeText ${placeholder}`)(value);
+    asHandler(
+      node.props["onChangeText"],
+      `no onChangeText ${placeholder}`,
+    )(value);
   });
 }
 
@@ -190,7 +196,7 @@ export function submitPlaceholder(tree: TestRenderer, placeholder: string) {
   const node = tree.root.findByProps({ placeholder });
   act(() => {
     asHandler(
-      node.props.onSubmitEditing,
+      node.props["onSubmitEditing"],
       `no onSubmitEditing ${placeholder}`,
     )();
   });
