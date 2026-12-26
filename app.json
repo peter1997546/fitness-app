@@ -41,7 +41,8 @@
           "imageWidth": 76
         }
       ],
-      "./plugins/with-navigation-contrast.js"
+      "./plugins/with-navigation-contrast.js",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
