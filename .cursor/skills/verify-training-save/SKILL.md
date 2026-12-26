@@ -12,14 +12,15 @@ description: "Check that TrainingProvider does not write an unsaved visit to Asy
 | Code | What the check executes |
 | --- | --- |
 | `src/state/training.tsx` `TrainingProvider` | `commit`, `writeDisk`, `save`, `commitSaved`, `withoutUnsavedVisits`, `snapshotText` |
-| `src/state/training.tsx` callbacks | `adoptPlan`, `openVisit`, `chooseMovement`, `editSet`, `resetPeak`, `addGym` |
-| `src/domain/session.ts` | `adoptPlan`, `openVisit`, `chooseMovement`, `editSet`, `resetPeak`, `storedVisits`, `markSavedVisits` |
+| `src/state/training.tsx` callbacks | `adoptPlan`, `openVisit`, `chooseMovement`, `editSet`, `resetPeak`, `addGym`, `importRp`, `setDraft` |
+| `src/domain/session.ts` | `adoptPlan`, `openVisit`, `chooseMovement`, `editSet`, `resetPeak`, `storedVisits`, `markSavedVisits`, `setDraft` |
 | `src/domain/gym.ts` | `addGym` |
 | `src/domain/placed-week.ts` | `placedWeek`, the 4-day plan `adoptPlan` receives |
+| `src/domain/rp-import.ts` | `parseRpManifest`, the manifest `importRp` receives |
 | `src/storage/snapshot.ts` | `loadTraining`, `saveTraining` |
-| `src/domain/snapshot.ts` | `toSnapshot`, the bytes `writeDisk` compares and stores |
+| `src/domain/snapshot.ts` | `toSnapshot`, `parseSnapshot` |
 
-Sync commit: `dabd11639069b7f07c33e60865be42d3be689ee6515844e175f541fcb269c115`
+Sync commit: `5d3237747288ba7a3862b84b5775291d2e85abb84431561faefed39d667151c5`
 
 That commit is the product code this checker was last confirmed to describe. Move it forward only after you have read the diff of the covered files, updated this checker so it still describes that code, and rerun the command. A pass by itself is not that confirmation. Verification-only files do not count as covered code.
 
@@ -49,6 +50,18 @@ The search starts from `loadTraining` of an empty store, then one settled `adopt
 - `save` once while memory already matches the sealed snapshot
 - the in-flight `saveTraining` resolving, at most three times, or rejecting, once
 
+After that search, the same command remounts `TrainingProvider` and runs these traces:
+
+- a second day, then `addGym`, while the first day's edit is unsaved
+- a second gym while a visit edit is unsaved
+- a third `save`
+- `setDraft` while a visit edit is unsaved
+- `importRp` of a log that creates a visit with `rpLogId`, while a visit edit is unsaved
+- `openVisit` again inside `SESSION_WINDOW_MS` after a save, then an unsaved edit and `addGym`
+- `openVisit` twice on a blank visit from the same day
+- abandon the in-flight `setItem`, then remount from the last completed disk copy
+- store a snapshot whose `visits` value is not a list, remount, and read the repaired state
+
 `save` and `resetPeak` read `new Date()`. The checker freezes that clock at `2026-12-04T08:00:00.000Z`, so two sealed snapshots that differ only by a wall-clock `updatedAt` or `peakResetAt` are not distinguished. The seal compared here is visit id plus slot rows, not `updatedAt`.
 
 Two traces that reach the same memory, disk, refs, and write queue are not expanded twice. A trace that reaches that state with more steps left is still expanded. `pruned` in the output is that skip count.
@@ -72,6 +85,9 @@ Change `scripts/check.ts` when a covered edit does any of these:
 - `storedVisits` starts keeping a new visit that has no `rpLogId`
 - the hook order before `writeChain` changes
 - `chooseMovement` or `editSet` stops taking `blockId`, or `placedWeek` stops putting a `lat_vertical` block on `上肢 A`
+- `importRp` or `setDraft` stops going through `commitSaved`
+- `storedVisits` stops keeping a new visit that carries `rpLogId`
+- `loadTraining` stops repairing a stored file through `parseSnapshot`
 
 Write that update from the functions, then rerun. Set the sync commit above to the commit you checked, and only then.
 
@@ -87,10 +103,5 @@ For drift that landed without this skill, use `/maintain-formal-verification-ski
 
 - actions before `loadTraining` resolves (children are not mounted until then)
 - `savePlan`, photos, ranks, notes, renaming, or removing a gym, except that those saved mutations call the same `commitSaved` this alphabet already runs
-- `importRp`, including `storedVisits` keeping a new visit that carries `rpLogId`
-- `setDraft`
-- a second day, a second gym, a third `save`, or a crash while `setItem` is in flight
-- `openVisit` continuing a visit inside `SESSION_WINDOW_MS`, or reusing a blank visit from the same day
 - `markSavedVisits` archiving a visit whose slots changed after that window
 - visit ordering by `updatedAt` (`peakBefore`, `winningPeak`)
-- `parseSnapshot` repairing a stored file
