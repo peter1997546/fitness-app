@@ -17,6 +17,7 @@ import {
   seedState,
   SNAPSHOT_KEY,
   withGymMovement,
+  withLoggedSet,
   withPlan,
 } from "../../scripts/unit/seed";
 import { parseSnapshot } from "../domain/snapshot";
@@ -33,6 +34,14 @@ function currentTraining(
 ): ReturnType<typeof useTraining> {
   if (!api) throw new Error("api");
   return api;
+}
+
+function sealedVisit(state: ReturnType<typeof useTraining>["state"]) {
+  const visit = state.visits[0];
+  const slot = visit?.slots[0];
+  const gym = state.gyms[0];
+  if (!visit || !slot || !gym) throw new Error("seed");
+  return { visitId: visit.id, blockId: slot.blockId, gymId: gym.id };
 }
 
 function Probe() {
@@ -491,4 +500,40 @@ void test("a saved gym write leaves an unsaved visit off the disk", async () => 
   );
   assert.equal(disk.visits.length, 0);
   assert.equal(currentTraining(api).state.visits.length, 1);
+});
+
+void test("a saved gym write keeps the sealed visit weight", async () => {
+  await resetUnitEnv();
+  await seedState(withLoggedSet());
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.state.gyms.map((gym) => gym.name).join(","),
+    });
+  }
+  await renderApp(createElement(Grab));
+  const training = currentTraining(api);
+  const sealed = sealedVisit(training.state);
+  act(() => {
+    training.editSet({
+      visitId: sealed.visitId,
+      blockId: sealed.blockId,
+      index: 0,
+      weight: "99",
+      reps: "8",
+    });
+    training.renameGym({ gymId: sealed.gymId, name: "北館二" });
+  });
+  await flushUpdates();
+  const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!raw) throw new Error("disk");
+  const disk = parseSnapshot(JSON.parse(raw), program);
+  assert.equal(disk.gyms[0]?.name, "北館二");
+  assert.equal(disk.visits[0]?.slots[0]?.rows[0]?.weight, "40");
+  assert.equal(
+    currentTraining(api).state.visits[0]?.slots[0]?.rows[0]?.weight,
+    "99",
+  );
 });

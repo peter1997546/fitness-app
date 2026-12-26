@@ -143,6 +143,24 @@ void test("manual screen marks the chosen day count and day, and hides overwrite
   assert.equal(textOf(tree).includes("覆蓋"), false);
 });
 
+void test("movement library hides rank moves for a movement that is not in the gym", async () => {
+  await resetUnitEnv();
+  const ranked = withRankedGym();
+  const outsider = addMovement(program, ranked, {
+    categoryId: categoryNamed("lat_vertical"),
+    name: "反手下拉",
+    gymId: null,
+  });
+  if (!outsider.ok) throw new Error(outsider.reason);
+  await seedState(outsider.state);
+  const tree = await renderApp(createElement(Movements));
+  pressLabel(tree, "背闊");
+  pressLabel(tree, "垂直拉");
+  assert.equal(textOf(tree).includes("反手下拉"), true);
+  assert.equal(textOf(tree).includes("不在這間"), true);
+  assert.equal(textOf(tree).split("上移").length - 1, 1);
+});
+
 void test("movement library marks the ranked gym, shifted bias, and untagged gyms", async () => {
   await resetUnitEnv();
   const ranked = withRankedGym();

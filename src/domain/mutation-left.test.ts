@@ -11,11 +11,14 @@ import {
   chooseMovement,
   editSet,
   initialState,
+  lastMovementForCategory,
   latestPeak,
   openVisit,
   peakBefore,
+  samePlanBody,
   savePlan,
   type AppState,
+  type PlanBody,
 } from "./session";
 import { parseSnapshot, toSnapshot } from "./snapshot";
 
@@ -410,6 +413,78 @@ void test("legacy snapshot drops a movement whose name is empty", () => {
     parsed.movements.map((item) => item.id),
     ["barbell_bench"],
   );
+});
+
+function namedMovement(state: AppState, name: string) {
+  const found = state.movements.find((item) => item.name === name);
+  if (!found) throw new Error(name);
+  return found;
+}
+
+function twoCategoryVisit() {
+  const week = mixedWeek();
+  const day = week.days[0];
+  const chest = week.days[1]?.blocks[0];
+  if (!day || !chest) throw new Error("week");
+  const planned = adoptPlan(initialState(program), {
+    week: {
+      ...week,
+      days: week.days.map((item, index) =>
+        index === 0 ? { ...item, blocks: [...item.blocks, chest] } : item,
+      ),
+    },
+  });
+  const opened = mustOpen(
+    planned,
+    day.id,
+    "2026-12-04",
+    "2026-12-04T08:00:00.000Z",
+  );
+  const pullBlock = opened.state.plan?.week.days[0]?.blocks[0];
+  const pressBlock = opened.state.plan?.week.days[0]?.blocks[1];
+  if (!pullBlock || !pressBlock) throw new Error("blocks");
+  const pull = namedMovement(opened.state, "高位下拉");
+  const press = namedMovement(opened.state, "槓鈴臥推");
+  const chosenPull = chooseMovement(program, opened.state, {
+    visitId: opened.visitId,
+    blockId: pullBlock.id,
+    movementId: pull.id,
+  });
+  return {
+    dayId: day.id,
+    pullId: pull.id,
+    state: chooseMovement(program, chosenPull, {
+      visitId: opened.visitId,
+      blockId: pressBlock.id,
+      movementId: press.id,
+    }),
+  };
+}
+
+void test("lastMovementForCategory ignores a later slot from another category", () => {
+  const logged = twoCategoryVisit();
+  const later = mustOpen(
+    logged.state,
+    logged.dayId,
+    "2026-12-05",
+    "2026-12-05T08:00:00.000Z",
+  );
+  assert.equal(
+    lastMovementForCategory(later.state, {
+      categoryId: categoryNamed("lat_vertical"),
+      excludingVisitId: later.visitId,
+    }),
+    logged.pullId,
+  );
+});
+
+void test("samePlanBody rejects two weeks that share days but not ids", () => {
+  const left = planFor(4);
+  const right = {
+    week: { ...left.week, id: "five_day", dayCount: 5 },
+  } as PlanBody;
+  assert.equal(samePlanBody(left, left), true);
+  assert.equal(samePlanBody(left, right), false);
 });
 
 void test("snapshot parse drops an rpLogId that is not a safe integer", () => {

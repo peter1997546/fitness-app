@@ -444,17 +444,18 @@ void test("MovementDraft stages one photo when two picks overlap", async () => {
   await resetUnitEnv();
   await seedState(withGymMovement());
   putFile("file://cache/overlap.jpg", new Uint8Array([1]));
-  let release: (() => void) | undefined;
-  globalThis.__imagePermission = () =>
+  let picks = 0;
+  const releases: Array<() => void> = [];
+  globalThis.__imagePicker = () =>
     new Promise((resolve) => {
-      release = () => {
-        resolve({ granted: true });
-      };
+      picks += 1;
+      releases.push(() => {
+        resolve({
+          canceled: false,
+          assets: [{ uri: "file://cache/overlap.jpg" }],
+        });
+      });
     });
-  globalThis.__imagePicker = () => ({
-    canceled: false,
-    assets: [{ uri: "file://cache/overlap.jpg" }],
-  });
   const tree = await renderApp(
     createElement(MovementDraft, {
       categoryId: categoryNamed("chest_horizontal"),
@@ -463,9 +464,11 @@ void test("MovementDraft stages one photo when two picks overlap", async () => {
     }),
   );
   pressLabel(tree, "加入照片");
+  await flushUpdates();
   pressLabel(tree, "加入照片");
-  if (!release) throw new Error("permission");
-  release();
+  await flushUpdates();
+  assert.equal(picks, 1);
+  for (const release of releases) release();
   await flushUpdates();
   assert.equal(tree.root.findAllByType("Image").length, 1);
 });
