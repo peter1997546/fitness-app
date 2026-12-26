@@ -438,12 +438,12 @@
     {
       "id": "errorRecovery",
       "unit": "count",
-      "value": 4,
+      "value": 9,
       "status": "pass",
-      "evidence": "Error copy strings: >找不到這間健身房</Text>\n      </Screen>\n    );\n  }\n\n  const current = gym;\n  const prior = retreatCatalog(step, program);\n\n  function submitRename() {\n    const result = renameGym({ gymId: current.id, name: renameValue });\n    if (!result.ok) {\n      if (result.reason ===  | >無法加入照片</Text> : null}\n      {photos.length > 0 ? (\n        <PeerRow>\n          {photos.map((photo) => (\n            <PeerCell key={photo.key}>\n              <Surface>\n                <PhotoFrame uri={photo.uri} />\n                <BorderButton label= | >目前這份還沒存</Text>\n          <PrimaryButton label= | 請輸入備註.",
+      "evidence": "Error copy strings: >找不到這一天</Text> | >找不到這個種類</Text> | >找不到這間健身房</Text> | >無法加入照片</Text> | >目前這份還沒存</Text> | 找不到這一天 | 請輸入健身房名稱 | 請輸入備註 | 請輸入動作名稱.",
       "formula": "count(error copy strings)",
       "inputs": {
-        "strings": 4
+        "strings": 9
       }
     },
     {
@@ -494,12 +494,13 @@
     {
       "id": "taskOutcome",
       "unit": "ratio",
-      "value": null,
-      "status": "unmeasured",
-      "evidence": "Task completion was not driven in this measure run. verify-fitness-app records journey proof.",
+      "value": 1,
+      "status": "pass",
+      "evidence": "7 of 7 verify-fitness-app features completed.",
       "formula": "completed tasks / attempted tasks",
       "inputs": {
-        "measured": false
+        "completed": 7,
+        "attempted": 7
       }
     }
   ],
