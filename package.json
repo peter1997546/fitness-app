@@ -32,6 +32,8 @@
     "check:unit-coverage": "node scripts/check-unit-coverage.mjs",
     "test:unit": "node --import ./scripts/unit/register.mjs --import tsx --test 'src/**/*.test.ts' 'src/**/*.test.tsx'",
     "test": "node --import ./scripts/unit/register.mjs --import tsx --test 'src/**/*.test.ts' 'src/**/*.test.tsx' 'scripts/**/*.test.mjs'",
+    "check:scripts-coverage": "node scripts/check-scripts-coverage.mjs",
+    "test:scripts-coverage": "node --test scripts/scripts-coverage-gates.test.mjs scripts/measure-scripts-coverage.test.mjs",
     "verify:training-save": "node --import tsx .cursor/skills/verify-training-save/scripts/check.ts",
     "check:verify-map": "node scripts/check-verify-map.mjs",
     "check:apk-artifact": "node scripts/check-apk-artifact.mjs",
