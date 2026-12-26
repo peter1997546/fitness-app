@@ -296,9 +296,9 @@ function parseMuscles(value: unknown): Muscle[] {
   const seen = new Set<string>();
   return parseList(value, "muscles").map((item) => {
     const raw = parseObject(item, ["id", "label"], "muscle");
-    const id = parseMuscleId(raw.id);
+    const id = parseMuscleId(raw["id"]);
     claim(seen, id, "muscle");
-    return { id, label: parseLabel(raw.label, "muscle label") };
+    return { id, label: parseLabel(raw["label"], "muscle label") };
   });
 }
 
@@ -313,17 +313,17 @@ function parseCategories(
       ["id", "muscleId", "label", "reps", "rir", "restSec"],
       "category",
     );
-    const id = parseCategoryId(raw.id);
+    const id = parseCategoryId(raw["id"]);
     claim(seen, id, "category");
-    const muscleId = parseMuscleId(raw.muscleId);
+    const muscleId = parseMuscleId(raw["muscleId"]);
     if (!muscleIds.has(muscleId)) bad("category muscle");
     return {
       id,
       muscleId,
-      label: parseLabel(raw.label, "category label"),
-      reps: parseRange(raw.reps, "reps"),
-      rir: parseRange(raw.rir, "rir"),
-      restSec: parseRange(raw.restSec, "rest"),
+      label: parseLabel(raw["label"], "category label"),
+      reps: parseRange(raw["reps"], "reps"),
+      rir: parseRange(raw["rir"], "rir"),
+      restSec: parseRange(raw["restSec"], "rest"),
     };
   });
 }
@@ -336,14 +336,19 @@ function parseBlocks(
   const seen = new Set<string>();
   return parseList(value, "blocks").map((item) => {
     const raw = parseObject(item, ["categoryId", "sets"], "block");
-    const categoryId = parseCategoryId(raw.categoryId);
+    const categoryId = parseCategoryId(raw["categoryId"]);
     const found = categories.find((category) => category.id === categoryId);
     if (!found) bad("block category");
     claim(seen, categoryId, "block");
     const id = nextBlockId(ids);
     ids.push(id);
     const reps: Range = [found.reps[0], found.reps[1]];
-    return { id, categoryId, sets: parsePositiveInt(raw.sets, "sets"), reps };
+    return {
+      id,
+      categoryId,
+      sets: parsePositiveInt(raw["sets"], "sets"),
+      reps,
+    };
   });
 }
 
@@ -352,12 +357,12 @@ function parseDays(value: unknown, categories: readonly Category[]): Day[] {
   const ids: string[] = [];
   return parseList(value, "days").map((item) => {
     const raw = parseObject(item, ["id", "label", "blocks"], "day");
-    const id = parseDayId(raw.id);
+    const id = parseDayId(raw["id"]);
     claim(seen, id, "day");
     return {
       id,
-      label: parseLabel(raw.label, "day label"),
-      blocks: parseBlocks(raw.blocks, categories, ids),
+      label: parseLabel(raw["label"], "day label"),
+      blocks: parseBlocks(raw["blocks"], categories, ids),
     };
   });
 }
@@ -374,9 +379,9 @@ function parseWeeks(value: unknown, categories: readonly Category[]): Week[] {
   const seen = new Set<string>();
   const weeks = parseList(value, "weeks").map((item) => {
     const raw = parseObject(item, ["id", "dayCount", "days"], "week");
-    const id = parseWeekId(raw.id);
-    const dayCount = parseDayCount(raw.dayCount);
-    const week = finishWeek(dayCount, parseDays(raw.days, categories));
+    const id = parseWeekId(raw["id"]);
+    const dayCount = parseDayCount(raw["dayCount"]);
+    const week = finishWeek(dayCount, parseDays(raw["days"], categories));
     if (week.id !== id) bad("week id");
     claim(seen, week.id, "week");
     return week;
@@ -396,15 +401,15 @@ function parseSeedMovements(
       ["id", "categoryId", "name", "bias"],
       "movement",
     );
-    const id = parseMovementId(raw.id);
+    const id = parseMovementId(raw["id"]);
     claim(seen, id, "movement");
-    const categoryId = parseCategoryId(raw.categoryId);
+    const categoryId = parseCategoryId(raw["categoryId"]);
     if (!categoryIds.has(categoryId)) bad("movement category");
     return {
       id,
       categoryId,
-      name: parseLabel(raw.name, "movement name"),
-      bias: parseBias(raw.bias),
+      name: parseLabel(raw["name"], "movement name"),
+      bias: parseBias(raw["bias"]),
     };
   });
 }
@@ -415,15 +420,15 @@ export function loadProgram(input: unknown): Program {
     ["muscles", "categories", "weeks", "seedMovements"],
     "program",
   );
-  const muscles = parseMuscles(root.muscles);
+  const muscles = parseMuscles(root["muscles"]);
   const muscleIds = new Set<string>(muscles.map((item) => item.id));
-  const categories = parseCategories(root.categories, muscleIds);
+  const categories = parseCategories(root["categories"], muscleIds);
   const categoryIds = new Set<string>(categories.map((item) => item.id));
   return {
     muscles,
     categories,
-    weeks: parseWeeks(root.weeks, categories),
-    seedMovements: parseSeedMovements(root.seedMovements, categoryIds),
+    weeks: parseWeeks(root["weeks"], categories),
+    seedMovements: parseSeedMovements(root["seedMovements"], categoryIds),
   };
 }
 

@@ -77,8 +77,8 @@ void test("snapshot repair keeps matched rows, links, and leftover ids", () => {
     },
   });
   const raw = jsonOf(twoBlocks);
-  raw.rpLinks = [null, { rpId: "press", movementId: "lat_pulldown" }];
-  raw.visits = [
+  raw["rpLinks"] = [null, { rpId: "press", movementId: "lat_pulldown" }];
+  raw["visits"] = [
     {
       id: "visit_1",
       planId: twoBlocks.plan?.id,
@@ -152,7 +152,7 @@ void test("snapshot repair blanks numeric set rows", () => {
     },
   });
   const numeric = jsonOf(twoBlocks);
-  numeric.visits = [
+  numeric["visits"] = [
     {
       id: "visit_1",
       planId: twoBlocks.plan?.id,
@@ -186,17 +186,19 @@ void test("snapshot repair drops a fractional set count and a missing category",
   });
   const badSets = jsonOf(planned);
   if (
-    typeof badSets.plan !== "object" ||
-    badSets.plan === null ||
-    typeof (badSets.plan as { week?: unknown }).week !== "object"
+    typeof badSets["plan"] !== "object" ||
+    badSets["plan"] === null ||
+    typeof (badSets["plan"] as { week?: unknown }).week !== "object"
   ) {
     throw new Error("plan");
   }
-  const week = (badSets.plan as { week: { days: Record<string, unknown>[] } })
-    .week;
+  const week = (
+    badSets["plan"] as { week: { days: Record<string, unknown>[] } }
+  ).week;
   const firstDay = week.days[0];
-  if (!firstDay || !Array.isArray(firstDay.blocks)) throw new Error("blocks");
-  (firstDay.blocks[0] as { sets: number }).sets = 1.5;
+  if (!firstDay || !Array.isArray(firstDay["blocks"]))
+    throw new Error("blocks");
+  (firstDay["blocks"][0] as { sets: number }).sets = 1.5;
   assert.equal(parseSnapshot(badSets, program).plan, null);
 
   const thin = {

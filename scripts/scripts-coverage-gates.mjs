@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const gatesPath = path.join(scriptDir, "scripts-coverage-gates.json");
 
-const metrics = ["lines", "branches", "functions"];
+const metrics = /** @type {const} */ (["lines", "branches", "functions"]);
 
 export function loadGates(filePath = gatesPath) {
   const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -23,6 +23,12 @@ export function loadGates(filePath = gatesPath) {
   return parsed;
 }
 
+/**
+ * @param {{
+ *   report: { lines?: number, branches?: number, functions?: number },
+ *   gates: { lines: number, branches: number, functions: number },
+ * }} input
+ */
 export function evaluateGates({ report, gates }) {
   const failures = [];
   for (const metric of metrics) {

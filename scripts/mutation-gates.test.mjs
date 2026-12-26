@@ -195,13 +195,13 @@ test("a failing mutation baseline run throws", () => {
 });
 
 test("mutation helpers expose the test environment", () => {
-  const previous = process.env.NODE_TEST_CONTEXT;
-  process.env.NODE_TEST_CONTEXT = "child";
+  const previous = process.env["NODE_TEST_CONTEXT"];
+  process.env["NODE_TEST_CONTEXT"] = "child";
   try {
-    assert.equal(coverageEnv().NODE_TEST_CONTEXT, undefined);
+    assert.equal(coverageEnv()["NODE_TEST_CONTEXT"], undefined);
   } finally {
-    if (previous === undefined) delete process.env.NODE_TEST_CONTEXT;
-    else process.env.NODE_TEST_CONTEXT = previous;
+    if (previous === undefined) delete process.env["NODE_TEST_CONTEXT"];
+    else process.env["NODE_TEST_CONTEXT"] = previous;
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mutation-run-"));
   try {

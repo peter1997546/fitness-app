@@ -19,11 +19,12 @@ const c8Bin = path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
 
 function coverageEnv() {
   const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  delete env.NODE_V8_COVERAGE;
+  delete env["NODE_TEST_CONTEXT"];
+  delete env["NODE_V8_COVERAGE"];
   return env;
 }
 
+/** @param {string} reportsDir */
 function readLineTotals(reportsDir) {
   const report = readProductCoverage(reportsDir, repoRoot);
   const covered = report.lines.covered;
@@ -89,6 +90,10 @@ function measureLineCoverage() {
   }
 }
 
+/**
+ * @param {{ covered: number, total: number, lines: number }} report
+ * @param {{ covered: number, total: number } | null} baseline
+ */
 function printReport(report, baseline) {
   const before = baseline
     ? linePercent(baseline.covered, baseline.total)
@@ -102,6 +107,7 @@ function printReport(report, baseline) {
   );
 }
 
+/** @param {string[]} argv */
 function main(argv) {
   const gates = loadGates();
   const report = measureLineCoverage();

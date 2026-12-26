@@ -18,11 +18,16 @@ export const requiredMeasuredFiles = ["scripts/measure-uiux.mjs"];
 
 function coverageEnv() {
   const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  delete env.NODE_V8_COVERAGE;
+  delete env["NODE_TEST_CONTEXT"];
+  delete env["NODE_V8_COVERAGE"];
   return env;
 }
 
+/**
+ * @param {unknown} covered
+ * @param {unknown} total
+ * @returns {number | null}
+ */
 export function coveragePercent(covered, total) {
   if (typeof covered !== "number" || typeof total !== "number" || total <= 0) {
     return null;
@@ -30,6 +35,10 @@ export function coveragePercent(covered, total) {
   return (100 * covered) / total;
 }
 
+/**
+ * @param {string} root
+ * @param {string} filePath
+ */
 function relativePosix(root, filePath) {
   const rel = path.isAbsolute(filePath)
     ? path.relative(root, filePath)
@@ -37,14 +46,19 @@ function relativePosix(root, filePath) {
   return rel.split(path.sep).join("/");
 }
 
+/** @param {{ covered?: number, total?: number } | null | undefined} block */
 function metricTotals(block) {
   const totals = block ?? {};
   return {
-    covered: totals.covered,
-    total: totals.total,
+    covered: typeof totals.covered === "number" ? totals.covered : 0,
+    total: typeof totals.total === "number" ? totals.total : 0,
   };
 }
 
+/**
+ * @param {Record<string, { lines?: { covered?: number, total?: number }, branches?: { covered?: number, total?: number }, functions?: { covered?: number, total?: number } }>} parsed
+ * @param {string} root
+ */
 function filesFromSummary(parsed, root) {
   const files = [];
   for (const [filePath, data] of Object.entries(parsed)) {
@@ -61,42 +75,68 @@ function filesFromSummary(parsed, root) {
   return files;
 }
 
+/**
+ * @param {Record<string, { covered?: number, total?: number } | undefined>} total
+ * @param {string} metric
+ */
 function percentFromTotal(total, metric) {
   const block = total?.[metric] ?? {};
   return coveragePercent(block.covered, block.total);
 }
 
+/**
+ * @param {number | null} lines
+ * @param {number | null} branches
+ * @param {number | null} functions
+ * @returns {{ lines: number, branches: number, functions: number }}
+ */
 function requireMeasured(lines, branches, functions) {
   if (lines === null || branches === null || functions === null) {
     throw new Error("scripts coverage is unmeasured");
   }
+  return { lines, branches, functions };
 }
 
+/**
+ * @param {string} summaryPath
+ * @param {string} [root]
+ */
 export function readSummary(summaryPath, root = repoRoot) {
   const parsed = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
   const total = parsed.total ?? {};
-  const lines = percentFromTotal(total, "lines");
-  const branches = percentFromTotal(total, "branches");
-  const functions = percentFromTotal(total, "functions");
-  requireMeasured(lines, branches, functions);
+  const measured = requireMeasured(
+    percentFromTotal(total, "lines"),
+    percentFromTotal(total, "branches"),
+    percentFromTotal(total, "functions"),
+  );
   return {
-    lines,
-    branches,
-    functions,
+    lines: measured.lines,
+    branches: measured.branches,
+    functions: measured.functions,
     covered: {
-      lines: total.lines.covered,
-      branches: total.branches.covered,
-      functions: total.functions.covered,
+      lines: metricTotals(total.lines).covered,
+      branches: metricTotals(total.branches).covered,
+      functions: metricTotals(total.functions).covered,
     },
     total: {
-      lines: total.lines.total,
-      branches: total.branches.total,
-      functions: total.functions.total,
+      lines: metricTotals(total.lines).total,
+      branches: metricTotals(total.branches).total,
+      functions: metricTotals(total.functions).total,
     },
     files: filesFromSummary(parsed, root),
   };
 }
 
+/**
+ * @param {{
+ *   tempDirectory: string,
+ *   reportsDir: string,
+ *   include: string[],
+ *   exclude: string[],
+ *   command: string,
+ *   args: string[],
+ * }} input
+ */
 function c8Args({
   tempDirectory,
   reportsDir,
@@ -125,6 +165,17 @@ function assertC8Present() {
   }
 }
 
+/**
+ * @param {{
+ *   cwd: string,
+ *   tempDirectory: string,
+ *   reportsDir: string,
+ *   include: string[],
+ *   exclude: string[],
+ *   command: string,
+ *   args: string[],
+ * }} options
+ */
 function runMeasuredC8(options) {
   const result = spawnSync(process.execPath, c8Args(options), {
     cwd: options.cwd,
@@ -139,6 +190,10 @@ function runMeasuredC8(options) {
   }
 }
 
+/**
+ * @param {string} reportsDir
+ * @param {string} cwd
+ */
 function readMeasuredSummary(reportsDir, cwd) {
   const summaryPath = path.join(reportsDir, "coverage-summary.json");
   if (!fs.existsSync(summaryPath)) {
@@ -178,6 +233,10 @@ export function measureScriptsCoverage({
   }
 }
 
+/**
+ * @param {{ files: Array<{ path: string }> }} report
+ * @param {string[]} [required]
+ */
 export function missingRequiredFiles(report, required = requiredMeasuredFiles) {
   const present = new Set(report.files.map((file) => file.path));
   return required.filter((file) => !present.has(file));

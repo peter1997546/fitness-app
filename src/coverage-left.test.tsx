@@ -86,13 +86,13 @@ void test("movement delete ignores a photo the state already dropped", async () 
   }
   const tree = await renderApp(createElement(Grab));
   const staleDelete = tree.root
-    .findAll((node) => typeof node.props.onPress === "function")
-    .find((node) => childText(node.props.children).includes("刪除"));
-  if (!staleDelete || typeof staleDelete.props.onPress !== "function") {
+    .findAll((node) => typeof node.props["onPress"] === "function")
+    .find((node) => childText(node.props["children"]).includes("刪除"));
+  if (!staleDelete || typeof staleDelete.props["onPress"] !== "function") {
     throw new Error("delete");
   }
   const training = currentTraining(api);
-  const pressDelete = staleDelete.props.onPress as () => void;
+  const pressDelete = staleDelete.props["onPress"] as () => void;
   act(() => {
     training.removePhoto({ movementId: photoMove.id, photoId });
   });

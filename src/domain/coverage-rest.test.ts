@@ -140,21 +140,21 @@ function loggedPair(): {
 
 void test("loadProgram rejects a catalog whose lists are missing", () => {
   const raw = cloneSource();
-  raw.muscles = programSource.muscles;
-  raw.categories = "nope";
+  raw["muscles"] = programSource.muscles;
+  raw["categories"] = "nope";
   assert.throws(() => loadProgram(raw));
   const weeks = cloneSource();
-  weeks.weeks = "nope";
+  weeks["weeks"] = "nope";
   assert.throws(() => loadProgram(weeks));
   const seeds = cloneSource();
-  seeds.seedMovements = "nope";
+  seeds["seedMovements"] = "nope";
   assert.throws(() => loadProgram(seeds));
   const blocks = cloneSource();
-  const week = (blocks.weeks as Record<string, unknown>[])[0];
+  const week = (blocks["weeks"] as Record<string, unknown>[])[0];
   if (!week) throw new Error("week");
-  const day = (week.days as Record<string, unknown>[])[0];
+  const day = (week["days"] as Record<string, unknown>[])[0];
   if (!day) throw new Error("day");
-  day.blocks = "nope";
+  day["blocks"] = "nope";
   assert.throws(() => loadProgram(blocks));
 });
 
@@ -523,10 +523,10 @@ void test("snapshot parse keeps unknown versions and leftover visit slots", () =
   assert.equal(parseSnapshot({ version: 99 }, program).plan, null);
   const planned = adoptPlan(initialState(program), planFor(4));
   const raw = jsonOf(planned);
-  raw.plan = { id: "not a plan", week: raw.plan };
+  raw["plan"] = { id: "not a plan", week: raw["plan"] };
   parseSnapshot({ ...jsonOf(planned), version: 3, plan: { id: 1 } }, program);
   const leftover = jsonOf(planned);
-  leftover.visits = [
+  leftover["visits"] = [
     {
       id: "visit_1",
       planId: "plan_1",
@@ -563,33 +563,33 @@ void test("snapshot parse keeps unknown versions and leftover visit slots", () =
       ],
     },
   ];
-  leftover.ranks = [
+  leftover["ranks"] = [
     {
       gymId: "gym_1",
       categoryId: "lat_vertical",
       movementIds: "nope",
     },
   ];
-  leftover.library = [
+  leftover["library"] = [
     {
       id: "plan_1",
       name: "甲",
-      week: (jsonOf(planned).plan as { week: unknown }).week,
+      week: (jsonOf(planned)["plan"] as { week: unknown }).week,
     },
     {
       id: "plan_1",
       name: "乙",
-      week: (jsonOf(planned).plan as { week: unknown }).week,
+      week: (jsonOf(planned)["plan"] as { week: unknown }).week,
     },
     {
       id: "plan_2",
       name: "甲",
-      week: (jsonOf(planned).plan as { week: unknown }).week,
+      week: (jsonOf(planned)["plan"] as { week: unknown }).week,
     },
   ];
-  leftover.plan = {
+  leftover["plan"] = {
     id: "plan_1",
-    week: (jsonOf(planned).plan as { week: unknown }).week,
+    week: (jsonOf(planned)["plan"] as { week: unknown }).week,
   };
   const parsed = parseSnapshot(leftover, program);
   assert.equal(parsed.visits.length >= 1, true);
@@ -599,19 +599,19 @@ void test("snapshot parse keeps unknown versions and leftover visit slots", () =
     ).state,
   );
   if (
-    typeof aligned.plan !== "object" ||
-    aligned.plan === null ||
-    !Array.isArray(aligned.library) ||
-    typeof aligned.library[0] !== "object" ||
-    aligned.library[0] === null
+    typeof aligned["plan"] !== "object" ||
+    aligned["plan"] === null ||
+    !Array.isArray(aligned["library"]) ||
+    typeof aligned["library"][0] !== "object" ||
+    aligned["library"][0] === null
   ) {
     throw new Error("library");
   }
-  const libraryItem = aligned.library[0] as {
+  const libraryItem = aligned["library"][0] as {
     week: { days: unknown[] };
   };
   const libraryWeek = libraryItem.week;
-  aligned.library[0] = {
+  aligned["library"][0] = {
     ...libraryItem,
     week: {
       ...libraryWeek,
@@ -635,39 +635,42 @@ void test("snapshot parse keeps leftover drafts, dates, and log ids", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const tooMany = jsonOf(planned);
   if (
-    typeof tooMany.plan !== "object" ||
-    tooMany.plan === null ||
-    typeof (tooMany.plan as { week?: unknown }).week !== "object"
+    typeof tooMany["plan"] !== "object" ||
+    tooMany["plan"] === null ||
+    typeof (tooMany["plan"] as { week?: unknown }).week !== "object"
   ) {
     throw new Error("plan");
   }
-  (tooMany.plan as { placed: boolean }).placed = true;
-  const week = (tooMany.plan as { week: { days: Record<string, unknown>[] } })
-    .week;
+  (tooMany["plan"] as { placed: boolean }).placed = true;
+  const week = (
+    tooMany["plan"] as { week: { days: Record<string, unknown>[] } }
+  ).week;
   const firstDay = week.days[0];
-  if (!firstDay || !Array.isArray(firstDay.blocks)) throw new Error("blocks");
-  (firstDay.blocks[0] as { sets: number }).sets = 11;
+  if (!firstDay || !Array.isArray(firstDay["blocks"]))
+    throw new Error("blocks");
+  (firstDay["blocks"][0] as { sets: number }).sets = 11;
   parseSnapshot(tooMany, program);
   const unknownCategory = jsonOf(planned);
   if (
-    typeof unknownCategory.plan !== "object" ||
-    unknownCategory.plan === null
+    typeof unknownCategory["plan"] !== "object" ||
+    unknownCategory["plan"] === null
   ) {
     throw new Error("plan");
   }
   const unknownWeek = (
-    unknownCategory.plan as { week: { days: Record<string, unknown>[] } }
+    unknownCategory["plan"] as { week: { days: Record<string, unknown>[] } }
   ).week;
   const unknownDay = unknownWeek.days[0];
-  if (!unknownDay || !Array.isArray(unknownDay.blocks)) throw new Error("day");
-  unknownDay.blocks = [{ categoryId: "Not Valid", sets: 3 }];
+  if (!unknownDay || !Array.isArray(unknownDay["blocks"]))
+    throw new Error("day");
+  unknownDay["blocks"] = [{ categoryId: "Not Valid", sets: 3 }];
   parseSnapshot(unknownCategory, program);
   const draftHole = jsonOf(planned);
-  draftHole.draft = { dayCount: 4, days: "nope" };
+  draftHole["draft"] = { dayCount: 4, days: "nope" };
   parseSnapshot(draftHole, program);
   const legacy = {
     version: 1,
-    plan: jsonOf(planned).plan,
+    plan: jsonOf(planned)["plan"],
     movements: [],
     visits: [
       {
@@ -684,7 +687,7 @@ void test("snapshot parse keeps leftover drafts, dates, and log ids", () => {
   };
   parseSnapshot(legacy, program);
   const badDate = jsonOf(planned);
-  badDate.visits = [
+  badDate["visits"] = [
     {
       id: "visit_1",
       planId: "plan_1",
@@ -697,7 +700,7 @@ void test("snapshot parse keeps leftover drafts, dates, and log ids", () => {
   ];
   parseSnapshot(badDate, program);
   const badLog = jsonOf(planned);
-  badLog.visits = [
+  badLog["visits"] = [
     {
       id: "visit_1",
       planId: "plan_1",
@@ -820,27 +823,27 @@ void test("snapshot and ranks cover leftover parse and leave paths", () => {
   );
   const aligned = jsonOf(saved.state);
   if (
-    typeof aligned.plan !== "object" ||
-    aligned.plan === null ||
-    !Array.isArray(aligned.library) ||
-    typeof aligned.library[0] !== "object" ||
-    aligned.library[0] === null
+    typeof aligned["plan"] !== "object" ||
+    aligned["plan"] === null ||
+    !Array.isArray(aligned["library"]) ||
+    typeof aligned["library"][0] !== "object" ||
+    aligned["library"][0] === null
   ) {
     throw new Error("library");
   }
   const planWeek = (
-    aligned.plan as { week: { days: Record<string, unknown>[] } }
+    aligned["plan"] as { week: { days: Record<string, unknown>[] } }
   ).week;
-  aligned.library = [
+  aligned["library"] = [
     {
-      ...(aligned.library[0] as object),
+      ...(aligned["library"][0] as object),
       week: {
         ...planWeek,
         days: planWeek.days.map((day, index) =>
           index === 0
             ? {
                 ...day,
-                blocks: (day.blocks as Record<string, unknown>[]).map(
+                blocks: (day["blocks"] as Record<string, unknown>[]).map(
                   (block, blockIndex) =>
                     blockIndex === 0 ? { ...block, sets: 6 } : block,
                 ),
@@ -861,7 +864,7 @@ void test("snapshot and ranks cover leftover parse and leave paths", () => {
 
   const gym = mustOk(addGym(saved.state, { name: "北館" }));
   const ranked = jsonOf(gym.state);
-  ranked.ranks = [
+  ranked["ranks"] = [
     {
       gymId: gym.gymId,
       categoryId: "lat_vertical",
@@ -878,7 +881,7 @@ void test("snapshot parse keeps leftover visit slots and skipped blocks", () => 
   const block = day?.blocks[0];
   if (!day || !block) throw new Error("day");
   const visitSnap = jsonOf(planned);
-  visitSnap.visits = [
+  visitSnap["visits"] = [
     {
       id: "visit_1",
       planId: planned.plan.id,
@@ -905,20 +908,20 @@ void test("snapshot parse keeps leftover visit slots and skipped blocks", () => 
 
   const skipBlock = jsonOf(planned);
   if (
-    typeof skipBlock.plan !== "object" ||
-    skipBlock.plan === null ||
-    typeof (skipBlock.plan as { week?: unknown }).week !== "object"
+    typeof skipBlock["plan"] !== "object" ||
+    skipBlock["plan"] === null ||
+    typeof (skipBlock["plan"] as { week?: unknown }).week !== "object"
   ) {
     throw new Error("plan");
   }
   const skipWeek = (
-    skipBlock.plan as { week: { days: Record<string, unknown>[] } }
+    skipBlock["plan"] as { week: { days: Record<string, unknown>[] } }
   ).week;
   const skipDay = skipWeek.days[0];
-  if (!skipDay || !Array.isArray(skipDay.blocks)) throw new Error("blocks");
-  skipDay.blocks = [
+  if (!skipDay || !Array.isArray(skipDay["blocks"])) throw new Error("blocks");
+  skipDay["blocks"] = [
     { slotId: "not_a_slot", sets: 3 },
-    ...(skipDay.blocks as unknown[]),
+    ...(skipDay["blocks"] as unknown[]),
   ];
   parseSnapshot(skipBlock, program);
 });

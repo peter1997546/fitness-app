@@ -11,6 +11,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const pins = loadPins(fs.readFileSync(path.join(here, "pins.json"), "utf8"));
 const licenseHash = "24333f8a63b6825ea9c5514f83c2829b004d1fee";
 
+/**
+ * @param {string} file
+ * @param {string} text
+ */
 function writeExecutable(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);

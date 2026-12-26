@@ -11,6 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..");
 const script = join(here, "check-app-json.mjs");
 
+/** @param {string[]} args */
 function run(args) {
   return spawnSync(process.execPath, [script, ...args], {
     cwd: repoRoot,

@@ -49,6 +49,10 @@ export function loadBaseline(filePath = baselinePath) {
   return parsed;
 }
 
+/**
+ * @param {unknown} killed
+ * @param {unknown} total
+ */
 export function mutationPercent(killed, total) {
   if (typeof killed !== "number" || typeof total !== "number" || total <= 0) {
     return null;

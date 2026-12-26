@@ -102,36 +102,36 @@ function isUnknownList(value: unknown): value is unknown[] {
 }
 
 function firstWeek(raw: Record<string, unknown>): Record<string, unknown> {
-  if (!isUnknownList(raw.weeks)) throw new Error("weeks");
-  const week = raw.weeks[0];
+  if (!isUnknownList(raw["weeks"])) throw new Error("weeks");
+  const week = raw["weeks"][0];
   if (!isRecord(week)) throw new Error("week");
   return week;
 }
 
 function firstDay(week: Record<string, unknown>): Record<string, unknown> {
-  if (!isUnknownList(week.days)) throw new Error("days");
-  const day = week.days[0];
+  if (!isUnknownList(week["days"])) throw new Error("days");
+  const day = week["days"][0];
   if (!isRecord(day)) throw new Error("day");
   return day;
 }
 
 function firstCategory(raw: Record<string, unknown>): Record<string, unknown> {
-  if (!isUnknownList(raw.categories)) throw new Error("categories");
-  const category = raw.categories[0];
+  if (!isUnknownList(raw["categories"])) throw new Error("categories");
+  const category = raw["categories"][0];
   if (!isRecord(category)) throw new Error("category");
   return category;
 }
 
 function firstMuscle(raw: Record<string, unknown>): Record<string, unknown> {
-  if (!isUnknownList(raw.muscles)) throw new Error("muscles");
-  const muscle = raw.muscles[0];
+  if (!isUnknownList(raw["muscles"])) throw new Error("muscles");
+  const muscle = raw["muscles"][0];
   if (!isRecord(muscle)) throw new Error("muscle");
   return muscle;
 }
 
 function firstSeed(raw: Record<string, unknown>): Record<string, unknown> {
-  if (!isUnknownList(raw.seedMovements)) throw new Error("seeds");
-  const seed = raw.seedMovements[0];
+  if (!isUnknownList(raw["seedMovements"])) throw new Error("seeds");
+  const seed = raw["seedMovements"][0];
   if (!isRecord(seed)) throw new Error("seed");
   return seed;
 }
@@ -143,36 +143,37 @@ function jsonOf(state: AppState): Record<string, unknown> {
 }
 
 function planWeek(raw: Record<string, unknown>): Record<string, unknown> {
-  if (!isRecord(raw.plan) || !isRecord(raw.plan.week)) throw new Error("plan");
-  return raw.plan.week;
+  if (!isRecord(raw["plan"]) || !isRecord(raw["plan"]["week"]))
+    throw new Error("plan");
+  return raw["plan"]["week"];
 }
 
 function firstPlanDay(raw: Record<string, unknown>): Record<string, unknown> {
   const week = planWeek(raw);
-  if (!isUnknownList(week.days) || !isRecord(week.days[0])) {
+  if (!isUnknownList(week["days"]) || !isRecord(week["days"][0])) {
     throw new Error("day");
   }
-  return week.days[0];
+  return week["days"][0];
 }
 
 function firstPlanBlock(raw: Record<string, unknown>): Record<string, unknown> {
   const day = firstPlanDay(raw);
-  if (!isUnknownList(day.blocks) || !isRecord(day.blocks[0])) {
+  if (!isUnknownList(day["blocks"]) || !isRecord(day["blocks"][0])) {
     throw new Error("block");
   }
-  return day.blocks[0];
+  return day["blocks"][0];
 }
 
 function firstVisitSlot(raw: Record<string, unknown>): Record<string, unknown> {
   if (
-    !isUnknownList(raw.visits) ||
-    !isRecord(raw.visits[0]) ||
-    !isUnknownList(raw.visits[0].slots) ||
-    !isRecord(raw.visits[0].slots[0])
+    !isUnknownList(raw["visits"]) ||
+    !isRecord(raw["visits"][0]) ||
+    !isUnknownList(raw["visits"][0]["slots"]) ||
+    !isRecord(raw["visits"][0]["slots"][0])
   ) {
     throw new Error("slot");
   }
-  return raw.visits[0].slots[0];
+  return raw["visits"][0]["slots"][0];
 }
 
 function mustOk<T extends { ok: boolean }>(
@@ -275,66 +276,66 @@ void test("program lookups reject unknown ids and bad catalog fields", () => {
   assert.throws(() => nextCountedId("block", [`block_${HUGE}`], isBlockId));
   assert.throws(() => loadProgram({ muscles: "nope" }));
   const emptyLabel = cloneSource();
-  firstMuscle(emptyLabel).label = "";
+  firstMuscle(emptyLabel)["label"] = "";
   assert.throws(() => loadProgram(emptyLabel));
   const badRange = cloneSource();
-  firstCategory(badRange).reps = [1];
+  firstCategory(badRange)["reps"] = [1];
   assert.throws(() => loadProgram(badRange));
   const textRange = cloneSource();
-  firstCategory(textRange).reps = ["6", "10"];
+  firstCategory(textRange)["reps"] = ["6", "10"];
   assert.throws(() => loadProgram(textRange));
   const inverted = cloneSource();
-  firstCategory(inverted).reps = [10, 6];
+  firstCategory(inverted)["reps"] = [10, 6];
   assert.throws(() => loadProgram(inverted));
   const badSets = cloneSource();
   const weekRaw = firstWeek(badSets);
   const dayRaw = firstDay(weekRaw);
-  if (!isUnknownList(dayRaw.blocks)) throw new Error("blocks");
-  dayRaw.blocks.push({ categoryId: "chest_horizontal", sets: 0 });
+  if (!isUnknownList(dayRaw["blocks"])) throw new Error("blocks");
+  dayRaw["blocks"].push({ categoryId: "chest_horizontal", sets: 0 });
   assert.throws(() => loadProgram(badSets));
   const badCategory = cloneSource();
-  firstCategory(badCategory).id = "Not Valid";
+  firstCategory(badCategory)["id"] = "Not Valid";
   assert.throws(() => loadProgram(badCategory));
   const badMuscle = cloneSource();
-  firstMuscle(badMuscle).id = "Not Valid";
+  firstMuscle(badMuscle)["id"] = "Not Valid";
   assert.throws(() => loadProgram(badMuscle));
   const badMovement = cloneSource();
-  firstSeed(badMovement).id = "Not Valid";
+  firstSeed(badMovement)["id"] = "Not Valid";
   assert.throws(() => loadProgram(badMovement));
   const badDay = cloneSource();
-  firstDay(firstWeek(badDay)).id = "Not Valid";
+  firstDay(firstWeek(badDay))["id"] = "Not Valid";
   assert.throws(() => loadProgram(badDay));
   const badWeek = cloneSource();
-  firstWeek(badWeek).id = "nope";
+  firstWeek(badWeek)["id"] = "nope";
   assert.throws(() => loadProgram(badWeek));
   const badCount = cloneSource();
-  firstWeek(badCount).dayCount = 7;
+  firstWeek(badCount)["dayCount"] = 7;
   assert.throws(() => loadProgram(badCount));
   const badBias = cloneSource();
-  firstSeed(badBias).bias = "other";
+  firstSeed(badBias)["bias"] = "other";
   assert.throws(() => loadProgram(badBias));
   const missingMuscle = cloneSource();
-  firstCategory(missingMuscle).muscleId = "missing_muscle";
+  firstCategory(missingMuscle)["muscleId"] = "missing_muscle";
   assert.throws(() => loadProgram(missingMuscle));
   const missingBlockCategory = cloneSource();
   const blockDay = firstDay(firstWeek(missingBlockCategory));
-  if (!isUnknownList(blockDay.blocks)) throw new Error("blocks");
-  blockDay.blocks.push({ categoryId: "missing_category", sets: 3 });
+  if (!isUnknownList(blockDay["blocks"])) throw new Error("blocks");
+  blockDay["blocks"].push({ categoryId: "missing_category", sets: 3 });
   assert.throws(() => loadProgram(missingBlockCategory));
   const shortWeek = cloneSource();
   const short = firstWeek(shortWeek);
-  if (!isUnknownList(short.days)) throw new Error("days");
-  short.days.pop();
+  if (!isUnknownList(short["days"])) throw new Error("days");
+  short["days"].pop();
   assert.throws(() => loadProgram(shortWeek));
   const mismatched = cloneSource();
-  firstWeek(mismatched).id = "four_day";
+  firstWeek(mismatched)["id"] = "four_day";
   assert.throws(() => loadProgram(mismatched));
   const fewWeeks = cloneSource();
-  if (!isUnknownList(fewWeeks.weeks)) throw new Error("weeks");
-  fewWeeks.weeks.pop();
+  if (!isUnknownList(fewWeeks["weeks"])) throw new Error("weeks");
+  fewWeeks["weeks"].pop();
   assert.throws(() => loadProgram(fewWeeks));
   const missingSeedCategory = cloneSource();
-  firstSeed(missingSeedCategory).categoryId = "missing_category";
+  firstSeed(missingSeedCategory)["categoryId"] = "missing_category";
   assert.throws(() => loadProgram(missingSeedCategory));
 });
 
@@ -880,27 +881,27 @@ void test("session covers photo holes, id overflow, and draft identity", () => {
 void test("snapshot parse keeps malformed rows and catalog days with blocks", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const raw = jsonOf(planned);
-  raw.gyms = "nope";
-  raw.library = "nope";
-  raw.ranks = "nope";
-  raw.visits = "nope";
-  raw.movements = "nope";
+  raw["gyms"] = "nope";
+  raw["library"] = "nope";
+  raw["ranks"] = "nope";
+  raw["visits"] = "nope";
+  raw["movements"] = "nope";
   parseSnapshot(raw, program);
   const withGym = mustOk(addGym(planned, { name: "北館" }));
   const snap = jsonOf(withGym.state);
-  if (!isUnknownList(snap.gyms) || !isRecord(snap.gyms[0]))
+  if (!isUnknownList(snap["gyms"]) || !isRecord(snap["gyms"][0]))
     throw new Error("gym");
-  snap.gyms = [
+  snap["gyms"] = [
     null,
-    snap.gyms[0],
-    snap.gyms[0],
+    snap["gyms"][0],
+    snap["gyms"][0],
     { id: "nope", name: "x" },
     { id: "gym_1", name: 1 },
     { id: "gym_2", name: "  " },
   ];
-  snap.currentGymId = 1;
-  snap.library = [null, { id: "plan_1" }];
-  snap.ranks = [
+  snap["currentGymId"] = 1;
+  snap["library"] = [null, { id: "plan_1" }];
+  snap["ranks"] = [
     null,
     { gymId: 1, categoryId: "lat_vertical", movementIds: [] },
     { gymId: "gym_9", categoryId: "lat_vertical", movementIds: [] },
@@ -913,7 +914,7 @@ void test("snapshot parse keeps malformed rows and catalog days with blocks", ()
     },
     { gymId: "gym_1", categoryId: "lat_vertical", movementIds: [] },
   ];
-  snap.movements = [
+  snap["movements"] = [
     null,
     { id: 1 },
     { id: "lat_pulldown", categoryId: 1, name: "高位下拉", bias: "match" },
@@ -941,20 +942,20 @@ void test("snapshot parse keeps malformed rows and catalog days with blocks", ()
 void test("snapshot parse keeps malformed visits and catalog leftover slots", () => {
   const logged = loggedPair();
   const visitSnap = jsonOf(logged.state);
-  if (!isUnknownList(visitSnap.visits) || !isRecord(visitSnap.visits[0]))
+  if (!isUnknownList(visitSnap["visits"]) || !isRecord(visitSnap["visits"][0]))
     throw new Error("visit");
-  visitSnap.visits = [
+  visitSnap["visits"] = [
     null,
-    { ...visitSnap.visits[0], weekId: 1 },
-    { ...visitSnap.visits[0], dayId: 1 },
-    { ...visitSnap.visits[0], updatedAt: 1 },
-    { ...visitSnap.visits[0], planId: 1 },
+    { ...visitSnap["visits"][0], weekId: 1 },
+    { ...visitSnap["visits"][0], dayId: 1 },
+    { ...visitSnap["visits"][0], updatedAt: 1 },
+    { ...visitSnap["visits"][0], planId: 1 },
     {
-      ...visitSnap.visits[0],
+      ...visitSnap["visits"][0],
       slots: "nope",
     },
     {
-      ...visitSnap.visits[0],
+      ...visitSnap["visits"][0],
       id: "visit_8",
       slots: [
         null,
@@ -979,17 +980,17 @@ void test("snapshot parse keeps malformed visits and catalog leftover slots", ()
   parseSnapshot(visitSnap, program);
   const catalog = cloneSource();
   const catalogDay = firstDay(firstWeek(catalog));
-  if (!isUnknownList(catalogDay.blocks)) throw new Error("blocks");
-  catalogDay.blocks.push({ categoryId: "lat_vertical", sets: 3 });
+  if (!isUnknownList(catalogDay["blocks"])) throw new Error("blocks");
+  catalogDay["blocks"].push({ categoryId: "lat_vertical", sets: 3 });
   const loaded = loadProgram(catalog);
   const catalogVisit = jsonOf(initialState(loaded));
-  catalogVisit.plan = null;
-  catalogVisit.visits = [
+  catalogVisit["plan"] = null;
+  catalogVisit["visits"] = [
     {
       id: "visit_1",
       planId: "plan_1",
       weekId: "three_day",
-      dayId: String(catalogDay.id),
+      dayId: String(catalogDay["id"]),
       trainingDate: "2026-12-04",
       updatedAt: "2026-12-04T08:00:00.000Z",
       slots: [
@@ -1004,44 +1005,44 @@ void test("snapshot parse keeps malformed visits and catalog leftover slots", ()
 void test("snapshot parse rejects malformed plan days and blocks", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const badPlan = jsonOf(planned);
-  badPlan.plan = { id: 1, week: planWeek(badPlan) };
+  badPlan["plan"] = { id: 1, week: planWeek(badPlan) };
   parseSnapshot(badPlan, program);
   const manualSets = jsonOf(planned);
-  if (!isRecord(manualSets.plan)) throw new Error("plan");
-  manualSets.plan.placed = true;
-  firstPlanBlock(manualSets).sets = 1;
+  if (!isRecord(manualSets["plan"])) throw new Error("plan");
+  manualSets["plan"]["placed"] = true;
+  firstPlanBlock(manualSets)["sets"] = 1;
   parseSnapshot(manualSets, program);
   const badWeek = jsonOf(planned);
-  if (!isRecord(badWeek.plan)) throw new Error("plan");
-  badWeek.plan.week = null;
+  if (!isRecord(badWeek["plan"])) throw new Error("plan");
+  badWeek["plan"]["week"] = null;
   parseSnapshot(badWeek, program);
   const badDays = jsonOf(planned);
-  planWeek(badDays).days = "nope";
+  planWeek(badDays)["days"] = "nope";
   parseSnapshot(badDays, program);
   const badDay = jsonOf(planned);
   const badDayWeek = planWeek(badDay);
-  if (!isUnknownList(badDayWeek.days)) throw new Error("days");
-  badDayWeek.days[0] = null;
+  if (!isUnknownList(badDayWeek["days"])) throw new Error("days");
+  badDayWeek["days"][0] = null;
   parseSnapshot(badDay, program);
   const badDayId = jsonOf(planned);
-  firstPlanDay(badDayId).id = 1;
+  firstPlanDay(badDayId)["id"] = 1;
   parseSnapshot(badDayId, program);
   const badLabel = jsonOf(planned);
-  firstPlanDay(badLabel).label = "";
+  firstPlanDay(badLabel)["label"] = "";
   parseSnapshot(badLabel, program);
   const badBlocks = jsonOf(planned);
-  firstPlanDay(badBlocks).blocks = "nope";
+  firstPlanDay(badBlocks)["blocks"] = "nope";
   parseSnapshot(badBlocks, program);
   const badBlock = jsonOf(planned);
-  const blocks = firstPlanDay(badBlock).blocks;
+  const blocks = firstPlanDay(badBlock)["blocks"];
   if (!isUnknownList(blocks)) throw new Error("blocks");
   blocks[0] = null;
   parseSnapshot(badBlock, program);
   const unknownBlock = jsonOf(planned);
-  firstPlanBlock(unknownBlock).categoryId = "missing_category";
+  firstPlanBlock(unknownBlock)["categoryId"] = "missing_category";
   parseSnapshot(unknownBlock, program);
   const badReps = jsonOf(planned);
-  firstPlanBlock(badReps).reps = ["6", 10];
+  firstPlanBlock(badReps)["reps"] = ["6", 10];
   parseSnapshot(badReps, program);
 });
 
@@ -1056,23 +1057,23 @@ void test("snapshot parse keeps six-day weeks, aligned libraries, and legacy slo
   );
   const alignedSnap = jsonOf(saved.state);
   if (
-    !isRecord(alignedSnap.plan) ||
-    !isUnknownList(alignedSnap.library) ||
-    !isRecord(alignedSnap.library[0]) ||
-    !isRecord(alignedSnap.plan.week) ||
-    !isUnknownList(alignedSnap.plan.week.days) ||
-    !isRecord(alignedSnap.plan.week.days[0]) ||
-    !isUnknownList(alignedSnap.plan.week.days[0].blocks) ||
-    !isRecord(alignedSnap.plan.week.days[0].blocks[0])
+    !isRecord(alignedSnap["plan"]) ||
+    !isUnknownList(alignedSnap["library"]) ||
+    !isRecord(alignedSnap["library"][0]) ||
+    !isRecord(alignedSnap["plan"]["week"]) ||
+    !isUnknownList(alignedSnap["plan"]["week"]["days"]) ||
+    !isRecord(alignedSnap["plan"]["week"]["days"][0]) ||
+    !isUnknownList(alignedSnap["plan"]["week"]["days"][0]["blocks"]) ||
+    !isRecord(alignedSnap["plan"]["week"]["days"][0]["blocks"][0])
   )
     throw new Error("library");
-  alignedSnap.library[0].week = {
-    ...alignedSnap.plan.week,
-    days: alignedSnap.plan.week.days.map((day, index) =>
-      index === 0 && isRecord(day) && isUnknownList(day.blocks)
+  alignedSnap["library"][0]["week"] = {
+    ...alignedSnap["plan"]["week"],
+    days: alignedSnap["plan"]["week"]["days"].map((day, index) =>
+      index === 0 && isRecord(day) && isUnknownList(day["blocks"])
         ? {
             ...day,
-            blocks: day.blocks.map((block, blockIndex) =>
+            blocks: day["blocks"].map((block, blockIndex) =>
               blockIndex === 0 && isRecord(block)
                 ? { ...block, sets: 4 }
                 : block,
@@ -1090,13 +1091,13 @@ void test("snapshot parse repairs legacy and unknown visit slots", () => {
   const logged = loggedPair();
   const legacySlot = jsonOf(logged.state);
   const legacy = firstVisitSlot(legacySlot);
-  delete legacy.categoryId;
-  legacy.slotId = "vertical_pull";
+  delete legacy["categoryId"];
+  legacy["slotId"] = "vertical_pull";
   parseSnapshot(legacySlot, program);
   const unknownSlot = jsonOf(logged.state);
   const unknown = firstVisitSlot(unknownSlot);
-  delete unknown.categoryId;
-  unknown.slotId = 1;
+  delete unknown["categoryId"];
+  unknown["slotId"] = 1;
   parseSnapshot(unknownSlot, program);
 });
 

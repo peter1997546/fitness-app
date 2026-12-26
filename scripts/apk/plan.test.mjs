@@ -43,6 +43,16 @@ const repoRoot = path.resolve(here, "..", "..");
 const pins = loadPins(fs.readFileSync(path.join(here, "pins.json"), "utf8"));
 const alias = pins.android.platformAlias;
 
+/**
+ * @typedef {import("./plan.mjs").SdkRoot} SdkRoot
+ * @typedef {import("./plan.mjs").ToolchainSnapshot} ToolchainSnapshot
+ * @typedef {import("./plan.mjs").GitRepoFacts} GitRepoFacts
+ */
+
+/**
+ * @param {Partial<SdkRoot>} [overrides]
+ * @returns {SdkRoot}
+ */
 function root(overrides) {
   return {
     id: "toolchain",
@@ -54,10 +64,17 @@ function root(overrides) {
   };
 }
 
+/**
+ * @param {string | null} ndkVersion
+ */
 function readyPackages(ndkVersion) {
   return requiredSdkPackages(pins.android, ndkVersion);
 }
 
+/**
+ * @param {Partial<ToolchainSnapshot>} [overrides]
+ * @returns {ToolchainSnapshot}
+ */
 function snapshot(overrides) {
   return {
     node: { system: null, bundled: null },
@@ -73,6 +90,10 @@ function snapshot(overrides) {
   };
 }
 
+/**
+ * @param {Partial<GitRepoFacts>} [overrides]
+ * @returns {GitRepoFacts}
+ */
 function gitFacts(overrides) {
   return {
     isRepo: true,
@@ -614,6 +635,10 @@ test("the cmd entry points are LF and the gitignore covers the APK and the toolc
   assert.match(readme, /CODE_OF_CONDUCT\.md/);
 });
 
+/**
+ * @param {string} source
+ * @returns {string}
+ */
 function quoteCmdArg(source) {
   if (source.length === 0) return '""';
   if (!/[ \t"]/.test(source)) return source;
@@ -633,6 +658,10 @@ function quoteCmdArg(source) {
   return `"${chars.join("")}"`;
 }
 
+/**
+ * @param {{ file: string, args: string[], windowsVerbatimArguments?: boolean }} launch
+ * @returns {string}
+ */
 function commandSeenByCmd(launch) {
   const argv = [launch.file, ...launch.args];
   const commandLine = launch.windowsVerbatimArguments
@@ -719,6 +748,7 @@ test("the reported worklets directory is longer than Ninja can create", () => {
   const worklets = nativeFixtures().find(
     (fixture) => fixture.id === "worklets-library",
   );
+  assert.ok(worklets);
   const paths = nativeObjectPaths(reportedCheckout, "arm64-v8a", worklets);
   const marker = String.raw`C_\Users\user\Downloads\github-fitness-app\fitness-app\node_modules\react-native-worklets\Common\cpp`;
   const at = paths.plain.lastIndexOf(marker);
@@ -799,7 +829,11 @@ test("a longer source filename replaces the fixture used for the path check", ()
     ],
   });
   const gesture = next.find((fixture) => fixture.id === "gesture-autolink");
-  assert.match(gesture.source.at(-1), /ExtraCharacters\.cpp$/);
+  assert.ok(gesture);
+  assert.match(
+    /** @type {string} */ (gesture.source.at(-1)),
+    /ExtraCharacters\.cpp$/,
+  );
   const report = nativeBuildReport(String.raw`C:\fa`, "arm64-v8a", 250, next);
   assert.equal(report.fits, true);
 });

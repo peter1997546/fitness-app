@@ -10,6 +10,10 @@ import {
   loadGates,
 } from "./mutation-gates.mjs";
 
+/**
+ * @param {{ killed: number, survived: number, total: number, score: number }} report
+ * @param {{ score: number } | null} baseline
+ */
 export function printReport(report, baseline) {
   const before = baseline ? baseline.score : null;
   const delta = before === null ? "baseline" : report.score - before;

@@ -1,3 +1,4 @@
+/** @type {Map<string, string>} */
 const store = new Map();
 let epoch = 0;
 /** @type {Promise<void> | null} */
@@ -6,11 +7,16 @@ let hold = null;
 let releaseHold = null;
 
 const AsyncStorage = {
+  /** @param {string} key */
   async getItem(key) {
     if (hold) await hold;
     if (globalThis.__asyncStorageFail === "get") throw new Error("get");
     return store.has(key) ? store.get(key) : null;
   },
+  /**
+   * @param {string} key
+   * @param {unknown} value
+   */
   async setItem(key, value) {
     const started = epoch;
     if (globalThis.__asyncStorageFail === "set") throw new Error("set");
@@ -18,6 +24,7 @@ const AsyncStorage = {
     if (started !== epoch) return;
     store.set(key, String(value));
   },
+  /** @param {string} key */
   async removeItem(key) {
     store.delete(key);
   },

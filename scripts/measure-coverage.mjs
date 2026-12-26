@@ -8,6 +8,21 @@ import { functionPercent, loadGates } from "./coverage-gates.mjs";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.join(scriptDir, "..");
 
+/**
+ * @typedef {{ path: string, covered: number, total: number }} CoverageFile
+ * @typedef {{
+ *   covered: number,
+ *   total: number,
+ *   functions: number,
+ *   files: CoverageFile[],
+ * }} CoverageReport
+ */
+
+/**
+ * @param {string} dir
+ * @param {string[]} [acc]
+ * @returns {string[]}
+ */
 function walkTs(dir, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -18,18 +33,25 @@ function walkTs(dir, acc = []) {
   return acc;
 }
 
+/** @param {string} filePath */
 function relativePosix(filePath) {
   return path.relative(repoRoot, filePath).split(path.sep).join("/");
 }
 
+/**
+ * @param {string} rel
+ * @param {{ exclude: string[] }} gates
+ */
 function excluded(rel, gates) {
   if (rel.endsWith(".test.ts") || rel.endsWith(".test.tsx")) return true;
   return gates.exclude.includes(rel);
 }
 
+/** @param {string} text */
 function parseLcov(text) {
+  /** @type {CoverageFile[]} */
   const files = [];
-  /** @type {{ path: string, covered: number, total: number } | null} */
+  /** @type {CoverageFile | null} */
   let current = null;
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
@@ -46,12 +68,17 @@ function parseLcov(text) {
   return files;
 }
 
+/** @param {NodeJS.ProcessEnv} [extra] */
 function coverageEnv(extra = {}) {
   const env = /** @type {NodeJS.ProcessEnv} */ ({ ...process.env, ...extra });
-  delete env.NODE_TEST_CONTEXT;
+  delete env["NODE_TEST_CONTEXT"];
   return env;
 }
 
+/**
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} [env]
+ */
 function runCoverage(args, env = {}) {
   const lcovPath = path.join(
     os.tmpdir(),
@@ -91,6 +118,7 @@ function testFiles() {
   ].sort();
 }
 
+/** @param {string} rel */
 function loadFileFunctions(rel) {
   const files = runCoverage(
     [
@@ -114,6 +142,10 @@ function loadFileFunctions(rel) {
   return match.total;
 }
 
+/**
+ * @param {{ exclude: string[] }} [gates]
+ * @returns {CoverageReport}
+ */
 export function measureCoverage(gates = loadGates()) {
   const tests = testFiles();
   if (!tests.length) {
@@ -129,6 +161,7 @@ export function measureCoverage(gates = loadGates()) {
     "--test",
     ...tests,
   ]);
+  /** @type {Map<string, CoverageFile>} */
   const byPath = new Map();
   for (const file of measured) {
     const rel = file.path.replace(/\\/g, "/");
@@ -146,6 +179,7 @@ export function measureCoverage(gates = loadGates()) {
     .filter((rel) => !excluded(rel, gates))
     .sort();
 
+  /** @type {CoverageFile[]} */
   const files = [];
   for (const rel of included) {
     const hit = byPath.get(rel);

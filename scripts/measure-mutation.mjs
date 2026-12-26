@@ -137,7 +137,7 @@ export function applyMutant(source, mutant) {
 
 export function coverageEnv() {
   const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
+  delete env["NODE_TEST_CONTEXT"];
   return env;
 }
 

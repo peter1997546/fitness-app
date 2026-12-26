@@ -65,7 +65,7 @@ void test("MovementNote writes a note and hides a missing movement", async () =>
   changePlaceholder(tree, "請輸入備註", "肩胛後收");
   await flushUpdates();
   assert.equal(
-    tree.root.findByProps({ placeholder: "請輸入備註" }).props.value,
+    tree.root.findByProps({ placeholder: "請輸入備註" }).props["value"],
     "肩胛後收",
   );
   const noted = await AsyncStorage.getItem(SNAPSHOT_KEY);
@@ -94,14 +94,14 @@ void test("MovementPhotos hides an empty list and reports a missing file", async
     createElement(MovementPhotos, { photoIds: ["photo_1" as never] }),
   );
   const listedImage = listed.root.findByType("Image");
-  assert.deepEqual(listedImage.props.source, {
+  assert.deepEqual(listedImage.props["source"], {
     uri: photoUri("photo_1" as never),
   });
   const photo = await renderApp(
     createElement(MovementPhoto, { photoId: "photo_1" as never }),
   );
   const image = photo.root.findByType("Image");
-  const onError: unknown = image.props.onError;
+  const onError: unknown = image.props["onError"];
   if (typeof onError !== "function") throw new Error("no onError");
   act(() => {
     (onError as () => void)();
@@ -130,14 +130,14 @@ void test("MovementDraft can cancel, add a gym membership, and reject an empty n
   changePlaceholder(tree, "請輸入動作名稱", "臥推");
   const gym = tree.root
     .findAllByProps({ accessibilityLabel: "北館" })
-    .find((node) => node.props.onPress && "aria-selected" in node.props);
+    .find((node) => node.props["onPress"] && "aria-selected" in node.props);
   if (!gym) throw new Error("gym");
   assert.equal(gym.props["aria-selected"], false);
   pressLabel(tree, "北館");
   assert.equal(
     tree.root
       .findAllByProps({ accessibilityLabel: "北館" })
-      .find((node) => node.props.onPress && "aria-selected" in node.props)
+      .find((node) => node.props["onPress"] && "aria-selected" in node.props)
       ?.props["aria-selected"],
     true,
   );
@@ -145,7 +145,7 @@ void test("MovementDraft can cancel, add a gym membership, and reject an empty n
   assert.equal(
     tree.root
       .findAllByProps({ accessibilityLabel: "北館" })
-      .find((node) => node.props.onPress && "aria-selected" in node.props)
+      .find((node) => node.props["onPress"] && "aria-selected" in node.props)
       ?.props["aria-selected"],
     false,
   );
@@ -300,7 +300,7 @@ void test("MovementDraft stages a picked photo", async () => {
   pressLabel(tree, "加入照片");
   await flushUpdates();
   const image = tree.root.findByType("Image");
-  assert.deepEqual(image.props.source, { uri: "file://cache/pick.jpg" });
+  assert.deepEqual(image.props["source"], { uri: "file://cache/pick.jpg" });
   pressLabel(tree, "刪除");
   await flushUpdates();
   assert.equal(tree.root.findAllByType("Image").length, 0);

@@ -363,11 +363,11 @@ void test("manual draft ignores a non-numeric rep and can change days", async ()
   pressLabel(drafted, "返回");
   const low = drafted.root.findAll(
     (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("rep-low-"),
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("rep-low-"),
   )[0];
-  if (!low || typeof low.props.testID !== "string") throw new Error("reps");
-  const onChange: unknown = low.props.onChangeText;
+  if (!low || typeof low.props["testID"] !== "string") throw new Error("reps");
+  const onChange: unknown = low.props["onChangeText"];
   if (typeof onChange !== "function") throw new Error("change");
   act(() => {
     (onChange as (value: string) => void)("x");
