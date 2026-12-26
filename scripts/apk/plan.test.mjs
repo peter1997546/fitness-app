@@ -64,7 +64,11 @@ function snapshot(overrides) {
     jdk: { system: null, bundled: null },
     sdkRoots: [root()],
     ndkVersion: null,
-    npm: { nodeModulesMtimeMs: null, lockfileMtimeMs: 10 },
+    npm: {
+      nodeModulesMtimeMs: null,
+      lockfileMtimeMs: 10,
+      expoCliPresent: false,
+    },
     ...overrides,
   };
 }
@@ -151,25 +155,51 @@ test("npm ci runs when node_modules is missing or older than the lockfile", () =
     /missing/,
   );
   assert.equal(
-    planNpmCi({ nodeModulesMtimeMs: 4, lockfileMtimeMs: 5 }).run,
+    planNpmCi({
+      nodeModulesMtimeMs: 4,
+      lockfileMtimeMs: 5,
+      expoCliPresent: true,
+    }).run,
     true,
   );
   assert.match(
-    planNpmCi({ nodeModulesMtimeMs: 4, lockfileMtimeMs: 5 }).reason ?? "",
+    planNpmCi({
+      nodeModulesMtimeMs: 4,
+      lockfileMtimeMs: 5,
+      expoCliPresent: true,
+    }).reason ?? "",
     /older than package-lock.json/,
   );
   assert.equal(
-    planNpmCi({ nodeModulesMtimeMs: 5, lockfileMtimeMs: 5 }).run,
+    planNpmCi({
+      nodeModulesMtimeMs: 5,
+      lockfileMtimeMs: 5,
+      expoCliPresent: true,
+    }).run,
     false,
   );
   assert.equal(
-    planNpmCi({ nodeModulesMtimeMs: 9, lockfileMtimeMs: 5 }).run,
+    planNpmCi({
+      nodeModulesMtimeMs: 9,
+      lockfileMtimeMs: 5,
+      expoCliPresent: true,
+    }).run,
     false,
   );
   assert.match(
     planNpmCi({ nodeModulesMtimeMs: 1, lockfileMtimeMs: null }).error ?? "",
     /package-lock.json/,
   );
+});
+
+test("npm ci runs when node_modules is current but expo is missing", () => {
+  const plan = planNpmCi({
+    nodeModulesMtimeMs: 9,
+    lockfileMtimeMs: 5,
+    expoCliPresent: false,
+  });
+  assert.equal(plan.run, true);
+  assert.match(plan.reason ?? "", /expo/);
 });
 
 test("a fast-forward is the only git mutation, and a dirty or diverged tree stops", () => {
@@ -286,7 +316,11 @@ test("a second run with valid tools downloads nothing", () => {
       node: { system: { version: "22.14.0" }, bundled: { version: "22.23.5" } },
       jdk: { system: { major: 17 }, bundled: { major: 17 } },
       ndkVersion: ndk,
-      npm: { nodeModulesMtimeMs: 50, lockfileMtimeMs: 40 },
+      npm: {
+        nodeModulesMtimeMs: 50,
+        lockfileMtimeMs: 40,
+        expoCliPresent: true,
+      },
       sdkRoots: [
         root({
           id: "studio",
