@@ -32,6 +32,7 @@ const pins = loadPins(fs.readFileSync(path.join(here, "pins.json"), "utf8"));
 test("build-apk helpers inspect trees, env, and release outputs", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "apk-build-cov-"));
   try {
+    /** @type {string[]} */
     const missing = [];
     walkAndroid(path.join(root, "no-android"), (file) => missing.push(file));
     assert.deepEqual(missing, []);
@@ -45,6 +46,7 @@ test("build-apk helpers inspect trees, env, and release outputs", () => {
       "ndkVersion '27.1.12297006'\n",
     );
     fs.writeFileSync(path.join(android, "build", "skip.gradle"), "skip\n");
+    /** @type {string[]} */
     const seen = [];
     walkAndroid(android, (file) => seen.push(path.basename(file)));
     assert.deepEqual(seen, ["build.gradle"]);
@@ -70,6 +72,7 @@ test("build-apk helpers inspect trees, env, and release outputs", () => {
     assert.deepEqual(cppFiles(pkg), ["src/long-native-name.cpp"]);
 
     const fixture = nativeFixtures()[0];
+    assert.ok(fixture);
     const packageDir = path.join(root, "node_modules", fixture.packageName);
     fs.mkdirSync(path.join(packageDir, "src"), { recursive: true });
     fs.writeFileSync(

@@ -58,7 +58,7 @@ if (nested.status !== 0) throw new Error(nested.stderr || nested.stdout);
 }
 
 /**
- * @param {{ files: Array<{ path: string, lines: { covered: number, total: number } }> }} report
+ * @param {{ files: Array<{ path: string, lines: { covered: number, total: number }, functions: { covered: number, total: number } }> }} report
  * @param {string} name
  */
 function fileNamed(report, name) {

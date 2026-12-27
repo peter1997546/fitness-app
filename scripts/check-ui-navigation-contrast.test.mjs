@@ -91,7 +91,9 @@ test("the Expo plugin writes navigation bar contrast off in Android styles", asy
 </resources>
 `,
   );
-  const next = plugin({ name: "fitness-app", slug: "fitness-app" });
+  const next = /** @type {import("@expo/config-plugins").ExportedConfig} */ (
+    plugin({ name: "fitness-app", slug: "fitness-app" })
+  );
   assert.equal(typeof next.mods, "object");
   await compileModsAsync(next, { projectRoot, platforms: ["android"] });
   const written = readFileSync(stylesPath, "utf8");

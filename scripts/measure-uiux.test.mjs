@@ -276,6 +276,7 @@ test("color, weight, and sample helpers cover remaining branches", () => {
   requireCjkFont();
   assert.equal(knownTasks().length, 3);
   const measured = measureSample({
+    url: "http://127.0.0.1/home",
     texts: [
       {
         text: "Hi",
@@ -324,7 +325,7 @@ test("color, weight, and sample helpers cover remaining branches", () => {
         borderWidth: 0,
       },
     ],
-    dockButtons: [{ bottomGap: 64 }],
+    dockButtons: [{ name: "儲存", bottomGap: 64 }],
     dockBox: { x: 0, y: 700, width: 390, height: 80 },
     choiceCount: 2,
     emptyCopyVisible: false,
@@ -350,22 +351,48 @@ test("validateReport and compareDimension cover missing and shifted reports", ()
   assert.equal(
     compareDimension(null, {
       id: "textContrast",
+      unit: "ratio",
       status: "pass",
       value: 5,
+      evidence: "fixture",
     }),
     "incomparable",
   );
   assert.equal(
     compareDimension(
-      { id: "textContrast", status: "fail", value: 1 },
-      { id: "textContrast", status: "pass", value: 1 },
+      {
+        id: "textContrast",
+        unit: "ratio",
+        status: "fail",
+        value: 1,
+        evidence: "fixture",
+      },
+      {
+        id: "textContrast",
+        unit: "ratio",
+        status: "pass",
+        value: 1,
+        evidence: "fixture",
+      },
     ),
     "better",
   );
   assert.equal(
     compareDimension(
-      { id: "occlusion", status: "pass", value: null },
-      { id: "occlusion", status: "fail", value: null },
+      {
+        id: "occlusion",
+        unit: "count",
+        status: "pass",
+        value: null,
+        evidence: "fixture",
+      },
+      {
+        id: "occlusion",
+        unit: "count",
+        status: "fail",
+        value: null,
+        evidence: "fixture",
+      },
     ),
     "worse",
   );
