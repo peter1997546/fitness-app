@@ -16,12 +16,13 @@ test("the Android theme does not enforce navigation bar contrast", () => {
   );
   assert.ok(plugins.includes("./plugins/with-navigation-contrast.js"));
 
+  const plugin = require(join(repoRoot, "plugins/with-navigation-contrast.js"));
   const { disableNavigationBarContrast } =
     /** @type {{
      *   disableNavigationBarContrast: (
      *     styles: import("@expo/config-plugins").AndroidConfig.Resources.ResourceXML,
      *   ) => import("@expo/config-plugins").AndroidConfig.Resources.ResourceXML,
-     * }} */ (require(join(repoRoot, "plugins/with-navigation-contrast.js")));
+     * }} */ (plugin);
   /** @type {import("@expo/config-plugins").AndroidConfig.Resources.ResourceXML} */
   const styles = {
     resources: {
@@ -59,4 +60,13 @@ test("the Android theme does not enforce navigation bar contrast", () => {
     )?._,
     "@drawable/rn_edit_text_material",
   );
+});
+
+test("the Expo plugin registers the Android styles mod", () => {
+  const plugin =
+    /** @type {(config: { name: string, slug: string }) => { mods?: unknown }} */ (
+      require(join(repoRoot, "plugins/with-navigation-contrast.js"))
+    );
+  const next = plugin({ name: "fitness-app", slug: "fitness-app" });
+  assert.equal(typeof next.mods, "object");
 });

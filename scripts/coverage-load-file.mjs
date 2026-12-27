@@ -4,7 +4,10 @@ const file = process.env["COVERAGE_LOAD_FILE"];
 if (!file) {
   throw new Error("COVERAGE_LOAD_FILE is missing");
 }
+const target = file;
 
-test("load", async () => {
-  await import(file);
-});
+async function loadTarget() {
+  await import(target);
+}
+
+test("load", loadTarget);

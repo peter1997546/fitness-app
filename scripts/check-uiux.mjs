@@ -94,6 +94,15 @@ function ensureMapOutcome() {
 
 /** @returns {Promise<UiuxReport>} */
 async function measureCurrent() {
+  const fixture = process.env["UIUX_CHECK_REPORT"];
+  if (fixture) {
+    const report = JSON.parse(fs.readFileSync(fixture, "utf8"));
+    const problems = validateReport(report);
+    if (problems.length) {
+      throw new Error(`Incomplete report: ${problems.join("; ")}`);
+    }
+    return /** @type {UiuxReport} */ (report);
+  }
   ensureMapOutcome();
   const out = `/tmp/uiux-check-${process.pid}.json`;
   const report = await measureToFile(out);

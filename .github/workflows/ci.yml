@@ -91,6 +91,9 @@ jobs:
       - name: Check scripts coverage floor
         run: npm run check:scripts-coverage
 
+      - name: Test scripts coverage gates
+        run: npm run test:scripts-coverage
+
       - name: Check unsaved visits stay off disk
         run: npm run verify:training-save
 

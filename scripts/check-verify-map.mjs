@@ -5,10 +5,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const verifyScript = path.join(
-  repoRoot,
-  ".cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs",
-);
+const verifyScript =
+  process.env["FITNESS_VERIFY_SCRIPT"] ||
+  path.join(
+    repoRoot,
+    ".cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs",
+  );
 const featuresDir = path.join(
   repoRoot,
   ".cursor/skills/verify-fitness-app/features",
@@ -545,19 +547,24 @@ function writeOutcome(completed) {
   fs.writeFileSync(outcomePath, `${JSON.stringify(report, null, 2)}\n`);
 }
 
-try {
-  assertFeatureFiles();
-  fs.mkdirSync(evidenceRoot, { recursive: true });
-  let completed = 0;
-  writeOutcome(completed);
-  for (const [index, feature] of FEATURES.entries()) {
-    console.log(`feature ${feature}`);
-    runFeature(feature, index);
-    completed += 1;
+const invoked =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invoked) {
+  try {
+    assertFeatureFiles();
+    fs.mkdirSync(evidenceRoot, { recursive: true });
+    let completed = 0;
     writeOutcome(completed);
+    for (const [index, feature] of FEATURES.entries()) {
+      console.log(`feature ${feature}`);
+      runFeature(feature, index);
+      completed += 1;
+      writeOutcome(completed);
+    }
+    console.log(`verify map passed ${FEATURES.length} features`);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
   }
-  console.log(`verify map passed ${FEATURES.length} features`);
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
 }
