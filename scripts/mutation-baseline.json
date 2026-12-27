@@ -1,8 +1,8 @@
 {
-  "killed": 853,
-  "survived": 42,
+  "killed": 856,
+  "survived": 39,
   "total": 895,
-  "score": 95.3072625698324,
+  "score": 95.64245810055866,
   "planned": 895,
   "runner": "519cf9689bda5ece212994b16be307d3c72965a3d2a92f8785c554e289651c76",
   "files": {
@@ -85,7 +85,7 @@
     },
     "src/domain/entry.ts": {
       "source": "03a6760c7660330835c44199eba3ae40511049a6a26e2d436782b7dfd316becc",
-      "related": "85c322e74fd241d0b8f15aa3d7c309288d5347512a8ccb58f23a8dc7927b6702",
+      "related": "e954e33c78f61d65a546290224fecf958bb3721fbb1f606e3a0e65e05280c1d8",
       "killed": 4,
       "survived": 0,
       "mutants": 4
@@ -99,35 +99,35 @@
     },
     "src/domain/gym.ts": {
       "source": "4836bd05e9a4df1f4f5a7e8477bf6e211d61f567efa6055b5f3cd5d79205f95f",
-      "related": "4492222384c8fa2b7bedbf619b87c082dd3f6864eec7f07160eda6a573f1f1ca",
+      "related": "658e29c4a8e26fd2ed987571d124b5159751be5efff53954419b616636607168",
       "killed": 51,
       "survived": 1,
       "mutants": 52
     },
     "src/domain/placed-week.ts": {
       "source": "4652b34bd8b35a43317cda68fd1f27085846d026d1c05bf177e48ddc53dcc0af",
-      "related": "0641c78e037699cf015703b96cdb9518735171032f2c1dbc01decaf649645b02",
+      "related": "79b9a4eab505cca372a8b08c2c05831168379d7d2eb742d96ca3447f99b1c3a0",
       "killed": 3,
       "survived": 0,
       "mutants": 3
     },
     "src/domain/placement.ts": {
       "source": "4fedf03c7b25aca280eb8e83ecb5e2208aab2351b9c1549e6a0f228f25acb26b",
-      "related": "9fd53b755a8f1b35ef1f54b72c4d90c6b90df2650919ce5f07ec2917dfa6802a",
-      "killed": 36,
-      "survived": 4,
+      "related": "2e26107ab69e4d1cf7028b1fa288f98f42bd579d11e1681815c83fdb7b861eec",
+      "killed": 37,
+      "survived": 3,
       "mutants": 40
     },
     "src/domain/present.ts": {
       "source": "49f72db01a06c7a93c0d5b6aa3fe01f6f4b32db44492746c88ce9936fa0de27b",
-      "related": "aabb60f5adf61912fe0e257aa5fe3519dee997ee95cb9d8f0194538899ba50f1",
+      "related": "97e796b6b7e0ec9f6e99df4edf0f3fa8b7f732b71d9d7e5014b59c55a6af1072",
       "killed": 3,
       "survived": 0,
       "mutants": 3
     },
     "src/domain/program.ts": {
       "source": "6dbff85384f5a4bcc0455ba5fb60237e6c5c72dc9d970dd1a2cd0955edd77f87",
-      "related": "9ced19ecee79879dc6cbfb63ec5fc3c18e2d3e524d263698dd178abfd7331873",
+      "related": "3f861382295eb8b1f1f1f14975fc0ee0d2f5198e1f93b4112facaaf51d3c7ec2",
       "killed": 65,
       "survived": 1,
       "mutants": 66
@@ -141,9 +141,9 @@
     },
     "src/domain/session.ts": {
       "source": "da794fd35705a0320bd44c536a8e511309b969fb1df893beda8a0c1cbd6f2245",
-      "related": "4492222384c8fa2b7bedbf619b87c082dd3f6864eec7f07160eda6a573f1f1ca",
-      "killed": 170,
-      "survived": 4,
+      "related": "658e29c4a8e26fd2ed987571d124b5159751be5efff53954419b616636607168",
+      "killed": 171,
+      "survived": 3,
       "mutants": 174
     },
     "src/domain/sheet.ts": {
@@ -155,9 +155,9 @@
     },
     "src/domain/snapshot.ts": {
       "source": "a43a8756e2ed3ffdfe3ab36e4ffe909ff33cb34c5f65aa66dbb128eebb5d3581",
-      "related": "392ca695f0165640ee2dd926065483fa2be5ef14d4ec46b635b0d3846596b11f",
-      "killed": 151,
-      "survived": 12,
+      "related": "9ec55889594a1438cd372197809b1279468aff0b42fe149de4c622fd5aa23653",
+      "killed": 152,
+      "survived": 11,
       "mutants": 163
     },
     "src/state/training.tsx": {

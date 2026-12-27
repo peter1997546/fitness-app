@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { programSource } from "../data/program";
 import { addGym, setMembership } from "./gym";
-import { emptyBoard } from "./placement";
+import { addCategory, emptyBoard, shiftCategory } from "./placement";
 import { placedWeek } from "./placed-week";
 import { loadProgram, type CategoryId, type DayCount } from "./program";
 import {
   addMovement,
   adoptPlan,
   chooseMovement,
+  editSet,
   initialState,
   loadPlan,
   openVisit,
@@ -362,6 +363,65 @@ void test("snapshot parse drops a photo id that is not a photo id", () => {
   if (!Array.isArray(movements) || !movements[0]) throw new Error("movement");
   (movements[0] as { photoIds: unknown[] }).photoIds = ["nope"];
   assert.deepEqual(parseSnapshot(raw, program).movements[0]?.photoIds, []);
+});
+
+void test("manual board edits ignore a day index that is not an integer", () => {
+  let board = emptyBoard(program, 3);
+  board = addCategory(program, board, {
+    dayIndex: 0,
+    categoryId: categoryNamed("lat_vertical"),
+  });
+  const dayIndex = "0" as unknown as number;
+  assert.equal(
+    shiftCategory(board, {
+      dayIndex,
+      blockId: board.days[0]?.blocks[0]?.id ?? ("block_1" as never),
+      direction: 1,
+    }),
+    board,
+  );
+  assert.equal(
+    addCategory(program, board, {
+      dayIndex,
+      categoryId: categoryNamed("chest_horizontal"),
+    }),
+    board,
+  );
+});
+
+void test("editSet ignores a row index that is not an integer", () => {
+  const seeded = gymPull();
+  const day = seeded.state.plan?.week.days[0];
+  const block = day?.blocks[0];
+  if (!day || !block) throw new Error("plan");
+  const opened = mustOpen(seeded.state, day.id);
+  const chosen = chooseMovement(program, opened.state, {
+    visitId: opened.visitId,
+    blockId: block.id,
+    movementId: seeded.pull.id,
+  });
+  assert.equal(
+    editSet(chosen, {
+      visitId: opened.visitId,
+      blockId: block.id,
+      index: "0" as unknown as number,
+      weight: "9",
+      reps: "9",
+    }),
+    chosen,
+  );
+});
+
+void test("snapshot parse drops a plan whose day id is not a string", () => {
+  const planned = adoptPlan(initialState(program), planFor(4));
+  const raw = jsonOf(planned);
+  const plan = raw["plan"] as {
+    week: { days: Array<Record<string, unknown>> };
+  };
+  const day = plan.week.days[0];
+  if (!day) throw new Error("day");
+  day["id"] = { toString: () => "upper_a" };
+  assert.equal(parseSnapshot(raw, program).plan, null);
 });
 
 void test("loadPlan can return to the earlier saved week", () => {
