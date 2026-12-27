@@ -11,6 +11,18 @@ test("repo src has no raw ui literals", () => {
   assert.deepEqual(lintUiTokens(repoRoot), []);
 });
 
+test("a tree without src reports no token problems", () => {
+  assert.deepEqual(lintUiTokens(join(here, "fixtures")), []);
+});
+
+test("token lint skips tokens.ts and reports rgb, rgba, and nested files", () => {
+  const errors = lintUiTokens(join(here, "fixtures", "ui-tokens-extra"));
+  const text = errors.join("\n");
+  assert.match(text, /rgb\(/);
+  assert.match(text, /rgba\(/);
+  assert.equal(text.includes("tokens.ts"), false);
+});
+
 test("a screen with raw hex, font size, and padding fails", () => {
   const errors = lintUiTokens(join(here, "fixtures", "ui-bad"));
   const text = errors.join("\n");

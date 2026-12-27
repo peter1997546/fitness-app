@@ -26,6 +26,18 @@ test("only Screen and the root layout import safe area, and the frame omits the 
   assert.deepEqual(lintBottomClearance(screenSource, paddingSource), []);
 });
 
+test("lintScreenFrame reports a missing padding, edges, and FRAME_EDGES", () => {
+  assert.deepEqual(lintScreenFrame("export function Screen() {}"), [
+    "src/ui/screen.tsx: screenPadding is not applied",
+    "src/ui/screen.tsx: SafeAreaView does not use FRAME_EDGES",
+    "src/ui/screen.tsx: FRAME_EDGES is missing",
+  ]);
+});
+
+test("a tree without src reports no safe-area problems", () => {
+  assert.deepEqual(lintSafeAreaImports(join(here, "fixtures")), []);
+});
+
 test("a feature file that imports safe area fails the screen check", () => {
   const problems = lintSafeAreaImports(
     join(here, "fixtures", "ui-safe-area-bad"),

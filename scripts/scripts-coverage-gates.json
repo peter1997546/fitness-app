@@ -1,6 +1,6 @@
 {
-  "lines": 80,
-  "branches": 78,
-  "functions": 83,
-  "source": "c8 --all line, branch, and function coverage from npm test over scripts and plugins. Unloaded files count as uncovered. Nested c8 runs use a separate V8 directory so spawned children stay visible. Percents are 100 * covered / total from coverage-summary.json totals. After entry tests, the tree measured 7980/9929 lines (80.37), 1345/1722 branches (78.11), and 508/610 functions (83.28). Floors sit at the integer below those measurements. Product floors stay in check:unit-coverage."
+  "lines": 92,
+  "branches": 82,
+  "functions": 96,
+  "source": "c8 --all line, branch, and function coverage from npm test over scripts and plugins. Unloaded files count as uncovered. Nested c8 runs use a separate V8 directory so spawned children stay visible. Percents are 100 * covered / total after dropping tsx remap artifacts. After the remap fix, the tree measured 9265/10051 lines (92.18), 1643/1989 branches (82.60), and 512/528 functions (96.97). Floors sit at the integer below those measurements. Product floors stay in check:unit-coverage."
 }

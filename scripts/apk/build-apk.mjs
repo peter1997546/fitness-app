@@ -42,7 +42,7 @@ const repoRoot = path.resolve(here, "..", "..");
  * @param {string} message
  * @returns {never}
  */
-function fail(message) {
+export function fail(message) {
   console.error(message);
   process.exit(1);
 }
@@ -52,7 +52,7 @@ function fail(message) {
  * @param {string[]} args
  * @param {SpawnSyncOptions} options
  */
-function run(command, args, options) {
+export function run(command, args, options) {
   const batch = process.platform === "win32" && /\.(bat|cmd)$/i.test(command);
   const launch = batch
     ? windowsCmdLaunch(windowsBatchCommand(command, args))
@@ -74,7 +74,7 @@ function run(command, args, options) {
  * @param {string | null | undefined} sdkRoot
  * @returns {NodeJS.ProcessEnv}
  */
-function toolEnv(jdkHome, sdkRoot) {
+export function toolEnv(jdkHome, sdkRoot) {
   const nodeDir = path.dirname(process.execPath);
   const parts = [nodeDir];
   if (jdkHome) parts.push(path.join(jdkHome, "bin"));
@@ -123,7 +123,7 @@ export function restoreFiles(snapshots) {
  * @param {string} dir
  * @param {(file: string) => void} visit
  */
-function walkAndroid(dir, visit) {
+export function walkAndroid(dir, visit) {
   if (!fs.existsSync(dir)) return;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === "build" || entry.name === ".gradle") continue;
@@ -202,7 +202,7 @@ export function syncBuildTree(checkout, buildRoot) {
  * @param {string} checkout
  * @returns {"missing" | "ours" | "other"}
  */
-function inspectBuildRoot(dir, checkout) {
+export function inspectBuildRoot(dir, checkout) {
   if (!fs.existsSync(dir)) return "missing";
   const marker = path.join(dir, BUILD_MARKER);
   if (!fs.existsSync(marker)) return "other";
@@ -217,7 +217,7 @@ function inspectBuildRoot(dir, checkout) {
  * @param {string} packageDir
  * @returns {string[]}
  */
-function cppFiles(packageDir) {
+export function cppFiles(packageDir) {
   /** @type {string[]} */
   const found = [];
   const skipped = new Set([
@@ -252,7 +252,7 @@ function cppFiles(packageDir) {
  * @param {string} buildRoot
  * @returns {NativeFixture[]}
  */
-function diskNativeFixtures(buildRoot) {
+export function diskNativeFixtures(buildRoot) {
   /** @type {Record<string, string[]>} */
   const filesByPackage = {};
   for (const fixture of nativeFixtures()) {
@@ -270,7 +270,7 @@ function diskNativeFixtures(buildRoot) {
 /**
  * @param {string} root
  */
-function readDeclaredNdk(root) {
+export function readDeclaredNdk(root) {
   /** @type {{ text: string }[]} */
   const androidFiles = [];
   walkAndroid(path.join(root, "android"), (file) => {
@@ -302,7 +302,7 @@ function readDeclaredNdk(root) {
  * @param {number} objectPathMax
  * @returns {string}
  */
-function chooseBuildRoot(checkout, abi, objectPathMax) {
+export function chooseBuildRoot(checkout, abi, objectPathMax) {
   if (process.platform !== "win32") return checkout;
   const fitting = fittingNativeRoots({ checkout, abi, objectPathMax });
   if (fitting.length === 0) {
@@ -335,7 +335,7 @@ function chooseBuildRoot(checkout, abi, objectPathMax) {
 /**
  * @param {Pins} pins
  */
-function requireBuildInputs(pins) {
+export function requireBuildInputs(pins) {
   if (!nodeMeetsMinimum(process.versions.node, pins.nodeMajorMin)) {
     fail(`Node ${process.versions.node} is below ${pins.nodeMajorMin}.`);
   }
@@ -362,7 +362,7 @@ export function npmSnapshot(buildRoot) {
  * @param {NodeJS.ProcessEnv} env
  * @param {{ npm: { run: boolean, reason: string | null } }} plan
  */
-function runNpmCi(buildRoot, env, plan) {
+export function runNpmCi(buildRoot, env, plan) {
   if (!plan.npm.run) {
     console.log("Skipping npm ci. node_modules is current.");
     return;
@@ -380,7 +380,7 @@ function runNpmCi(buildRoot, env, plan) {
  * @param {string} abi
  * @param {Pins} pins
  */
-function requireNativeFit(buildRoot, abi, pins) {
+export function requireNativeFit(buildRoot, abi, pins) {
   const diskReport = nativeBuildReport(
     buildRoot,
     abi,
@@ -398,7 +398,7 @@ function requireNativeFit(buildRoot, abi, pins) {
  * @param {string} buildRoot
  * @param {NodeJS.ProcessEnv} env
  */
-function prebuildAndroid(buildRoot, env) {
+export function prebuildAndroid(buildRoot, env) {
   const expoCli = path.join(buildRoot, "node_modules", "expo", "bin", "cli");
   if (!fs.existsSync(expoCli)) {
     fail("expo is not installed. npm ci did not create node_modules/expo.");
@@ -423,7 +423,7 @@ function prebuildAndroid(buildRoot, env) {
  * @param {string} buildRoot
  * @returns {string}
  */
-function gradleBinary(buildRoot) {
+export function gradleBinary(buildRoot) {
   return path.join(
     buildRoot,
     "android",
@@ -436,7 +436,7 @@ function gradleBinary(buildRoot) {
  * @param {string} checkout
  * @param {Pins} pins
  */
-function copyReleaseApk(buildRoot, checkout, pins) {
+export function copyReleaseApk(buildRoot, checkout, pins) {
   const releaseDir = path.join(
     buildRoot,
     "android",
@@ -455,7 +455,7 @@ function copyReleaseApk(buildRoot, checkout, pins) {
   console.log(`Wrote ${dest}.`);
 }
 
-async function main() {
+export async function main() {
   const pins = loadPins(fs.readFileSync(path.join(here, "pins.json"), "utf8"));
   const abiPlan = requireBuildInputs(pins);
   const checkout = repoRoot;

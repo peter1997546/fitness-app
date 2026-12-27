@@ -85,6 +85,18 @@ test("check-scripts-coverage fails when fixture coverage sits under the floor", 
   assert.match(`${result.stdout}${result.stderr}`, /coverage .* is below/);
 });
 
+test("check-scripts-coverage rejects a non-array SCRIPTS_COVERAGE_ARGS value", () => {
+  const result = run({
+    SCRIPTS_COVERAGE_CWD: repoRoot,
+    SCRIPTS_COVERAGE_ARGS: JSON.stringify({ bad: true }),
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(
+    `${result.stdout}${result.stderr}`,
+    /SCRIPTS_COVERAGE_ARGS must be a JSON string array/,
+  );
+});
+
 test("check-scripts-coverage fails when the measured command exits non-zero", () => {
   const dir = mkdtempSync(join(tmpdir(), "scripts-coverage-cmd-"));
   writeFixture(dir);
