@@ -40,6 +40,43 @@ test("operator mutants skip strings and comments", () => {
   assert.equal(applyMutant(source, first).includes("left !== right"), true);
 });
 
+test("relational, arithmetic, and condition mutants skip types and jsx", () => {
+  const source = [
+    "const rel = left < right && right >= 0;",
+    "const math = count + 1 - step * 2 / 2 % 2;",
+    "const flip = -count;",
+    "if (!ready) run();",
+    "const pick = flag ? 1 : 0;",
+    "const names: Array<string> = [];",
+    "const view = <Text>+</Text>;",
+    'const hidden = "left < right + 1";',
+    "// left > right",
+  ].join("\n");
+  const mutants = mutantsFor(source, "file.tsx");
+  assert.deepEqual(
+    mutants.map((mutant) => `${mutant.from}->${mutant.to}`),
+    [
+      "<-><=",
+      "&&->||",
+      ">=->>",
+      "+->-",
+      "-->+",
+      "*->/",
+      "/->*",
+      "%->*",
+      "-->+",
+      "!->",
+      "!ready->ready",
+      "flag->!(flag)",
+    ],
+  );
+  const typed = mutantsFor(
+    "export function id<T>(value: T): T { return value; }\n",
+    "file.ts",
+  );
+  assert.deepEqual(typed, []);
+});
+
 test("a mutation score below the floor fails", () => {
   const failures = evaluateGates({
     report: { killed: 8, total: 10 },

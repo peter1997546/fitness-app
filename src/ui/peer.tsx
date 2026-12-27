@@ -2,9 +2,16 @@ import { Children, type ReactNode } from "react";
 import { View } from "react-native";
 import { layout, space } from "./tokens";
 
-export function PeerRow({ children }: { children?: ReactNode }) {
+export function PeerRow({
+  children,
+  testID,
+}: {
+  children?: ReactNode;
+  testID?: string;
+}) {
   return (
     <View
+      testID={testID}
       style={{
         flexDirection: "row",
         flexWrap: "wrap",

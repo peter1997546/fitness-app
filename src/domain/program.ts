@@ -133,7 +133,7 @@ export function nextCountedId<T extends string>(
     const digits = match?.[1];
     if (!digits) continue;
     const value = Number(digits);
-    if (value > max) max = value;
+    max = Math.max(max, value);
   }
   const next = `${prefix}_${String(max + 1)}`;
   if (!guard(next)) throw new Error(prefix);
@@ -237,13 +237,18 @@ function parseLabel(value: unknown, label: string): string {
 
 function parseRange(value: unknown, label: string): Range {
   if (!isUnknownList(value) || value.length !== 2) bad(label);
-  const lo = value[0];
-  const hi = value[1];
-  if (typeof lo !== "number" || typeof hi !== "number") bad(label);
-  if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 0 || hi < lo)
-    bad(label);
+  const lo = integerField(value[0], label);
+  const hi = integerField(value[1], label);
+  if (lo < 0) bad(label);
+  if (hi < lo) bad(label);
   const range: Range = [lo, hi];
   return range;
+}
+
+function integerField(value: unknown, label: string): number {
+  if (typeof value !== "number") bad(label);
+  if (!Number.isInteger(value)) bad(label);
+  return value;
 }
 
 function parsePositiveInt(value: unknown, label: string): number {

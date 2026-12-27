@@ -20,6 +20,7 @@ import { Stack } from "./stack";
 import { Surface } from "./surface";
 import { Text } from "./text";
 import { ThemeProvider, useTheme } from "./theme";
+import { lightTheme, opacity, space } from "./tokens";
 
 void test("text, stack, surface, field, and choice render and take input", async () => {
   await resetUnitEnv();
@@ -93,6 +94,33 @@ void test("text, stack, surface, field, and choice render and take input", async
   assert.equal(pressed, 3);
   assert.equal(chosen, 1);
   assert.equal(typed, "深蹲");
+  const choice = byTestId(tree, "choice");
+  const choiceStyle = styleOf(choice.props["style"]);
+  assert.equal(choice.props["aria-selected"], true);
+  assert.equal(choiceStyle.backgroundColor, lightTheme.color.accent);
+  assert.equal(choiceStyle.borderWidth, space.none);
+  const choiceText = choice.findByType("Text").props["style"] as {
+    color?: string;
+  };
+  assert.equal(choiceText.color, lightTheme.color.onAccent);
+  assert.equal(choiceStyle.opacity, opacity.rest);
+  const pressCard = byTestId(tree, "press-card");
+  assert.equal(styleOf(pressCard.props["style"]).borderWidth, 1);
+  assert.equal(styleOf(pressCard.props["style"]).flex, 1);
+  assert.equal(styleOf(pressCard.props["style"]).opacity, opacity.rest);
+  const plain = byTestId(tree, "card");
+  assert.equal(
+    (plain.props["style"] as { borderWidth?: number }).borderWidth,
+    0,
+  );
+  assert.equal(
+    styleOf(byTestId(tree, "primary").props["style"]).opacity,
+    opacity.rest,
+  );
+  assert.equal(
+    styleOf(byTestId(tree, "border").props["style"]).opacity,
+    opacity.rest,
+  );
   globalThis.__platformOS = "android";
   const android = renderUi(
     createElement(Field, {
@@ -194,6 +222,25 @@ void test("peer layout, photo frame, and screen chrome cover dock, back, and key
   assert.equal(rowStack.flexDirection, "row");
   assert.equal(rowStack.alignItems, "stretch");
   assert.equal(centerStack.alignItems, "center");
+  assert.equal(
+    (byTestId(tree, "row-stack").props["style"] as { flex?: number }).flex,
+    1,
+  );
+  const even = renderUi(
+    createElement(FillBoard, { key: "even" }, [
+      createElement(Text, { key: "1", role: "body", children: "一" }),
+      createElement(Text, { key: "2", role: "body", children: "二" }),
+    ]),
+  );
+  const evenBoard = even.root.findAllByType("View").find((node) => {
+    const style = node.props["style"] as { flex?: number; gap?: number };
+    return style.flex === 1 && style.gap === 8;
+  });
+  if (!evenBoard) throw new Error("even");
+  assert.equal(
+    evenBoard.children.filter((child) => typeof child !== "string").length,
+    1,
+  );
   const board = tree.root.findAllByType("View").find((node) => {
     const style = node.props["style"] as { flex?: number; gap?: number };
     return style.flex === 1 && style.gap === 8;
@@ -268,6 +315,16 @@ void test("photo frame keeps the default ratio when size lookup fails or is inva
   );
   assert.equal(photoRatio(invalid), 1);
 });
+
+function styleOf(style: unknown): {
+  backgroundColor?: string;
+  borderWidth?: number;
+  opacity?: number;
+  flex?: number;
+} {
+  if (!style || typeof style !== "object") throw new Error("style");
+  return style;
+}
 
 function photoRatio(tree: ReturnType<typeof renderUi>): number {
   const image = tree.root.findByType("Image");

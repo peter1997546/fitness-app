@@ -57,7 +57,7 @@ function readNamed(reader: ByteReader, name: string): Uint8Array | null {
 }
 
 function locateDirectory(reader: ByteReader): Directory | null {
-  if (reader.size < 22) return null;
+  if (!readAt(reader, reader.size, 0)) return null;
   const scan = Math.min(reader.size, SCAN);
   const tailOffset = reader.size - scan;
   const tail = readAt(reader, tailOffset, scan);
@@ -121,7 +121,6 @@ function directoryFromEocd(
 }
 
 function readZip64(reader: ByteReader, eocdOffset: number): Directory | null {
-  if (eocdOffset < 20) return null;
   const locator = readAt(reader, eocdOffset - 20, 20);
   if (!locator || u32(locator, 0) !== ZIP64_LOCATOR_SIG) return null;
   const eocd64Offset = u64(locator, 8);
@@ -152,25 +151,21 @@ function readCentralHeader(
 ): CentralHeader | null {
   if (u32(central, cursor) !== CENTRAL_SIG) return null;
   const flags = u16(central, cursor + 8);
+  if (flags === null) return null;
   const method = u16(central, cursor + 10);
+  if (method === null) return null;
   const compressedSize = u32(central, cursor + 20);
+  if (compressedSize === null) return null;
   const uncompressedSize = u32(central, cursor + 24);
+  if (uncompressedSize === null) return null;
   const nameLength = u16(central, cursor + 28);
+  if (nameLength === null) return null;
   const extraLength = u16(central, cursor + 30);
+  if (extraLength === null) return null;
   const commentLength = u16(central, cursor + 32);
+  if (commentLength === null) return null;
   const localOffset = u32(central, cursor + 42);
-  if (
-    flags === null ||
-    method === null ||
-    compressedSize === null ||
-    uncompressedSize === null ||
-    nameLength === null ||
-    extraLength === null ||
-    commentLength === null ||
-    localOffset === null
-  ) {
-    return null;
-  }
+  if (localOffset === null) return null;
   return {
     flags,
     method,
@@ -233,7 +228,7 @@ function findEntry(
   if (!central) return null;
   let cursor = 0;
   let seen = 0;
-  while (seen < directory.count && cursor + 4 <= central.length) {
+  while (seen < directory.count) {
     const raw = readCentralHeader(central, cursor);
     if (!raw) return null;
     const nameStart = cursor + 46;
@@ -258,7 +253,7 @@ function takeZip64Value(
   needed: boolean,
 ): { value?: number; point: number } | null {
   if (!needed) return { point };
-  const value = u64(extra, point);
+  const value = u64(extra.subarray(point, point + 8), 0);
   if (value === null) return null;
   return { value, point: point + 8 };
 }
@@ -296,7 +291,8 @@ function zip64Sizes(
   need: { uncompressed: boolean; compressed: boolean; offset: boolean },
 ): { uncompressed?: number; compressed?: number; offset?: number } | null {
   let cursor = 0;
-  while (cursor + 4 <= extra.length) {
+  while (cursor !== extra.length) {
+    if (extra.subarray(cursor, cursor + 4).length !== 4) return null;
     const id = present(u16(extra, cursor), "zip");
     const size = present(u16(extra, cursor + 2), "zip");
     const start = cursor + 4;
@@ -339,20 +335,17 @@ function readAt(
   offset: number,
   length: number,
 ): Uint8Array | null {
-  if (
-    offset < 0 ||
-    length < 0 ||
-    offset > reader.size ||
-    length > reader.size - offset
-  )
-    return null;
+  if (Math.min(offset, length) < 0) return null;
+  if (offset > reader.size) return null;
+  if (length > reader.size - offset) return null;
   const bytes = reader.read(offset, length);
   if (bytes.length !== length) return null;
   return bytes;
 }
 
 function u16(bytes: Uint8Array, offset: number): number | null {
-  if (offset < 0 || offset + 2 > bytes.length) return null;
+  if (offset < 0 || bytes.subarray(offset, offset + 2).length !== 2)
+    return null;
   return new DataView(
     bytes.buffer,
     bytes.byteOffset,
@@ -361,7 +354,8 @@ function u16(bytes: Uint8Array, offset: number): number | null {
 }
 
 function u32(bytes: Uint8Array, offset: number): number | null {
-  if (offset < 0 || offset + 4 > bytes.length) return null;
+  if (offset < 0 || bytes.subarray(offset, offset + 4).length !== 4)
+    return null;
   return new DataView(
     bytes.buffer,
     bytes.byteOffset,
@@ -370,7 +364,8 @@ function u32(bytes: Uint8Array, offset: number): number | null {
 }
 
 function u64(bytes: Uint8Array, offset: number): number | null {
-  if (offset < 0 || offset + 8 > bytes.length) return null;
+  if (offset < 0 || bytes.subarray(offset, offset + 8).length !== 8)
+    return null;
   const value = new DataView(
     bytes.buffer,
     bytes.byteOffset,

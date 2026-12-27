@@ -476,6 +476,7 @@ void test("import stages a backup photo that includes bytes", async () => {
   assert.equal(textOf(tree).includes("讀入 1 個動作"), true);
   assert.equal(textOf(tree).includes("照片沒讀入"), false);
   assert.deepEqual(readFile("file://document/photos/photo_1.jpg"), photo);
+  assert.equal(readFile("file://cache/rp-import-photo_1.jpg"), null);
 });
 
 void test("import reports a skipped exercise and a skipped gym name", async () => {

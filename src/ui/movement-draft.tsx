@@ -211,7 +211,7 @@ export function MovementDraft({
       <BorderButton label="加入照片" onPress={() => void pickPhoto()} />
       {photoError ? <Text role="body">無法加入照片</Text> : null}
       {photos.length > 0 ? (
-        <PeerRow>
+        <PeerRow testID="draft-photo-list">
           {photos.map((photo) => (
             <PeerCell key={photo.key}>
               <Surface>

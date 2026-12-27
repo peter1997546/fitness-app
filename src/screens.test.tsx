@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { crc32 } from "node:zlib";
-import { putFile } from "../scripts/unit/mocks/expo-file-system.mjs";
+import { putFile, readFile } from "../scripts/unit/mocks/expo-file-system.mjs";
 import { routerCalls } from "../scripts/unit/mocks/expo-router.mjs";
 import {
   byTestId,
@@ -77,6 +77,16 @@ void test("home with a plan starts a day and shows the current gym", async () =>
   await seedState(withGymMovement());
   const tree = await renderApp(createElement(Home));
   assert.equal(textOf(tree).includes("這次在 北館"), true);
+  const homeDays = withGymMovement().plan?.week.days ?? [];
+  for (const [index, item] of homeDays.entries()) {
+    assert.equal(textOf(tree).includes(`第${String(index + 1)}天`), true);
+    assert.equal(textOf(tree).includes(item.label), true);
+  }
+  assert.equal(textOf(tree).includes("第0天"), false);
+  assert.equal(
+    textOf(tree).includes(`第${String(homeDays.length + 1)}天`),
+    false,
+  );
   const day = withGymMovement().plan?.week.days[0];
   if (!day) throw new Error("day");
   press(tree, `day-link-${day.id}`);
@@ -106,6 +116,8 @@ void test("day screen shows blocks and a missing day", async () => {
   globalThis.__routeParams = { dayId: day.id };
   const tree = await renderApp(createElement(DayScreen));
   assert.equal(textOf(tree).includes(day.label), true);
+  assert.equal(textOf(tree).includes("第1天"), true);
+  assert.equal(textOf(tree).includes("第1個"), true);
   const block = day.blocks[0];
   if (!block) throw new Error("block");
   press(tree, `category-${block.categoryId}`);
@@ -168,17 +180,71 @@ void test("gym detail renames, ranks, and deletes", async () => {
   assert.equal(textOf(tree).includes("南館"), true);
   pressLabel(tree, "背闊");
   pressLabel(tree, "垂直拉");
-  const first = state.movements.find((item) => item.name === "高位下拉");
-  const second = state.movements.find((item) => item.name === "窄握下拉");
+  const first = state.movements.find(
+    (item) => item.name === "高位下拉" && item.gymIds.length > 0,
+  );
+  const second = state.movements.find(
+    (item) => item.name === "窄握下拉" && item.gymIds.length > 0,
+  );
   if (!first || !second) throw new Error("ranked");
   const beforeFirst =
     textOf(tree).indexOf(first.name) < textOf(tree).indexOf(second.name);
+  assert.equal(
+    tree.root.findAllByProps({ accessibilityLabel: "已在這間" }).length,
+    2,
+  );
+  assert.equal(
+    tree.root.findAllByProps({ accessibilityLabel: "在這間" }).length,
+    5,
+  );
+  assert.equal(textOf(tree).split("上移").length - 1, 1);
+  assert.equal(textOf(tree).split("下移").length - 1, 1);
+  const lead = beforeFirst ? first : second;
+  const trail = beforeFirst ? second : first;
+  assert.equal(
+    tree.root.findAllByProps({ testID: `rank-up-${lead.id}` }).length,
+    0,
+  );
+  assert.equal(
+    tree.root.findAllByProps({ testID: `rank-down-${lead.id}` }).length,
+    1,
+  );
+  assert.equal(
+    tree.root.findAllByProps({ testID: `rank-up-${trail.id}` }).length,
+    1,
+  );
+  assert.equal(
+    tree.root.findAllByProps({ testID: `rank-down-${trail.id}` }).length,
+    0,
+  );
   pressLabel(tree, "下移");
   const afterDownFirst =
     textOf(tree).indexOf(first.name) < textOf(tree).indexOf(second.name);
   assert.equal(afterDownFirst, !beforeFirst);
-  pressLabel(tree, "返回");
+  assert.equal(
+    tree.root.findAllByProps({ accessibilityLabel: "已在這間" }).length,
+    2,
+  );
+  pressLabel(tree, "已在這間");
   await flushUpdates();
+  assert.equal(
+    tree.root.findAllByProps({ accessibilityLabel: "在這間" }).length,
+    6,
+  );
+  assert.equal(
+    tree.root.findAllByProps({ accessibilityLabel: "已在這間" }).length,
+    1,
+  );
+  press(tree, "screen-back");
+  await flushUpdates();
+  press(tree, "screen-back");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("垂直拉"), false);
+  assert.equal(textOf(tree).includes("背闊"), true);
+  pressLabel(tree, "刪除");
+  pressLabel(tree, "刪除");
+  await flushUpdates();
+  assert.deepEqual(routerCalls().at(-1), ["back"]);
   await resetUnitEnv();
   await seedState(state);
   globalThis.__routeParams = { gymId: "gym_9" };
@@ -195,24 +261,42 @@ void test("movement library walks regions and blocks a logged remove", async () 
   assert.equal(textOf(tree).includes("高位下拉"), true);
   pressInside(tree, "第1組 40 kg", "移除");
   assert.equal(textOf(tree).includes("已有紀錄，不能移除"), true);
-  pressLabel(tree, "加入動作");
-  assert.equal(textOf(tree).includes("加入動作"), true);
-  press(tree, "screen-back");
-  assert.equal(textOf(tree).includes("垂直拉"), true);
-  press(tree, "screen-back");
-  assert.equal(textOf(tree).includes("背闊"), true);
-  press(tree, "screen-back");
-  assert.equal(textOf(tree).includes("動作庫"), true);
 });
 
-void test("movement detail edits gyms and photos", async () => {
+void test("movement library add action returns through the region walk", async () => {
   await resetUnitEnv();
-  const state = withGymMovement();
-  await seedState(state);
+  await seedState(withLoggedSet());
+  const tree = await renderApp(createElement(Movements));
+  pressLabel(tree, "背闊");
+  pressLabel(tree, "垂直拉");
+  pressLabel(tree, "加入動作");
+  assert.equal(textOf(tree).includes("加入動作"), true);
+  backTo(tree, "垂直拉");
+  backTo(tree, "背闊");
+  backTo(tree, "動作庫");
+});
+
+function backTo(
+  tree: Awaited<ReturnType<typeof renderApp>>,
+  label: string,
+): void {
+  press(tree, "screen-back");
+  assert.equal(textOf(tree).includes(label), true);
+}
+
+function gymLat(state: ReturnType<typeof withGymMovement>) {
   const movement = state.movements.find(
     (item) => item.name === "高位下拉" && item.gymIds.length > 0,
   );
   if (!movement) throw new Error("movement");
+  return movement;
+}
+
+void test("movement detail removes the gym membership", async () => {
+  await resetUnitEnv();
+  const state = withGymMovement();
+  await seedState(state);
+  const movement = gymLat(state);
   globalThis.__routeParams = { movementId: movement.id };
   const tree = await renderApp(createElement(MovementScreen));
   const gym = state.gyms[0];
@@ -224,20 +308,73 @@ void test("movement detail edits gyms and photos", async () => {
     left.movements.find((item) => item.id === movement.id)?.gymIds,
     [],
   );
+});
+
+void test("movement detail adds, reorders, and deletes photos", async () => {
+  await resetUnitEnv();
+  const state = withGymMovement();
+  await seedState(state);
+  const movement = gymLat(state);
+  globalThis.__routeParams = { movementId: movement.id };
+  const tree = await renderApp(createElement(MovementScreen));
   putFile("file://cache/detail.jpg", new Uint8Array([1, 2, 3]));
   globalThis.__imagePicker = () => ({
     canceled: false,
     assets: [{ uri: "file://cache/detail.jpg" }],
   });
+  assert.equal(
+    tree.root.findAllByProps({ testID: "movement-photo-list" }).length,
+    0,
+  );
   pressLabel(tree, "加入照片");
   await flushUpdates();
   assert.equal(textOf(tree).includes("刪除"), true);
+  assert.equal(
+    tree.root.findAllByProps({ testID: "movement-photo-list" }).length,
+    1,
+  );
+  assert.equal(textOf(tree).includes("上移"), false);
+  assert.equal(textOf(tree).includes("下移"), false);
+  putFile("file://cache/detail-2.jpg", new Uint8Array([4, 5, 6]));
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/detail-2.jpg" }],
+  });
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(textOf(tree).split("上移").length - 1, 1);
+  assert.equal(textOf(tree).split("下移").length - 1, 1);
+  pressLabel(tree, "上移");
+  await flushUpdates();
+  const beforeDelete = await storedSnapshot();
+  pressLabel(tree, "刪除");
+  await flushUpdates();
+  const afterDelete = await storedSnapshot();
+  assert.equal(
+    afterDelete.movements.find((item) => item.id === movement.id)?.photoIds
+      .length,
+    1,
+  );
+  assert.equal(textOf(tree).includes("找不到這張照片"), false);
+  const remainingPhoto = afterDelete.movements.find(
+    (item) => item.id === movement.id,
+  )?.photoIds[0];
+  if (!remainingPhoto) throw new Error("photo");
+  const deletedIds = beforeDelete.movements.find(
+    (item) => item.id === movement.id,
+  )?.photoIds;
+  const removedId = deletedIds?.find((id) => id !== remainingPhoto);
+  if (!removedId) throw new Error("removed");
+  assert.equal(readFile(`file://document/photos/${removedId}.jpg`), null);
   const photographed = await storedSnapshot();
   assert.equal(
     photographed.movements.find((item) => item.id === movement.id)?.photoIds
       .length,
     1,
   );
+});
+
+void test("movement detail shows a missing movement", async () => {
   await resetUnitEnv();
   globalThis.__routeParams = { movementId: "nope" };
   const missing = await renderApp(createElement(MovementScreen));
@@ -275,12 +412,42 @@ void test("manual flow can pick days, place a category, and adopt", async () => 
   const tree = await renderApp(createElement(Manual));
   pressLabel(tree, "4 天");
   pressLabel(tree, "下一步");
+  assert.equal(textOf(tree).includes("推 A"), false);
   pressLabel(tree, "加入種類");
   pressLabel(tree, "胸");
   pressLabel(tree, "水平推");
   pressLabel(tree, "返回");
   pressLabel(tree, "返回");
+  assert.equal(textOf(tree).includes("第1天"), true);
+  assert.equal(textOf(tree).includes("第4天"), true);
+  assert.equal(textOf(tree).includes("第0天"), false);
+  assert.equal(textOf(tree).includes("第1個"), true);
+  assert.equal(
+    tree.root.findAllByProps({
+      accessibilityLabel: "第1個 胸 · 水平推 最少次數",
+    }).length > 0,
+    true,
+  );
+  assert.equal(
+    tree.root.findAllByProps({
+      accessibilityLabel: "第1個 胸 · 水平推 最多次數",
+    }).length > 0,
+    true,
+  );
+  assert.equal(
+    tree.root.findAllByProps({
+      accessibilityLabel: "第0個 胸 · 水平推 最多次數",
+    }).length,
+    0,
+  );
+  assert.equal(textOf(tree).includes("下移"), false);
+  pressLabel(tree, "少一組");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("2 組"), true);
+  assert.equal(textOf(tree).includes("少一組"), false);
   pressLabel(tree, "下一步");
+  assert.equal(textOf(tree).includes("第1天"), true);
+  assert.equal(textOf(tree).includes("第4天"), true);
   pressLabel(tree, "使用這份課表");
   await flushUpdates();
   assert.deepEqual(routerCalls().at(-1), ["replace", "/"]);
@@ -297,6 +464,13 @@ void test("manual flow can pick days, place a category, and adopt", async () => 
   const six = await renderApp(createElement(Manual));
   assert.equal(textOf(six).includes("自己排"), true);
   assert.equal(textOf(six).includes("推 A"), true);
+  const sixDraft = await storedSnapshot();
+  assert.equal(sixDraft.draft?.dayCount, 6);
+  await resetUnitEnv();
+  const blank = await renderApp(createElement(Manual));
+  assert.equal(textOf(blank).includes("推 A"), false);
+  const blankDraft = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  assert.equal(blankDraft, null);
 });
 
 void test("log screen picks a movement, edits a set, and saves", async () => {
@@ -315,6 +489,33 @@ void test("log screen picks a movement, edits a set, and saves", async () => {
   assert.equal(textOf(tree).includes("不限健身房"), true);
   pressLabel(tree, "高位下拉");
   assert.equal(textOf(tree).includes("換動作"), true);
+  assert.equal(textOf(tree).includes("第1組"), true);
+  assert.equal(textOf(tree).includes(`第${String(block.sets)}組`), true);
+  assert.equal(textOf(tree).includes("第0組"), false);
+  assert.equal(textOf(tree).includes(`第${String(block.sets + 1)}組`), false);
+  assert.equal(
+    tree.root.findByProps({ testID: "set-weight-0" }).props[
+      "accessibilityLabel"
+    ],
+    "第1組 重量",
+  );
+  assert.equal(
+    tree.root.findByProps({
+      testID: `set-weight-${String(block.sets - 1)}`,
+    }).props["accessibilityLabel"],
+    `第${String(block.sets)}組 重量`,
+  );
+  assert.equal(
+    tree.root.findByProps({
+      testID: `set-reps-${String(block.sets - 1)}`,
+    }).props["accessibilityLabel"],
+    `第${String(block.sets)}組 次數`,
+  );
+  assert.equal(
+    tree.root.findAllByProps({ accessibilityLabel: "第0組 重量" }).length,
+    0,
+  );
+  assert.equal(textOf(tree).includes("重設最佳"), false);
   await editAndSave(tree);
   await resetUnitEnv();
   await seedState(state);

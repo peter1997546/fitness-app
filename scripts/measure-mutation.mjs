@@ -3,17 +3,27 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.join(scriptDir, "..");
 
-/** @type {Array<[string, string]>} */
-const OPERATORS = [
+/** @type {Map<string, string>} */
+const REPLACEMENTS = new Map([
   ["===", "!=="],
   ["!==", "==="],
   ["&&", "||"],
   ["||", "&&"],
-];
+  ["<", "<="],
+  ["<=", "<"],
+  [">", ">="],
+  [">=", ">"],
+  ["+", "-"],
+  ["-", "+"],
+  ["*", "/"],
+  ["/", "*"],
+  ["%", "*"],
+]);
 
 /**
  * @param {string} dir
@@ -62,92 +72,114 @@ function isSourceFile(file) {
 }
 
 /**
- * @param {string} source
- * @param {number} index
+ * @param {string} fileName
  */
-function inIgnored(source, index) {
-  let i = 0;
-  while (i < source.length) {
-    const skipped = skipIgnored(source, i);
-    if (skipped !== null) {
-      if (index >= i && index < skipped) return true;
-      i = skipped;
-      continue;
-    }
-    i += 1;
+function scriptKind(fileName) {
+  if (fileName.endsWith(".tsx")) return ts.ScriptKind.TSX;
+  if (fileName.endsWith(".ts")) return ts.ScriptKind.TS;
+  return ts.ScriptKind.TSX;
+}
+
+/**
+ * @param {ts.Node} node
+ * @returns {ts.Expression | null}
+ */
+function conditionNode(node) {
+  if (
+    ts.isIfStatement(node) ||
+    ts.isWhileStatement(node) ||
+    ts.isDoStatement(node)
+  ) {
+    return node.expression;
   }
-  return false;
+  if (ts.isForStatement(node)) return node.condition ?? null;
+  if (ts.isConditionalExpression(node)) return node.condition;
+  return null;
 }
 
 /**
- * @param {string} source
- * @param {number} i
+ * @param {ts.Node} node
+ * @param {ts.SourceFile} sourceFile
+ * @param {Array<{ index: number, from: string, to: string }>} mutants
  */
-function skipIgnored(source, i) {
-  const line = skipLineComment(source, i);
-  if (line !== null) return line;
-  const block = skipBlockComment(source, i);
-  if (block !== null) return block;
-  return skipString(source, i);
+function pushBinaryMutant(node, sourceFile, mutants) {
+  if (!ts.isBinaryExpression(node)) return;
+  const token = node.operatorToken;
+  const from = token.getText(sourceFile);
+  const to = REPLACEMENTS.get(from);
+  if (to) mutants.push({ index: token.getStart(sourceFile), from, to });
 }
 
 /**
- * @param {string} source
- * @param {number} i
+ * @param {ts.Node} node
+ * @param {Array<{ index: number, from: string, to: string }>} mutants
  */
-function skipLineComment(source, i) {
-  if (source[i] !== "/" || source[i + 1] !== "/") return null;
-  const end = source.indexOf("\n", i);
-  return end === -1 ? source.length : end;
-}
-
-/**
- * @param {string} source
- * @param {number} i
- */
-function skipBlockComment(source, i) {
-  if (source[i] !== "/" || source[i + 1] !== "*") return null;
-  const end = source.indexOf("*/", i + 2);
-  return end === -1 ? source.length : end + 2;
-}
-
-/**
- * @param {string} source
- * @param {number} i
- */
-function skipString(source, i) {
-  const quote = source[i];
-  if (quote !== '"' && quote !== "'" && quote !== "`") return null;
-  let j = i + 1;
-  while (j < source.length) {
-    if (source[j] === "\\") {
-      j += 2;
-      continue;
-    }
-    if (source[j] === quote) return j + 1;
-    j += 1;
+function pushUnaryMutant(node, mutants) {
+  if (!ts.isPrefixUnaryExpression(node)) return;
+  if (node.operator === ts.SyntaxKind.ExclamationToken) {
+    mutants.push({
+      index: node.getStart(),
+      from: "!",
+      to: "",
+    });
+    return;
   }
-  return source.length;
+  if (
+    node.operator !== ts.SyntaxKind.PlusToken &&
+    node.operator !== ts.SyntaxKind.MinusToken
+  )
+    return;
+  const from = node.operator === ts.SyntaxKind.PlusToken ? "+" : "-";
+  mutants.push({
+    index: node.getStart(),
+    from,
+    to: from === "+" ? "-" : "+",
+  });
+}
+
+/**
+ * @param {ts.Node} node
+ * @param {ts.SourceFile} sourceFile
+ * @param {Array<{ index: number, from: string, to: string }>} mutants
+ */
+function pushConditionMutant(node, sourceFile, mutants) {
+  const condition = conditionNode(node);
+  if (!condition) return;
+  const from = condition.getText(sourceFile);
+  const to =
+    ts.isPrefixUnaryExpression(condition) &&
+    condition.operator === ts.SyntaxKind.ExclamationToken
+      ? condition.operand.getText(sourceFile)
+      : `!(${from})`;
+  mutants.push({ index: condition.getStart(sourceFile), from, to });
 }
 
 /**
  * @param {string} source
+ * @param {string} [fileName]
  */
-export function mutantsFor(source) {
+export function mutantsFor(source, fileName = "file.tsx") {
+  const sourceFile = ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKind(fileName),
+  );
   /** @type {Array<{ index: number, from: string, to: string }>} */
   const mutants = [];
-  for (const [from, to] of OPERATORS) {
-    let start = 0;
-    while (start < source.length) {
-      const index = source.indexOf(from, start);
-      if (index === -1) break;
-      if (!inIgnored(source, index)) {
-        mutants.push({ index, from, to });
-      }
-      start = index + from.length;
-    }
+  /** @param {ts.Node} node */
+  function visit(node) {
+    pushBinaryMutant(node, sourceFile, mutants);
+    pushUnaryMutant(node, mutants);
+    pushConditionMutant(node, sourceFile, mutants);
+    ts.forEachChild(node, visit);
   }
-  mutants.sort((left, right) => left.index - right.index);
+  visit(sourceFile);
+  mutants.sort(
+    (left, right) =>
+      left.index - right.index || left.from.localeCompare(right.from),
+  );
   return mutants;
 }
 
@@ -323,6 +355,18 @@ export function runTests(root = repoRoot, files) {
 }
 
 /**
+ * @param {import("node:child_process").ChildProcess} child
+ */
+function killTestTree(child) {
+  if (child.pid === undefined) return;
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    child.kill("SIGKILL");
+  }
+}
+
+/**
  * @param {string} root
  * @param {string[]} [files]
  */
@@ -334,6 +378,7 @@ function runTestsAsync(root, files) {
       cwd: root,
       env: coverageEnv(),
       stdio: "ignore",
+      detached: true,
     });
     let settled = false;
     /** @param {boolean} ok */
@@ -344,7 +389,7 @@ function runTestsAsync(root, files) {
       resolve(ok);
     };
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      killTestTree(child);
       finish(false);
     }, 30000);
     child.on("error", () => finish(false));
@@ -362,7 +407,7 @@ function planMutants(root) {
   for (const filePath of files) {
     const source = fs.readFileSync(filePath, "utf8");
     const rel = path.relative(root, filePath).split(path.sep).join("/");
-    for (const mutant of mutantsFor(source)) {
+    for (const mutant of mutantsFor(source, rel)) {
       planned.push({ path: rel, ...mutant });
     }
   }

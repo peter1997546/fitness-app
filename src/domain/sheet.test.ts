@@ -83,6 +83,34 @@ void test("a bad sheet builds nothing", () => {
     ],
   };
   assert.equal(boardFromSheet(program, low), null);
+  const maxed: PlanSheet = {
+    weekId: "six_day",
+    days: sixDaySheet.days.map((day, index) =>
+      index === 0
+        ? {
+            ...day,
+            blocks: day.blocks.map((block, blockIndex) =>
+              blockIndex === 0 ? { ...block, sets: 10 } : block,
+            ),
+          }
+        : day,
+    ),
+  };
+  assert.equal(boardFromSheet(program, maxed)?.days[0]?.blocks[0]?.sets, 10);
+  const over: PlanSheet = {
+    weekId: "six_day",
+    days: sixDaySheet.days.map((day, index) =>
+      index === 0
+        ? {
+            ...day,
+            blocks: day.blocks.map((block, blockIndex) =>
+              blockIndex === 0 ? { ...block, sets: 11 } : block,
+            ),
+          }
+        : day,
+    ),
+  };
+  assert.equal(boardFromSheet(program, over), null);
   const repeated: PlanSheet = {
     weekId: "six_day",
     days: [firstDay, firstDay],

@@ -125,6 +125,11 @@ void test("MovementDraft can cancel, add a gym membership, and reject an empty n
       },
     }),
   );
+  assert.equal(textOf(tree).includes("刪除"), false);
+  assert.equal(
+    tree.root.findAllByProps({ testID: "draft-photo-list" }).length,
+    0,
+  );
   pressLabel(tree, "加入");
   assert.equal(textOf(tree).includes("請輸入動作名稱"), true);
   changePlaceholder(tree, "請輸入動作名稱", "臥推");
@@ -158,6 +163,10 @@ void test("MovementDraft can cancel, add a gym membership, and reject an empty n
   pressLabel(tree, "加入照片");
   await flushUpdates();
   assert.equal(tree.root.findAllByType("Image").length, 1);
+  assert.equal(
+    tree.root.findAllByProps({ testID: "draft-photo-list" }).length,
+    1,
+  );
   pressLabel(tree, "刪除");
   await flushUpdates();
   assert.equal(tree.root.findAllByType("Image").length, 0);

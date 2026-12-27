@@ -77,7 +77,7 @@ export function currentFileState(root) {
   const files = {};
   for (const [rel, info] of related) {
     const sourcePath = path.join(root, rel);
-    const mutants = mutantsFor(fs.readFileSync(sourcePath, "utf8")).length;
+    const mutants = mutantsFor(fs.readFileSync(sourcePath, "utf8"), rel).length;
     if (!mutants) continue;
     files[rel] = {
       source: hashFile(sourcePath),

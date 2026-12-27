@@ -269,10 +269,8 @@ export function offeredRegions(
   board: ManualBoard,
   dayIndex: number,
 ): readonly CatalogRegion[] {
-  return catalogRegions(program).filter(
-    (region) =>
-      offeredCategories(program, board, dayIndex, region.id).length > 0,
-  );
+  if (!board.days[dayIndex]) return [];
+  return catalogRegions(program);
 }
 
 export function offeredCategories(

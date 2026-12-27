@@ -237,6 +237,10 @@ void test("an unknown category or a bad day index is left off the board", () => 
     addCategory(program, board, { dayIndex: 3, categoryId: flat }),
     board,
   );
+  assert.equal(
+    addCategory(program, board, { dayIndex: 0.5, categoryId: flat }),
+    board,
+  );
 });
 
 void test("remove drops that block and leaves a missing id or a bad index", () => {
@@ -420,6 +424,18 @@ void test("a week is a board when days, known categories, distinct block ids, se
   const board = boardFromWeek(program, good);
   assert.ok(board);
   assert.deepEqual(boardWeek(board), good);
+  const edges = bareWeek(3, (index) =>
+    index === 0 ? [placedBlock(flat, 2, "block_1", [1, 99])] : [],
+  );
+  assert.ok(boardFromWeek(program, edges));
+  const tied = bareWeek(3, (index) =>
+    index === 0 ? [placedBlock(flat, 2, "block_1", [8, 8])] : [],
+  );
+  assert.ok(boardFromWeek(program, tied));
+  const high = bareWeek(3, (index) =>
+    index === 0 ? [placedBlock(flat, 2, "block_1", [1, 100])] : [],
+  );
+  assert.equal(boardFromWeek(program, high), null);
   const repeated = bareWeek(3, (index) =>
     index === 0
       ? [
