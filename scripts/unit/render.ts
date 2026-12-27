@@ -60,6 +60,11 @@ export async function resetUnitEnv() {
   globalThis.__platformOS = "web";
   globalThis.__safeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   globalThis.__imageSize = { width: 120, height: 360 };
+  globalThis.__imageSizeDelay = false;
+  globalThis.__imageSizePending = undefined;
+  globalThis.__fileSizeNull = false;
+  globalThis.__windowMetricsNull = false;
+  globalThis.__windowMetrics = undefined;
   globalThis.__documentPicker = undefined;
   globalThis.__imagePicker = undefined;
   globalThis.__imagePermission = undefined;
@@ -96,6 +101,18 @@ export async function renderApp(node: ReactNode): Promise<TestRenderer> {
   const tree = renderAppPending(node);
   await flushUpdates();
   return tree;
+}
+
+export function rerenderApp(tree: TestRenderer, node: ReactNode) {
+  act(() => {
+    tree.update(
+      createElement(
+        ThemeProvider,
+        null,
+        createElement(TrainingProvider, null, node),
+      ),
+    );
+  });
 }
 
 export function textOf(tree: TestRenderer): string {
@@ -227,6 +244,12 @@ declare global {
   var __safeAreaInsets:
     { top: number; right: number; bottom: number; left: number } | undefined;
   var __imageSize: { width: number; height: number } | "fail" | undefined;
+  var __imageSizeDelay: boolean | undefined;
+  var __imageSizePending: (() => void) | undefined;
+  var __fileSizeNull: boolean | undefined;
+  var __windowMetricsNull: boolean | undefined;
+  var __windowMetrics:
+    { top: number; right: number; bottom: number; left: number } | undefined;
   var __documentPicker: (() => unknown) | undefined;
   var __imagePicker: (() => unknown) | undefined;
   var __imagePermission: (() => unknown) | undefined;

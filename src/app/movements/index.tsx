@@ -8,6 +8,7 @@ import {
   type GymId,
   type MovementId,
 } from "../../domain/program";
+import { present } from "../../domain/present";
 import { movementProgress, type Movement } from "../../domain/session";
 import { useTraining } from "../../state/training";
 import { Choice } from "../../ui/choice";
@@ -497,8 +498,8 @@ function titleFor(
 
 function gymCaption(movement: Movement, gyms: MovementListGyms): string {
   const names = movement.gymIds.flatMap((id) => {
-    const name = gyms.find((gym) => gym.id === id)?.name;
-    return name ? [name] : [];
+    const gym = gyms.find((item) => item.id === id);
+    return [present(gym, "gym").name];
   });
   if (names.length === 0) return "未標健身房";
   return names.join("、");

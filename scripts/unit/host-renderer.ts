@@ -61,6 +61,7 @@ export type TestRenderer = {
   root: TestNode;
   toJSON: () => unknown;
   unmount: () => void;
+  update: (element: ReactNode) => void;
 };
 
 let currentPriority = 0;
@@ -319,6 +320,10 @@ export function createTestRenderer(element: ReactNode): TestRenderer {
     toJSON: () => container.children.map(toJSON),
     unmount: () => {
       reconciler.updateContainerSync(null, root, null, null);
+      reconciler.flushSyncWork();
+    },
+    update: (element: ReactNode) => {
+      reconciler.updateContainerSync(element, root, null, null);
       reconciler.flushSyncWork();
     },
   };

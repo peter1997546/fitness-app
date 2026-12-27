@@ -8,6 +8,12 @@ declare global {
   var __safeAreaInsets:
     { top: number; right: number; bottom: number; left: number } | undefined;
   var __imageSize: { width: number; height: number } | "fail" | undefined;
+  var __imageSizeDelay: boolean | undefined;
+  var __imageSizePending: (() => void) | undefined;
+  var __fileSizeNull: boolean | undefined;
+  var __windowMetricsNull: boolean | undefined;
+  var __windowMetrics:
+    { top: number; right: number; bottom: number; left: number } | undefined;
   var __documentPicker: (() => unknown) | undefined;
   var __imagePicker: (() => unknown) | undefined;
   var __imagePermission: (() => unknown) | undefined;

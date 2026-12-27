@@ -13,9 +13,36 @@ import {
   resetUnitEnv,
   textOf,
 } from "../../scripts/unit/render";
-import { seedState, withGymMovement, withPlan } from "../../scripts/unit/seed";
+import {
+  seedState,
+  SNAPSHOT_KEY,
+  withGymMovement,
+  withLoggedSet,
+  withPlan,
+} from "../../scripts/unit/seed";
+import { parseSnapshot } from "../domain/snapshot";
+import { loadProgram } from "../domain/program";
+import { programSource } from "../data/program";
 import { Text } from "../ui/text";
 import { useTraining } from "./training";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+const program = loadProgram(programSource);
+
+function currentTraining(
+  api: ReturnType<typeof useTraining> | null,
+): ReturnType<typeof useTraining> {
+  if (!api) throw new Error("api");
+  return api;
+}
+
+function sealedVisit(state: ReturnType<typeof useTraining>["state"]) {
+  const visit = state.visits[0];
+  const slot = visit?.slots[0];
+  const gym = state.gyms[0];
+  if (!visit || !slot || !gym) throw new Error("seed");
+  return { visitId: visit.id, blockId: slot.blockId, gymId: gym.id };
+}
 
 function Probe() {
   const training = useTraining();
@@ -24,6 +51,52 @@ function Probe() {
     children: `${training.state.plan ? "planned" : "empty"}:${training.clean ? "clean" : "dirty"}:${String(training.state.gyms.length)}`,
   });
 }
+
+void test("resetPeak writes from the saved baseline before any pending disk state", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.state.plan ? "planned" : "empty",
+    });
+  }
+  await renderApp(createElement(Grab));
+  const training = currentTraining(api);
+  const day = training.state.plan?.week.days[0];
+  const block = day?.blocks[0];
+  const movement = training.state.movements.find(
+    (item) => item.name === "高位下拉",
+  );
+  if (!day || !block || !movement) throw new Error("seed");
+  let visitId = "";
+  act(() => {
+    const opened = training.openVisit({
+      dayId: day.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    });
+    if (!opened.ok) throw new Error("visit");
+    visitId = opened.visitId;
+  });
+  act(() => {
+    training.resetPeak({
+      movementId: movement.id,
+      visitId: visitId as Parameters<
+        ReturnType<typeof useTraining>["resetPeak"]
+      >[0]["visitId"],
+      blockId: block.id,
+    });
+  });
+  await flushUpdates();
+  assert.equal(
+    currentTraining(api).state.movements.find((item) => item.id === movement.id)
+      ?.peakResetAt !== null,
+    true,
+  );
+});
 
 void test("useTraining throws outside the provider", async () => {
   await resetUnitEnv();
@@ -375,4 +448,118 @@ void test("a failed disk write leaves the saved screen dirty", async () => {
   await flushUpdates();
   assert.equal(textOf(tree), "dirty");
   assert.equal(live().state.gyms[0]?.name, "北館");
+});
+
+void test("a saved gym write leaves an unsaved visit off the disk", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.state.gyms.map((gym) => gym.name).join(","),
+    });
+  }
+  await renderApp(createElement(Grab));
+  const training = currentTraining(api);
+  const day = training.state.plan?.week.days[0];
+  const block = day?.blocks[0];
+  const movement = training.state.movements.find(
+    (item) => item.name === "高位下拉",
+  );
+  if (!day || !block || !movement) throw new Error("seed");
+  act(() => {
+    const opened = training.openVisit({
+      dayId: day.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    });
+    if (!opened.ok) throw new Error("visit");
+    training.chooseMovement({
+      visitId: opened.visitId,
+      blockId: block.id,
+      movementId: movement.id,
+    });
+    training.editSet({
+      visitId: opened.visitId,
+      blockId: block.id,
+      index: 0,
+      weight: "40",
+      reps: "8",
+    });
+    training.addGym({ name: "南館" });
+  });
+  await flushUpdates();
+  const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!raw) throw new Error("disk");
+  const disk = parseSnapshot(JSON.parse(raw), program);
+  assert.equal(
+    disk.gyms.some((gym) => gym.name === "南館"),
+    true,
+  );
+  assert.equal(disk.visits.length, 0);
+  assert.equal(currentTraining(api).state.visits.length, 1);
+});
+
+void test("renaming a gym back before the disk write leaves the saved name", async () => {
+  await resetUnitEnv();
+  await seedState(withGymMovement());
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.state.gyms.map((gym) => gym.name).join(","),
+    });
+  }
+  await renderApp(createElement(Grab));
+  const training = currentTraining(api);
+  const gym = training.state.gyms[0];
+  if (!gym) throw new Error("gym");
+  act(() => {
+    training.renameGym({ gymId: gym.id, name: "北館二" });
+    training.renameGym({ gymId: gym.id, name: "北館" });
+  });
+  await flushUpdates();
+  const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!raw) throw new Error("disk");
+  const disk = parseSnapshot(JSON.parse(raw), program);
+  assert.equal(disk.gyms[0]?.name, "北館");
+});
+
+void test("a saved gym write keeps the sealed visit weight", async () => {
+  await resetUnitEnv();
+  await seedState(withLoggedSet());
+  let api: ReturnType<typeof useTraining> | null = null;
+  function Grab() {
+    api = useTraining();
+    return createElement(Text, {
+      role: "body",
+      children: api.state.gyms.map((gym) => gym.name).join(","),
+    });
+  }
+  await renderApp(createElement(Grab));
+  const training = currentTraining(api);
+  const sealed = sealedVisit(training.state);
+  act(() => {
+    training.editSet({
+      visitId: sealed.visitId,
+      blockId: sealed.blockId,
+      index: 0,
+      weight: "99",
+      reps: "8",
+    });
+    training.renameGym({ gymId: sealed.gymId, name: "北館二" });
+  });
+  await flushUpdates();
+  const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!raw) throw new Error("disk");
+  const disk = parseSnapshot(JSON.parse(raw), program);
+  assert.equal(disk.gyms[0]?.name, "北館二");
+  assert.equal(disk.visits[0]?.slots[0]?.rows[0]?.weight, "40");
+  assert.equal(
+    currentTraining(api).state.visits[0]?.slots[0]?.rows[0]?.weight,
+    "99",
+  );
 });

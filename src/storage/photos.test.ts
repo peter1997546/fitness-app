@@ -5,6 +5,7 @@ import {
   putFile,
   readFile,
   resetFileSystem,
+  throwNonError,
 } from "../../scripts/unit/mocks/expo-file-system.mjs";
 import { deletePhoto, photoUri, writePhoto } from "./photos";
 
@@ -37,6 +38,20 @@ void test("deletePhoto rejects when the file delete throws", async () => {
   };
   try {
     await assert.rejects(() => deletePhoto("photo_1" as never), /disk/);
+  } finally {
+    if (original) Object.defineProperty(File.prototype, "delete", original);
+  }
+});
+
+void test("deletePhoto wraps a non-error throw", async () => {
+  resetFileSystem();
+  putFile("file://document/photos/photo_1.jpg", new Uint8Array([1]));
+  const original = Object.getOwnPropertyDescriptor(File.prototype, "delete");
+  File.prototype.delete = () => {
+    throwNonError();
+  };
+  try {
+    await assert.rejects(() => deletePhoto("photo_1" as never), /delete/);
   } finally {
     if (original) Object.defineProperty(File.prototype, "delete", original);
   }

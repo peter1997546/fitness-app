@@ -1,0 +1,304 @@
+{
+  "killed": 870,
+  "survived": 25,
+  "total": 895,
+  "score": 97.20670391061452,
+  "planned": 895,
+  "runner": "519cf9689bda5ece212994b16be307d3c72965a3d2a92f8785c554e289651c76",
+  "files": {
+    "src/app/_layout.tsx": {
+      "source": "c980ba8177873be8066dbcb2c334c5ebe9d4e9abffcbea7921ef566c49fd1100",
+      "related": "a4502b2258f40e5abb41c231c93b48df6616a88605eda928ef27bd45a66328bc",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/app/day/[dayId].tsx": {
+      "source": "d5303fbba78c0e2cebfbae5e14761930a8ab5bccdfe7f46920c9bd28c2493e6b",
+      "related": "94ea6eaab3a94d6d6d631e00f02845d9158a31949e30b2f63d2d21f123b9fb1c",
+      "killed": 4,
+      "survived": 0,
+      "mutants": 4
+    },
+    "src/app/gyms/[gymId].tsx": {
+      "source": "c417fb1f818d586b7a9903c4bdcef38fd5682e154c1f2bb9eb9f75b0d8ed113b",
+      "related": "063626d2226b0e3b69eb3c290bca3e9a47b87c07cea96cf1fc979eac3c6724cc",
+      "killed": 14,
+      "survived": 1,
+      "mutants": 15
+    },
+    "src/app/gyms/index.tsx": {
+      "source": "8ee7b7332ab48e576b405b436019450a2463e652189f7cac94b65931ae7c9239",
+      "related": "4a376c4f058b8e41dd4eba10fc86dbd5c63a0f7ea17157bde70404ff3e90b33a",
+      "killed": 2,
+      "survived": 0,
+      "mutants": 2
+    },
+    "src/app/import-rp.tsx": {
+      "source": "31439c973c04ee689f93dde787b616588c1bd556ee05f6ea9b620850c81115dc",
+      "related": "94ea6eaab3a94d6d6d631e00f02845d9158a31949e30b2f63d2d21f123b9fb1c",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/app/index.tsx": {
+      "source": "cfb2eb8fadbdb642c52c06c3a3db720887e46287283f3c1edfc3ab7b7805506d",
+      "related": "a4502b2258f40e5abb41c231c93b48df6616a88605eda928ef27bd45a66328bc",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/app/log/[dayId]/[blockId].tsx": {
+      "source": "bd0ad355c3bbb9a8576b9d46f2810c1e02d781f8b3165f44e0504fb7f7d9cc76",
+      "related": "063626d2226b0e3b69eb3c290bca3e9a47b87c07cea96cf1fc979eac3c6724cc",
+      "killed": 21,
+      "survived": 2,
+      "mutants": 23
+    },
+    "src/app/manual.tsx": {
+      "source": "455241515c4e897753078c10d7fdf8b294a63d65f4279ce6da0c2fba0bca3225",
+      "related": "38f897d6a15d62893a052587a11754a0e30fda21d7052aad527c1d3d23ce077a",
+      "killed": 21,
+      "survived": 0,
+      "mutants": 21
+    },
+    "src/app/movements/[movementId].tsx": {
+      "source": "297a7a739534d370a67a3616c68fadbb7a2f2fc8d25e1025e8ada266a1fdb220",
+      "related": "0599a7ad4be70a334c20dac4c88889d5c6e292af7c9d151795dc3129b5034634",
+      "killed": 3,
+      "survived": 0,
+      "mutants": 3
+    },
+    "src/app/movements/index.tsx": {
+      "source": "eabd51557bd3e88b0f71faeb7abf6b1409bb224a6f8b9ed279860181951c94e8",
+      "related": "063626d2226b0e3b69eb3c290bca3e9a47b87c07cea96cf1fc979eac3c6724cc",
+      "killed": 22,
+      "survived": 4,
+      "mutants": 26
+    },
+    "src/app/plans.tsx": {
+      "source": "98f790c3565dd0fe96890c59c81ef6a1e8f3011a8e2be852ba7eff827306f3ef",
+      "related": "38f897d6a15d62893a052587a11754a0e30fda21d7052aad527c1d3d23ce077a",
+      "killed": 7,
+      "survived": 0,
+      "mutants": 7
+    },
+    "src/domain/entry.ts": {
+      "source": "03a6760c7660330835c44199eba3ae40511049a6a26e2d436782b7dfd316becc",
+      "related": "9eef2cf8c95f3840909e2cccc9c81b6c7ffdcdacd5ea5bf6872ce7c1268390c7",
+      "killed": 4,
+      "survived": 0,
+      "mutants": 4
+    },
+    "src/domain/format.ts": {
+      "source": "ca31d7f2e0f3cba22d074498d7b96d17502a74b6106acdf75f8889f663d98e21",
+      "related": "a8a2cdacf16f40b3f0fde0dd3cc003d1c2a0d450aa2bdb7aa5f52f9bed84a7de",
+      "killed": 4,
+      "survived": 0,
+      "mutants": 4
+    },
+    "src/domain/gym.ts": {
+      "source": "4836bd05e9a4df1f4f5a7e8477bf6e211d61f567efa6055b5f3cd5d79205f95f",
+      "related": "b96636785c25d3a49f4279cd83e62c0d3392bffc10f2a5a01e3e6c3ad2d3528f",
+      "killed": 52,
+      "survived": 0,
+      "mutants": 52
+    },
+    "src/domain/placed-week.ts": {
+      "source": "4652b34bd8b35a43317cda68fd1f27085846d026d1c05bf177e48ddc53dcc0af",
+      "related": "5398fb72a9618d8e2ee6022cf07c01bb302ea21abd6d3c2cc135e67ff26e0c56",
+      "killed": 3,
+      "survived": 0,
+      "mutants": 3
+    },
+    "src/domain/placement.ts": {
+      "source": "4fedf03c7b25aca280eb8e83ecb5e2208aab2351b9c1549e6a0f228f25acb26b",
+      "related": "840bc94003277f2795de78622f987777cad743aec97e8626d34ab03983b44939",
+      "killed": 37,
+      "survived": 3,
+      "mutants": 40
+    },
+    "src/domain/present.ts": {
+      "source": "49f72db01a06c7a93c0d5b6aa3fe01f6f4b32db44492746c88ce9936fa0de27b",
+      "related": "365ec42742ee7ceb812b4887377d958beb5ae03f2455ecb44e8c4f2178f734d1",
+      "killed": 3,
+      "survived": 0,
+      "mutants": 3
+    },
+    "src/domain/program.ts": {
+      "source": "6dbff85384f5a4bcc0455ba5fb60237e6c5c72dc9d970dd1a2cd0955edd77f87",
+      "related": "e60bfe64e7325a68acc389e7ba8c86f965f39e7e5f486222e2d38f7ef2e9c7ba",
+      "killed": 65,
+      "survived": 1,
+      "mutants": 66
+    },
+    "src/domain/rp-import.ts": {
+      "source": "31fbd86085d6228afe3dfe7d062eec070365cfdb25b8647c0635dca9480d86d9",
+      "related": "c342cc7e94e7505debbfd8a8184b72134566686651efcf788a38a5fcd9cf663b",
+      "killed": 124,
+      "survived": 0,
+      "mutants": 124
+    },
+    "src/domain/session.ts": {
+      "source": "da794fd35705a0320bd44c536a8e511309b969fb1df893beda8a0c1cbd6f2245",
+      "related": "b96636785c25d3a49f4279cd83e62c0d3392bffc10f2a5a01e3e6c3ad2d3528f",
+      "killed": 172,
+      "survived": 2,
+      "mutants": 174
+    },
+    "src/domain/sheet.ts": {
+      "source": "a1d6dc1c8d44e66fdc76db3f3316b082a5cfbf28c414049c9fc1ed5a9eac2262",
+      "related": "a3333a8e9d8ca0c8087403c58178d8854b418d6706d43b5517f6e54a1b9c1b2b",
+      "killed": 6,
+      "survived": 0,
+      "mutants": 6
+    },
+    "src/domain/snapshot.ts": {
+      "source": "a43a8756e2ed3ffdfe3ab36e4ffe909ff33cb34c5f65aa66dbb128eebb5d3581",
+      "related": "69d5b57f686eb1cd5764e3657de0be958e883ed2c6ce713348e780c93ac65816",
+      "killed": 160,
+      "survived": 3,
+      "mutants": 163
+    },
+    "src/state/training.tsx": {
+      "source": "fafe99be89ba573afa79748b56d1c2218576b30935894a11d7405e2c382de3e5",
+      "related": "c19b9ccb51754f412098057e414ea3f9be38613dac228078d0f0aec45db5d025",
+      "killed": 14,
+      "survived": 0,
+      "mutants": 14
+    },
+    "src/storage/rp-file.ts": {
+      "source": "a26cdd453a120bad744376745a54b212ce00131b333edf56c4cb2116d5221f1b",
+      "related": "3c80c6642a092107bf8162bd67564043dbcadfb8b16286d7fe894be0cfdfe377",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/storage/rp-zip.ts": {
+      "source": "5e19bf8c4680521bd549366e71acfd14e63d9ac573166420dc2f4709a9caa7e5",
+      "related": "4041ba84758dfe9b1535d9ed3b619bde6e41191601d8f11860633f3b3bbabf0e",
+      "killed": 60,
+      "survived": 9,
+      "mutants": 69
+    },
+    "src/storage/snapshot.ts": {
+      "source": "972de41c07dcb889891e4a99e37814c6074a22d0b7be0057738b9b775f985ea4",
+      "related": "db4a175f1988dd357b9b07bef9b45104dc4c951fff0203fd7ddd8141aa1f6fb2",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/add-movement.tsx": {
+      "source": "610c7905f602ca49b8e60b038c576fc26cc7f3e4c7631bf5d1e80a302c111a69",
+      "related": "fb9aa83046a4bf3e987f233ecdf13e4b9a816c048bae1b25ba3b21c585ed836a",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/block-control.ts": {
+      "source": "e218d6177188937d5de2d966790f994414dfb914bfb96a1143dee8ca60e46988",
+      "related": "9b5ec8d2b7a482d9660ea38edda1f64ed05b4faf6ecfd6fe899fa81b06c10ac1",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/catalog.ts": {
+      "source": "72d556848fbf41ceb4405bb997355ab61e978b8e752844251120cc029b2303a5",
+      "related": "3570022c638ab1d03f3b4e62063c4e50f6e2f045725c7492086ccc89d759e399",
+      "killed": 7,
+      "survived": 0,
+      "mutants": 7
+    },
+    "src/ui/field.tsx": {
+      "source": "9c8f65c20e3e3af41c17c87092654f4d77414b4d4574dd3b417ee62ed175d1d8",
+      "related": "c2118c70524c66108567a2f8fee714314aaff31e147e8ad724d7ae0616063716",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/import-notice.ts": {
+      "source": "efd3d82e12dc48db418db9ba6fc42b549b341229bda4c3fae84193c567e0b72a",
+      "related": "ae141808089e3cb47cf3b98cebddffde20cd1edb20afeddcb03754356955245e",
+      "killed": 3,
+      "survived": 0,
+      "mutants": 3
+    },
+    "src/ui/manual-flow.ts": {
+      "source": "640a926616c3c21ea4f1c760cddaa1f2d451947f008985a010ee41a975c40ae7",
+      "related": "c183bae70a68a05c1dc31aec4b228b150201e15729a7374f3549b2c126ace94e",
+      "killed": 35,
+      "survived": 0,
+      "mutants": 35
+    },
+    "src/ui/movement-draft.tsx": {
+      "source": "2784c2a6d3abb332951dfd789abda2316e7ad9396025687911c1b21090e45472",
+      "related": "fb9aa83046a4bf3e987f233ecdf13e4b9a816c048bae1b25ba3b21c585ed836a",
+      "killed": 7,
+      "survived": 0,
+      "mutants": 7
+    },
+    "src/ui/movement-note.tsx": {
+      "source": "8aae55f05017c2fa5e11d2c1ccc0097e14162af469e94d4074404aaa0c63e17d",
+      "related": "ede72bffc9ef476ba04cc529e1f74d67c35bc488234a05c1efe72fffda14d5eb",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/movement-photos.tsx": {
+      "source": "58b3ae2c0c7b1429ea3605df2841e12dc5f299a1218735677544ce0e91fc289d",
+      "related": "ede72bffc9ef476ba04cc529e1f74d67c35bc488234a05c1efe72fffda14d5eb",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/peer.tsx": {
+      "source": "e915be3974e9fcd1b337e93a0599818159ba44fcee8ef7570037a7045ed1f9af",
+      "related": "c2118c70524c66108567a2f8fee714314aaff31e147e8ad724d7ae0616063716",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/photo-aspect.ts": {
+      "source": "c02c72584224f1243cbe2bd3288e4b2a2234bdd42b24ba13e0d4881c0f3bb18d",
+      "related": "323f5bb7a08f62f4e0e34a9b5684c2fd27e1b1ea260a62af625cb27dd0b77940",
+      "killed": 3,
+      "survived": 0,
+      "mutants": 3
+    },
+    "src/ui/photo-frame.tsx": {
+      "source": "be26fb26b98aec8a7af938041015d9ec8ed38da4a05bf7cb0276cdbbfea568bf",
+      "related": "c2118c70524c66108567a2f8fee714314aaff31e147e8ad724d7ae0616063716",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/screen.tsx": {
+      "source": "33dff4d0dc2811e84b43afbcba445f45649f765a09caf40e9df2e455eecdb31d",
+      "related": "c2118c70524c66108567a2f8fee714314aaff31e147e8ad724d7ae0616063716",
+      "killed": 2,
+      "survived": 0,
+      "mutants": 2
+    },
+    "src/ui/stack.tsx": {
+      "source": "f6c18cfc27bde084c9cae0ab63602ac9e8653d57ce452c7a17d0587ab11d571f",
+      "related": "c2118c70524c66108567a2f8fee714314aaff31e147e8ad724d7ae0616063716",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/text.tsx": {
+      "source": "d4d1274e3d9852cf87b641e971b16f2695c68b82225158986dca034d7ff69662",
+      "related": "25acd24dac634d5bab2b452a9303c6dbdb74c506e3d873daeba0c28d057f5e6a",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    },
+    "src/ui/theme.tsx": {
+      "source": "85a94f3a645e05e872e1214a5e475ec2e29a284182956280f7384101c3453306",
+      "related": "25acd24dac634d5bab2b452a9303c6dbdb74c506e3d873daeba0c28d057f5e6a",
+      "killed": 1,
+      "survived": 0,
+      "mutants": 1
+    }
+  }
+}

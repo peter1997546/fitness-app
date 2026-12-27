@@ -6,7 +6,9 @@ function host(name) {
     const { children, style, ...rest } =
       /** @type {{ children?: unknown, style?: unknown }} */ (props);
     const resolved =
-      typeof style === "function" ? style({ pressed: false }) : style;
+      typeof style === "function"
+        ? (style({ pressed: true }), style({ pressed: false }))
+        : style;
     const kids =
       typeof children === "function" ? children({ pressed: false }) : children;
     return createElement(name, { ...rest, style: resolved, ref }, kids);
@@ -29,12 +31,19 @@ export const Image = Object.assign(host("Image"), {
    * @param {(() => void) | undefined} failure
    */
   getSize(_uri, success, failure) {
-    if (globalThis.__imageSize === "fail") {
-      failure?.();
+    const finish = () => {
+      if (globalThis.__imageSize === "fail") {
+        failure?.();
+        return;
+      }
+      const size = globalThis.__imageSize ?? { width: 120, height: 360 };
+      success(size.width, size.height);
+    };
+    if (globalThis.__imageSizeDelay) {
+      globalThis.__imageSizePending = finish;
       return;
     }
-    const size = globalThis.__imageSize ?? { width: 120, height: 360 };
-    success(size.width, size.height);
+    finish();
   },
 });
 

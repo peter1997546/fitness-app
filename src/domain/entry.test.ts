@@ -17,6 +17,7 @@ void test("parseWeight accepts a kilogram amount and rejects junk", () => {
   assert.equal(parseWeight(".5"), null);
   assert.equal(parseWeight("+8"), null);
   assert.equal(parseWeight("8.555"), null);
+  assert.equal(parseWeight("9".repeat(400)), null);
 });
 
 void test("parseReps accepts a count of at least one", () => {

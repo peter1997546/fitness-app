@@ -559,11 +559,7 @@ export function recentSessions(
     if (!visitMatchesSession(visit, input)) continue;
     collectSlotSessions(visit, visitIndex, input, found);
   }
-  found.sort((left, right) => {
-    if (laterThan(left, right)) return -1;
-    if (laterThan(right, left)) return 1;
-    return 0;
-  });
+  found.sort((left, right) => (laterThan(left, right) ? -1 : 1));
   return found.slice(0, limit).map((item) => ({
     visitId: item.visitId,
     trainingDate: item.trainingDate,
@@ -634,7 +630,7 @@ export function movementProgress(
   readonly trainingDate: string;
   readonly sets: readonly PositionalSet[];
 } | null {
-  return winningPeak(state, movementId, null);
+  return winningPeak(state, movementId);
 }
 
 function laterMovement(
@@ -683,7 +679,6 @@ export function lastMovementForCategory(
 function winningPeak(
   state: AppState,
   movementId: MovementId,
-  excludingVisitId: VisitId | null,
 ): {
   readonly trainingDate: string;
   readonly sets: readonly PositionalSet[];
@@ -697,7 +692,7 @@ function winningPeak(
     | null = null;
   for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
     const visit = state.visits[visitIndex];
-    if (!peakVisitOpen(visit, excludingVisitId, peakResetAt)) continue;
+    if (!peakVisitOpen(visit, peakResetAt)) continue;
     best = winningPeakInVisit(visit, visitIndex, movementId, best);
   }
   if (!best) return null;
@@ -706,11 +701,9 @@ function winningPeak(
 
 function peakVisitOpen(
   visit: Visit | undefined,
-  excludingVisitId: VisitId | null,
   peakResetAt: string | null,
 ): visit is Visit {
   if (!visit) return false;
-  if (excludingVisitId !== null && visit.id === excludingVisitId) return false;
   return visitCountsTowardPeak(visit, peakResetAt);
 }
 

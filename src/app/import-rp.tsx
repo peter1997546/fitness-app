@@ -63,9 +63,9 @@ export default function ImportRp() {
   }
 
   function showFailure(failed: "unread" | "bad") {
-    const next = importNotice({ failed, summary: "", lines: [] });
-    setNotice(next);
-    setSummary(next?.body ?? null);
+    const body = failed === "unread" ? "讀不到這個檔案" : "這不是 RP 備份";
+    setNotice({ title: "讀入失敗", body });
+    setSummary(body);
     setLines([]);
   }
 

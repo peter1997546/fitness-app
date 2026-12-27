@@ -30,6 +30,20 @@ void test("openRpBackup falls back to fetch when the handle cannot open", async 
   }
 });
 
+void test("openRpBackup rejects a handle whose size is missing", async () => {
+  resetFileSystem();
+  putFile("file://cache/backup.zip", new Uint8Array([9, 8, 7, 6]));
+  globalThis.__fileSizeNull = true;
+  const original = globalThis.fetch;
+  globalThis.fetch = () => Promise.resolve(new Response(null, { status: 404 }));
+  try {
+    await assert.rejects(() => openRpBackup("file://cache/backup.zip"), /file/);
+  } finally {
+    globalThis.__fileSizeNull = false;
+    globalThis.fetch = original;
+  }
+});
+
 void test("openRpBackup throws when fetch fails", async () => {
   resetFileSystem();
   const original = globalThis.fetch;

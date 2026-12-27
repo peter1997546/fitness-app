@@ -11,6 +11,7 @@ import {
   loadBaseline,
   loadGates,
 } from "./line-coverage-gates.mjs";
+import { readProductCoverage } from "./product-coverage.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(scriptDir, "..");
@@ -23,14 +24,14 @@ function coverageEnv() {
   return env;
 }
 
-/** @param {string} summaryPath */
-function readLineTotals(summaryPath) {
-  const parsed = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
-  const covered = parsed?.total?.lines?.covered;
-  const total = parsed?.total?.lines?.total;
+/** @param {string} reportsDir */
+function readLineTotals(reportsDir) {
+  const report = readProductCoverage(reportsDir, repoRoot);
+  const covered = report.lines.covered;
+  const total = report.lines.total;
   const lines = linePercent(covered, total);
   if (lines === null) {
-    throw new Error(`${summaryPath} total.lines is unmeasured`);
+    throw new Error("product line coverage is unmeasured");
   }
   return { covered, total, lines };
 }
@@ -59,6 +60,7 @@ function measureLineCoverage() {
         "**/*.test.ts",
         "--exclude",
         "**/*.test.tsx",
+        "--reporter=json",
         "--reporter=json-summary",
         `--reports-dir=${reportsDir}`,
         "npm",
@@ -77,11 +79,11 @@ function measureLineCoverage() {
         output.trim() || `line coverage run exited ${result.status}`,
       );
     }
-    const summaryPath = path.join(reportsDir, "coverage-summary.json");
-    if (!fs.existsSync(summaryPath)) {
-      throw new Error("line coverage run wrote no coverage-summary.json");
+    const finalPath = path.join(reportsDir, "coverage-final.json");
+    if (!fs.existsSync(finalPath)) {
+      throw new Error("line coverage run wrote no coverage-final.json");
     }
-    return readLineTotals(summaryPath);
+    return readLineTotals(reportsDir);
   } finally {
     fs.rmSync(reportsDir, { recursive: true, force: true });
     fs.rmSync(tempDirectory, { recursive: true, force: true });

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { View } from "react-native";
 import { programSource } from "../data/program";
+import { present } from "../domain/present";
 import {
   addGym as addGymToState,
   moveInRank as moveInRankInState,
@@ -172,8 +173,7 @@ type ImportedRp = {
 const TrainingContext = createContext<Training | null>(null);
 
 function loaded(current: AppState | null): AppState {
-  if (current === null) throw new Error("training");
-  return current;
+  return present(current, "training");
 }
 
 function snapshotText(state: AppState): string {
@@ -420,7 +420,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const preparePhoto = useCallback(
     (input: { movementId: MovementId }): AddPhotoResult => {
       const current = loaded(stateRef.current);
-      return addPhotoToState(current, input);
+      try {
+        return addPhotoToState(current, input);
+      } catch {
+        return { ok: false, reason: "unknown_movement" };
+      }
     },
     [],
   );
@@ -518,17 +522,21 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const importRp = useCallback(
     (manifest: RpManifest): ImportedRp | null => {
       const current = loaded(stateRef.current);
-      const plan = planRpImport(program, current, manifest);
-      const counts = rpImportCounts(current, plan.state);
-      commitSaved(plan.state);
-      return {
-        movementCount: counts.movementCount,
-        gymCount: counts.gymCount,
-        logCount: counts.logCount,
-        photos: plan.photos,
-        skipped: plan.skipped,
-        gymsSkipped: plan.gymsSkipped,
-      };
+      try {
+        const plan = planRpImport(program, current, manifest);
+        const counts = rpImportCounts(current, plan.state);
+        commitSaved(plan.state);
+        return {
+          movementCount: counts.movementCount,
+          gymCount: counts.gymCount,
+          logCount: counts.logCount,
+          photos: plan.photos,
+          skipped: plan.skipped,
+          gymsSkipped: plan.gymsSkipped,
+        };
+      } catch {
+        return null;
+      }
     },
     [commitSaved],
   );

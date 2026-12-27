@@ -8,6 +8,7 @@ import {
   formatRir,
   formatTrainingDate,
 } from "../../../domain/format";
+import { present } from "../../../domain/present";
 import {
   category,
   categoryLabel,
@@ -67,7 +68,8 @@ export default function LogScreen() {
   }
 
   useEffect(() => {
-    if (!dayId || !dayPlan || !block) return;
+    if (!dayId) return;
+    if (dayPlan && !block) return;
     const now = new Date();
     const result = openVisit({ dayId, today, now: now.toISOString() });
     if (!result.ok) return;
@@ -116,13 +118,12 @@ function LogBody({
 }) {
   const missing = missingLogScreen(dayPlan, dayId, block, found);
   if (missing) return missing;
-  if (!block || !found) return missing;
   return (
     <LogReady
       state={state}
       activeVisit={activeVisit}
-      block={block}
-      found={found}
+      block={present(block, "block")}
+      found={present(found, "category")}
       picking={picking}
       onPicked={onPicked}
       onPickAgain={onPickAgain}
@@ -182,7 +183,10 @@ function visitById(
   activeVisit: VisitId | null,
 ) {
   if (!activeVisit) return null;
-  return state.visits.find((item) => item.id === activeVisit) ?? null;
+  return present(
+    state.visits.find((item) => item.id === activeVisit),
+    "visit",
+  );
 }
 
 function movementById(
@@ -191,7 +195,10 @@ function movementById(
     ReturnType<typeof useTraining>["state"]["movements"][number]["id"] | null,
 ) {
   if (!movementId) return null;
-  return state.movements.find((item) => item.id === movementId) ?? null;
+  return present(
+    state.movements.find((item) => item.id === movementId),
+    "movement",
+  );
 }
 
 function logRouteKey(
@@ -369,16 +376,17 @@ function LogEditor({
     movementId,
     excludingVisitId: visitId,
   });
-  const visit = state.visits.find((item) => item.id === visitId);
-  const sessions = visit
-    ? recentSessions(state, {
-        planId: visit.planId,
-        dayId: visit.dayId,
-        blockId,
-        movementId,
-        excludingVisitId: visitId,
-      })
-    : [];
+  const visit = present(
+    state.visits.find((item) => item.id === visitId),
+    "visit",
+  );
+  const sessions = recentSessions(state, {
+    planId: visit.planId,
+    dayId: visit.dayId,
+    blockId,
+    movementId,
+    excludingVisitId: visitId,
+  });
   return (
     <Screen
       back
@@ -508,9 +516,10 @@ function SessionHistory({
         <Text role="body">還沒有紀錄</Text>
       ) : (
         sessions.map((session) => {
-          const name =
-            movements.find((item) => item.id === session.movementId)?.name ??
-            "";
+          const name = present(
+            movements.find((item) => item.id === session.movementId),
+            "movement",
+          ).name;
           return (
             <Surface
               key={session.visitId}

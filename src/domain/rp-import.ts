@@ -1,11 +1,8 @@
 import { completedInRow } from "./entry";
+import { present } from "./present";
 import { addGym, ranksAfterJoin } from "./gym";
 import {
   cleanName,
-  isCategoryId,
-  isDayId,
-  isPlanId,
-  isWeekId,
   nextBlockId,
   type CategoryId,
   type DayId,
@@ -267,16 +264,14 @@ function placeGyms(
   const gymsSkipped: { name: string; reason: GymSkipReason }[] = [];
   for (const gym of gyms) {
     const cleaned = cleanName(gym.name);
-    if (!cleaned.ok) {
-      gymsSkipped.push({ name: gym.name, reason: cleaned.reason });
-      continue;
+    if (cleaned.ok) {
+      const existing = next.gyms.find((item) => item.name === cleaned.name);
+      if (existing) {
+        kept.push(keptGym(existing.id, gym));
+        continue;
+      }
     }
-    const existing = next.gyms.find((item) => item.name === cleaned.name);
-    if (existing) {
-      kept.push(keptGym(existing.id, gym));
-      continue;
-    }
-    const added = addGym(next, { name: cleaned.name });
+    const added = addGym(next, { name: gym.name });
     if (!added.ok) {
       gymsSkipped.push({ name: gym.name, reason: added.reason });
       continue;
@@ -436,7 +431,6 @@ function taggedDestinations(
   for (const tag of exercise.tags) {
     if (tag.categoryId === null) continue;
     const destination = tagDestination(tag.muscleId, tag.categoryId);
-    if (destination === "skip") continue;
     if (destination === null) return null;
     const categoryId = liveCategory(program, destination);
     if (!categoryId) return null;
@@ -452,8 +446,7 @@ function applyNullTagPreset(
 ): boolean {
   if (!exercise.tags.some((tag) => tag.categoryId === null)) return true;
   if (exercise.tags.length !== 1) return false;
-  const tag = exercise.tags[0];
-  if (!tag) return false;
+  const tag = present(exercise.tags[0], "tag");
   const preset = presetCategory(tag.muscleId, exercise.credits);
   if (!preset) return false;
   const categoryId = liveCategory(program, preset);
@@ -468,9 +461,10 @@ function resolveDestinations(
   | { ok: true; categoryId: CategoryId }
   | { ok: false; reason: "skipped_kind" | "ambiguous" | "unmapped" } {
   const only = destinations[0];
-  if (destinations.length === 1 && only) return { ok: true, categoryId: only };
-  if (destinations.length > 1) return { ok: false, reason: "ambiguous" };
-  return { ok: false, reason: "unmapped" };
+  if (destinations.length === 1) {
+    return { ok: true, categoryId: present(only, "category") };
+  }
+  return { ok: false, reason: "ambiguous" };
 }
 
 function resolveExercise(
@@ -506,9 +500,8 @@ function presetCategory(
 }
 
 function liveCategory(program: Program, id: string): CategoryId | null {
-  if (!isCategoryId(id)) return null;
   if (!program.categories.some((category) => category.id === id)) return null;
-  return id;
+  return id as CategoryId;
 }
 
 function creditSignature(credits: readonly RpCredit[]): string {
@@ -669,7 +662,7 @@ function placeHistory(
   logs: readonly RpLog[],
 ): AppState {
   const anchor = historyAnchor();
-  if (!anchor || logs.length === 0) return state;
+  if (logs.length === 0) return state;
   const taken = new Set<string>();
   for (const visit of state.visits) {
     if (visit.rpLogId !== undefined) taken.add(visit.rpLogId);
@@ -713,12 +706,12 @@ function historyAnchor(): {
   planId: PlanId;
   weekId: WeekId;
   dayId: DayId;
-} | null {
-  const planId = "plan_legacy_six_day";
-  const weekId = "six_day";
-  const dayId = "rp_log";
-  if (!isPlanId(planId) || !isWeekId(weekId) || !isDayId(dayId)) return null;
-  return { planId, weekId, dayId };
+} {
+  return {
+    planId: "plan_legacy_six_day" as PlanId,
+    weekId: "six_day",
+    dayId: "rp_log" as DayId,
+  };
 }
 
 function compareLogs(left: RpLog, right: RpLog): number {
@@ -757,7 +750,10 @@ function linkedMovement(
 ): Movement | null {
   const link = links.find((item) => item.rpId === exerciseId);
   if (!link) return null;
-  return state.movements.find((item) => item.id === link.movementId) ?? null;
+  return present(
+    state.movements.find((item) => item.id === link.movementId),
+    link.movementId,
+  );
 }
 
 function rowsForLog(sets: readonly RpLogSet[]): SetRow[] | null {
