@@ -786,6 +786,32 @@ void test("zip64 readers cover leftover size, extra, and payload misses", () => 
   assert.equal(readRpManifest(shortPayload), null);
 });
 
+void test("a directory offset equal to the reader size returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const smashed = Uint8Array.from(built.bytes);
+  const eocd = smashed.length - 22;
+  smashed[eocd + 16] = smashed.length & 0xff;
+  smashed[eocd + 17] = (smashed.length >> 8) & 0xff;
+  smashed[eocd + 18] = (smashed.length >> 16) & 0xff;
+  smashed[eocd + 19] = (smashed.length >> 24) & 0xff;
+  const payload = built.payloads[0];
+  if (!payload) throw new Error("payload");
+  const directory = built.bytes.subarray(
+    payload.start + payload.length,
+    payload.start + payload.length + 46 + "manifest.json".length,
+  );
+  const reader: ByteReader = {
+    size: smashed.length,
+    read(offset, length) {
+      if (offset >= smashed.length) return directory.subarray(0, length);
+      return smashed.subarray(offset, offset + length);
+    },
+  };
+  assert.equal(readRpManifest(reader), null);
+});
+
 void test("a directory offset past the archive returns null", () => {
   const built = archive([
     { name: "manifest.json", data: text("manifest"), method: 0 },
