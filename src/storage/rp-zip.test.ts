@@ -475,6 +475,81 @@ function manifestLocalLength(data: Uint8Array): number {
   return 30 + "manifest.json".length + data.length;
 }
 
+function zip64OneSize(
+  data: Uint8Array,
+  field: "compressed" | "uncompressed",
+): Uint8Array {
+  const name = Buffer.from("manifest.json");
+  const checksum = crc32(data);
+  const local = Buffer.concat([
+    le32(0x04034b50),
+    le16(45),
+    le16(0),
+    le16(0),
+    le16(0),
+    le16(0),
+    le32(checksum),
+    le32(data.length),
+    le32(data.length),
+    le16(name.length),
+    le16(0),
+    name,
+    data,
+  ]);
+  const extra = Buffer.concat([le16(1), le16(8), le64(data.length)]);
+  const central = Buffer.concat([
+    le32(0x02014b50),
+    le16(45),
+    le16(45),
+    le16(0),
+    le16(0),
+    le16(0),
+    le16(0),
+    le32(checksum),
+    le32(field === "compressed" ? 0xffffffff : data.length),
+    le32(field === "uncompressed" ? 0xffffffff : data.length),
+    le16(name.length),
+    le16(extra.length),
+    le16(0),
+    le16(0),
+    le16(0),
+    le32(0),
+    le32(0),
+    name,
+    extra,
+  ]);
+  const eocd64Offset = local.length + central.length;
+  const eocd64 = Buffer.concat([
+    le32(0x06064b50),
+    le64(44),
+    le16(45),
+    le16(45),
+    le32(0),
+    le32(0),
+    le64(1),
+    le64(1),
+    le64(central.length),
+    le64(local.length),
+  ]);
+  const locator = Buffer.concat([
+    le32(0x07064b50),
+    le32(0),
+    le64(eocd64Offset),
+    le32(1),
+  ]);
+  const end = Buffer.concat([
+    le32(0x06054b50),
+    le16(0),
+    le16(0),
+    le16(1),
+    le16(1),
+    le32(central.length),
+    le32(local.length),
+    le16(0),
+  ]);
+  return Uint8Array.from(Buffer.concat([local, central, eocd64, locator, end]));
+}
+
 function zip64Partial(
   data: Uint8Array,
   mode: "offset" | "size" | "count",
@@ -771,4 +846,16 @@ void test("a zip64 header that only marks uncompressed size still reads", () => 
   const manifest = text("zip64-uncomp");
   const partial = Uint8Array.from(zip64Partial(manifest, "size"));
   assert.deepEqual(readRpManifest(tracked(partial).reader), manifest);
+});
+
+void test("a zip64 header that marks only the compressed size still reads", () => {
+  const manifest = text("zip64-comp");
+  const bytes = zip64OneSize(manifest, "compressed");
+  assert.deepEqual(readRpManifest(tracked(bytes).reader), manifest);
+});
+
+void test("a zip64 header that marks only the uncompressed size with one extra value still reads", () => {
+  const manifest = text("zip64-uncomp-one");
+  const bytes = zip64OneSize(manifest, "uncompressed");
+  assert.deepEqual(readRpManifest(tracked(bytes).reader), manifest);
 });
