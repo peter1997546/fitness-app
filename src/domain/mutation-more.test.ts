@@ -562,6 +562,21 @@ void test("snapshot parse drops symbol ids instead of throwing", () => {
   assert.deepEqual(rank.movementIds, [seeded.pull.id]);
 });
 
+void test("snapshot parse keeps a matching library week separate from the plan week", () => {
+  const planned = adoptPlan(initialState(program), planFor(4));
+  const saved = savePlan(planned, {
+    name: "甲",
+    overwrite: false,
+    plan: planFor(4),
+  });
+  if (!saved.ok) throw new Error(saved.reason);
+  const parsed = parseSnapshot(jsonOf(saved.state), program);
+  const entry = parsed.library[0];
+  if (!parsed.plan || !entry) throw new Error("library");
+  assert.equal(entry.week === parsed.plan.week, false);
+  assert.deepEqual(entry.week, parsed.plan.week);
+});
+
 void test("loadPlan can return to the earlier saved week", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const saved = savePlan(planned, {
