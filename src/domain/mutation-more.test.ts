@@ -456,6 +456,57 @@ void test("addMovement joins an existing gym rank", () => {
   ]);
 });
 
+void test("leaving a gym keeps ranks when that gym rank does not list the movement", () => {
+  const north = addGym(adoptPlan(initialState(program), planFor(4)), {
+    name: "北館",
+  });
+  if (!north.ok) throw new Error(north.reason);
+  const first = addMovement(program, north.state, {
+    categoryId: categoryNamed("lat_vertical"),
+    name: "高位下拉",
+    gymId: north.gymId,
+  });
+  if (!first.ok) throw new Error(first.reason);
+  const second = addMovement(program, first.state, {
+    categoryId: categoryNamed("lat_vertical"),
+    name: "窄握下拉",
+    gymId: north.gymId,
+  });
+  if (!second.ok) throw new Error(second.reason);
+  const south = addGym(second.state, { name: "南館" });
+  if (!south.ok) throw new Error(south.reason);
+  const joined = setMembership(south.state, {
+    movementId: first.movementId,
+    gymId: south.gymId,
+    member: true,
+  });
+  if (!joined.ok) throw new Error(joined.reason);
+  const ranks = [
+    {
+      gymId: north.gymId,
+      categoryId: categoryNamed("lat_vertical"),
+      movementIds: [second.movementId],
+    },
+    {
+      gymId: south.gymId,
+      categoryId: categoryNamed("lat_vertical"),
+      movementIds: [first.movementId],
+    },
+  ];
+  const state = { ...joined.state, ranks };
+  const left = setMembership(state, {
+    movementId: first.movementId,
+    gymId: north.gymId,
+    member: false,
+  });
+  if (!left.ok) throw new Error(left.reason);
+  assert.equal(left.state.ranks, ranks);
+  assert.deepEqual(
+    left.state.movements.find((item) => item.id === first.movementId)?.gymIds,
+    [south.gymId],
+  );
+});
+
 void test("loadPlan can return to the earlier saved week", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const saved = savePlan(planned, {
