@@ -90,7 +90,8 @@ test("build-apk helpers inspect trees, env, and release outputs", () => {
     assert.equal(env["JAVA_HOME"], "/jdk");
     assert.equal(env["ANDROID_HOME"], "/sdk");
     const bare = toolEnv(null, null);
-    assert.equal(bare["JAVA_HOME"], undefined);
+    assert.equal(bare["JAVA_HOME"], process.env["JAVA_HOME"]);
+    assert.equal(bare["ANDROID_HOME"], process.env["ANDROID_HOME"]);
 
     runNpmCi(root, process.env, { npm: { run: false, reason: null } });
     requireNativeFit(root, pins.abiDefault, pins);
