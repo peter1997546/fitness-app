@@ -507,6 +507,23 @@ void test("leaving a gym keeps ranks when that gym rank does not list the moveme
   );
 });
 
+void test("snapshot parse rewrites a duplicated high block id from the next free number", () => {
+  const planned = adoptPlan(initialState(program), planFor(4));
+  const raw = jsonOf(planned);
+  const plan = raw["plan"] as {
+    week: { days: Array<{ blocks: Array<{ id: string }> }> };
+  };
+  const last = plan.week.days[3]?.blocks[0]?.id;
+  const first = plan.week.days[0]?.blocks[0];
+  if (!last || !first) throw new Error("block");
+  first.id = last;
+  const parsed = parseSnapshot(raw, program);
+  assert.deepEqual(
+    parsed.plan?.week.days.map((day) => day.blocks[0]?.id),
+    ["block_4", "block_2", "block_3", "block_5"],
+  );
+});
+
 void test("loadPlan can return to the earlier saved week", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const saved = savePlan(planned, {
