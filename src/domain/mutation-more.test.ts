@@ -424,6 +424,38 @@ void test("snapshot parse drops a plan whose day id is not a string", () => {
   assert.equal(parseSnapshot(raw, program).plan, null);
 });
 
+void test("addMovement joins an existing gym rank", () => {
+  const gym = addGym(adoptPlan(initialState(program), planFor(4)), {
+    name: "北館",
+  });
+  if (!gym.ok) throw new Error(gym.reason);
+  const first = addMovement(program, gym.state, {
+    categoryId: categoryNamed("lat_vertical"),
+    name: "高位下拉",
+    gymId: gym.gymId,
+  });
+  if (!first.ok) throw new Error(first.reason);
+  const raw = jsonOf(first.state);
+  raw["ranks"] = [
+    {
+      gymId: gym.gymId,
+      categoryId: "lat_vertical",
+      movementIds: [first.movementId],
+    },
+  ];
+  const parsed = parseSnapshot(raw, program);
+  const added = addMovement(program, parsed, {
+    categoryId: categoryNamed("lat_vertical"),
+    name: "窄握下拉",
+    gymId: gym.gymId,
+  });
+  if (!added.ok) throw new Error(added.reason);
+  assert.deepEqual(added.state.ranks[0]?.movementIds, [
+    first.movementId,
+    added.movementId,
+  ]);
+});
+
 void test("loadPlan can return to the earlier saved week", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const saved = savePlan(planned, {
