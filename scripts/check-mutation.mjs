@@ -56,8 +56,24 @@ function baselinePayload(report) {
 
 /**
  * @param {ReturnType<typeof loadBaseline>} baseline
+ * @param {(options?: { paths?: string[] }) =>
+ *   | {
+ *       killed: number,
+ *       survived: number,
+ *       total: number,
+ *       score: number,
+ *       files?: Record<string, { killed: number, survived: number, mutants: number }>,
+ *     }
+ *   | Promise<{
+ *       killed: number,
+ *       survived: number,
+ *       total: number,
+ *       score: number,
+ *       files?: Record<string, { killed: number, survived: number, mutants: number }>,
+ *     }>} [measure]
  */
-async function measureIncremental(baseline) {
+async function measureIncremental(baseline, measure) {
+  const run = measure ?? measureMutation;
   const plan = planMutation({ cache: baseline });
   printPlan(plan);
   if (plan.mode === "reuse") {
@@ -67,12 +83,13 @@ async function measureIncremental(baseline) {
       plan,
     );
   }
-  const fresh =
-    plan.mode === "full"
-      ? await measureMutation()
-      : await measureMutation({
-          paths: plan.affected.map((row) => row.path),
-        });
+  if (plan.mode === "full") {
+    const fresh = await run();
+    return mergeMutationReport(fresh, baseline, plan);
+  }
+  const fresh = await run({
+    paths: plan.affected.map((row) => row.path),
+  });
   return mergeMutationReport(fresh, baseline, plan);
 }
 
@@ -96,7 +113,7 @@ function finishCheck(report, baseline, gatesFile) {
 /**
  * @param {string[]} argv
  * @param {{
- *   measure?: () =>
+ *   measure?: (options?: { paths?: string[] }) =>
  *     | {
  *         killed: number,
  *         survived: number,
@@ -118,14 +135,18 @@ function finishCheck(report, baseline, gatesFile) {
 export async function main(argv, options = {}) {
   const gatesFile = options.gatesFile;
   const baselineFile = options.baselineFile ?? baselinePath;
-  if (!options.measure && argv.includes("--incremental")) {
+  if (argv.includes("--incremental")) {
     if (!fs.existsSync(baselineFile)) {
       throw new Error(
         `Missing ${baselineFile}. Run node scripts/check-mutation.mjs --write-baseline`,
       );
     }
     const baseline = loadBaseline(baselineFile);
-    return finishCheck(await measureIncremental(baseline), baseline, gatesFile);
+    return finishCheck(
+      await measureIncremental(baseline, options.measure),
+      baseline,
+      gatesFile,
+    );
   }
   const measure = options.measure ?? measureMutation;
   const report = await measure();

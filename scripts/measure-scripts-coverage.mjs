@@ -3,6 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  isRemapArtifactBranch,
+  isRemapArtifactStatement,
+} from "./product-coverage.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.join(scriptDir, "..");
@@ -73,6 +77,117 @@ function filesFromSummary(parsed, root) {
   }
   files.sort((left, right) => left.path.localeCompare(right.path));
   return files;
+}
+
+/**
+ * @param {string} text
+ */
+function lastContentLine(text) {
+  const lines = text.split("\n");
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const line = lines[index];
+    if (line !== undefined && line.trim() !== "") {
+      return { lines, lineNo: index + 1, text: line };
+    }
+  }
+  return { lines, lineNo: 0, text: "" };
+}
+
+/**
+ * @param {Map<number, boolean>} lineHits
+ * @param {number} line
+ * @param {number} count
+ */
+function markLineHit(lineHits, line, count) {
+  const previous = lineHits.get(line) ?? false;
+  lineHits.set(line, previous || count > 0);
+}
+
+/**
+ * @param {any} data
+ * @param {{ lines: string[], lineNo: number, text: string }} last
+ */
+function countLines(data, last) {
+  /** @type {Map<number, boolean>} */
+  const lineHits = new Map();
+  for (const [id, statement] of Object.entries(data.statementMap ?? {})) {
+    if (
+      isRemapArtifactStatement(last.lines, last.lineNo, last.text, statement)
+    ) {
+      continue;
+    }
+    markLineHit(lineHits, statement.start.line, data.s?.[id] ?? 0);
+  }
+  let covered = 0;
+  for (const hit of lineHits.values()) {
+    if (hit) covered += 1;
+  }
+  return { covered, total: lineHits.size };
+}
+
+/**
+ * @param {any} data
+ * @param {{ lines: string[], lineNo: number, text: string }} last
+ */
+function countBranches(data, last) {
+  let covered = 0;
+  let total = 0;
+  for (const [id, branch] of Object.entries(data.branchMap ?? {})) {
+    if (isRemapArtifactBranch(last.lines, last.lineNo, last.text, branch)) {
+      continue;
+    }
+    const counts = data.b?.[id] ?? [];
+    for (const count of counts) {
+      total += 1;
+      if (count > 0) covered += 1;
+    }
+  }
+  return { covered, total };
+}
+
+/**
+ * @param {string[]} lines
+ * @param {{ name?: string, loc?: { start?: { line?: number } } }} fn
+ */
+function isRemapArtifactFunction(lines, fn) {
+  const line = fn.loc?.start?.line ?? 0;
+  if (line !== 1) return false;
+  const text = String(lines[0]);
+  const name = fn.name ?? "";
+  return !name || !text.includes(name);
+}
+
+/**
+ * @param {any} data
+ * @param {string[]} lines
+ */
+function countFunctions(data, lines) {
+  let covered = 0;
+  let total = 0;
+  for (const [id, fn] of Object.entries(data.fnMap ?? {})) {
+    if (isRemapArtifactFunction(lines, fn)) continue;
+    total += 1;
+    if ((data.f?.[id] ?? 0) > 0) covered += 1;
+  }
+  return { covered, total };
+}
+
+/**
+ * @param {string} filePath
+ * @param {any} data
+ * @param {string} root
+ */
+function fileFromFinal(filePath, data, root) {
+  const source = fs.existsSync(filePath)
+    ? fs.readFileSync(filePath, "utf8")
+    : "";
+  const last = lastContentLine(source);
+  return {
+    path: relativePosix(root, filePath),
+    lines: countLines(data, last),
+    branches: countBranches(data, last),
+    functions: countFunctions(data, last.lines),
+  };
 }
 
 /**
@@ -152,6 +267,7 @@ function c8Args({
     "--all",
     ...include.flatMap((pattern) => ["--include", pattern]),
     ...exclude.flatMap((pattern) => ["--exclude", pattern]),
+    "--reporter=json",
     "--reporter=json-summary",
     `--reports-dir=${reportsDir}`,
     command,
@@ -183,7 +299,7 @@ function runMeasuredC8(options) {
     env: coverageEnv(),
   });
   if (result.status !== 0) {
-    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    const output = `${result.stdout || ""}${result.stderr || ""}`;
     throw new Error(
       output.trim() || `scripts coverage run exited ${result.status}`,
     );
@@ -195,17 +311,63 @@ function runMeasuredC8(options) {
  * @param {string} cwd
  */
 function readMeasuredSummary(reportsDir, cwd) {
-  const summaryPath = path.join(reportsDir, "coverage-summary.json");
-  if (!fs.existsSync(summaryPath)) {
-    throw new Error("scripts coverage run wrote no coverage-summary.json");
+  const finalPath = path.join(reportsDir, "coverage-final.json");
+  if (!fs.existsSync(finalPath)) {
+    throw new Error("scripts coverage run wrote no coverage-final.json");
   }
-  return readSummary(summaryPath, cwd);
+  return readFinal(finalPath, cwd);
+}
+
+/**
+ * @param {string} finalPath
+ * @param {string} [root]
+ */
+export function readFinal(finalPath, root = repoRoot) {
+  const parsed = JSON.parse(fs.readFileSync(finalPath, "utf8"));
+  const files = [];
+  const totals = {
+    lines: { covered: 0, total: 0 },
+    branches: { covered: 0, total: 0 },
+    functions: { covered: 0, total: 0 },
+  };
+  for (const [filePath, data] of Object.entries(parsed)) {
+    const file = fileFromFinal(filePath, data ?? {}, root);
+    files.push(file);
+    totals.lines.covered += file.lines.covered;
+    totals.lines.total += file.lines.total;
+    totals.branches.covered += file.branches.covered;
+    totals.branches.total += file.branches.total;
+    totals.functions.covered += file.functions.covered;
+    totals.functions.total += file.functions.total;
+  }
+  files.sort((left, right) => left.path.localeCompare(right.path));
+  const measured = requireMeasured(
+    coveragePercent(totals.lines.covered, totals.lines.total),
+    coveragePercent(totals.branches.covered, totals.branches.total),
+    coveragePercent(totals.functions.covered, totals.functions.total),
+  );
+  return {
+    lines: measured.lines,
+    branches: measured.branches,
+    functions: measured.functions,
+    covered: {
+      lines: totals.lines.covered,
+      branches: totals.branches.covered,
+      functions: totals.functions.covered,
+    },
+    total: {
+      lines: totals.lines.total,
+      branches: totals.branches.total,
+      functions: totals.functions.total,
+    },
+    files,
+  };
 }
 
 export function measureScriptsCoverage({
   cwd = repoRoot,
   command = "npm",
-  args = ["test"],
+  args = ["run", "test:scripts"],
   include = defaultInclude,
   exclude = defaultExclude,
 } = {}) {

@@ -96,12 +96,14 @@ function problemsIn(rel, text) {
     problems.push(`${rel}: rgba(`);
   }
   for (const match of text.matchAll(HEX)) {
-    const index = match.index ?? 0;
-    problems.push(`${rel}:${lineAt(text, index)}: hex ${match[0] ?? ""}`);
+    problems.push(
+      `${rel}:${lineAt(text, /** @type {number} */ (match.index))}: hex ${match[0]}`,
+    );
   }
   for (const match of text.matchAll(numericStylePattern())) {
-    const index = match.index ?? 0;
-    problems.push(`${rel}:${lineAt(text, index)}: ${match[0] ?? ""}`);
+    problems.push(
+      `${rel}:${lineAt(text, /** @type {number} */ (match.index))}: ${match[0]}`,
+    );
   }
   return problems;
 }

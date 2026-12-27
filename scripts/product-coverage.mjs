@@ -49,7 +49,7 @@ export function isRemapArtifactBranch(lines, lastLineNo, lastText, branch) {
   const fn = text.match(
     /(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_][A-Za-z0-9_]*)/,
   );
-  if (fn && slice.startsWith(fn[1] ?? "")) return true;
+  if (fn && slice.startsWith(String(fn[1]))) return true;
   return line === lastLineNo && isCloserLine(lastText);
 }
 

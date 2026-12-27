@@ -26,17 +26,15 @@ function functionName(message) {
 /** @param {string} message */
 function complexityValue(message) {
   const match = message.match(/complexity of (\d+)/);
-  return match?.[1] ? Number(match[1]) : null;
+  return Number(match?.[1]);
 }
 
 /** @param {import("eslint").Linter.LintMessage} message */
 function parseComplexityMessage(message) {
-  const complexity = complexityValue(message.message);
-  if (complexity === null) return null;
   return {
     line: message.line,
     name: functionName(message.message),
-    complexity,
+    complexity: complexityValue(message.message),
   };
 }
 
@@ -58,9 +56,10 @@ function functionsFromResult(result) {
   const functions = [];
   for (const message of result.messages) {
     if (message.ruleId !== "complexity") continue;
-    const parsed = parseComplexityMessage(message);
-    if (!parsed) continue;
-    functions.push({ path: posixRel(result.filePath), ...parsed });
+    functions.push({
+      path: posixRel(result.filePath),
+      ...parseComplexityMessage(message),
+    });
   }
   return functions;
 }

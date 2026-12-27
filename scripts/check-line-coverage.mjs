@@ -15,7 +15,10 @@ import { readProductCoverage } from "./product-coverage.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(scriptDir, "..");
-const c8Bin = path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
+const c8Bin =
+  process.env["LINE_COVERAGE_C8"] ||
+  path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
+const baselineFile = process.env["LINE_COVERAGE_BASELINE"] || baselinePath;
 
 function coverageEnv() {
   const env = { ...process.env };
@@ -37,6 +40,15 @@ function readLineTotals(reportsDir) {
 }
 
 function measureLineCoverage() {
+  const fixture = process.env["LINE_COVERAGE_REPORT"];
+  if (fixture) {
+    const report = JSON.parse(fs.readFileSync(fixture, "utf8"));
+    const lines = linePercent(report.covered, report.total);
+    if (lines === null) {
+      throw new Error("product line coverage is unmeasured");
+    }
+    return { covered: report.covered, total: report.total, lines };
+  }
   if (!fs.existsSync(c8Bin)) {
     throw new Error(`Missing ${c8Bin}. Run npm ci`);
   }
@@ -73,7 +85,7 @@ function measureLineCoverage() {
         env: coverageEnv(),
       },
     );
-    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    const output = `${result.stdout || ""}${result.stderr || ""}`;
     if (result.status !== 0) {
       throw new Error(
         output.trim() || `line coverage run exited ${result.status}`,
@@ -112,17 +124,17 @@ function main(argv) {
   const gates = loadGates();
   const report = measureLineCoverage();
   if (argv.includes("--write-baseline")) {
-    fs.writeFileSync(baselinePath, `${JSON.stringify(report, null, 2)}\n`);
+    fs.writeFileSync(baselineFile, `${JSON.stringify(report, null, 2)}\n`);
     printReport(report, null);
-    console.log(`wrote ${baselinePath}`);
+    console.log(`wrote ${baselineFile}`);
     return;
   }
-  if (!fs.existsSync(baselinePath)) {
+  if (!fs.existsSync(baselineFile)) {
     throw new Error(
-      `Missing ${baselinePath}. Run node scripts/check-line-coverage.mjs --write-baseline`,
+      `Missing ${baselineFile}. Run node scripts/check-line-coverage.mjs --write-baseline`,
     );
   }
-  const baseline = loadBaseline();
+  const baseline = loadBaseline(baselineFile);
   printReport(report, baseline);
   const failures = evaluateGates({ report, previous: baseline, gates });
   if (failures.length) {

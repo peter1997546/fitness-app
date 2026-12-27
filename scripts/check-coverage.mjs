@@ -6,7 +6,9 @@ import { evaluateGates, loadGates } from "./coverage-gates.mjs";
 import { measureCoverage } from "./measure-coverage.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const baselinePath = path.join(scriptDir, "coverage-baseline.json");
+const baselinePath =
+  process.env["COVERAGE_BASELINE"] ||
+  path.join(scriptDir, "coverage-baseline.json");
 
 /**
  * @param {{
@@ -40,7 +42,10 @@ function printReport(report, baseline) {
 /** @param {string[]} argv */
 function main(argv) {
   const gates = loadGates();
-  const report = measureCoverage(gates);
+  const fixture = process.env["COVERAGE_REPORT"];
+  const report = fixture
+    ? JSON.parse(fs.readFileSync(fixture, "utf8"))
+    : measureCoverage(gates);
   if (argv.includes("--write-baseline")) {
     fs.writeFileSync(baselinePath, `${JSON.stringify(report, null, 2)}\n`);
     printReport(report, null);

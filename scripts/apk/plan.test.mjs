@@ -124,6 +124,30 @@ test("loadPins rejects the unversioned android-37 package id", () => {
   assert.throws(() => loadPins(broken), /platforms;android-37\.0/);
 });
 
+test("loadPins rejects missing keys, a matching alias, a short object path, and a default ABI outside the choices", () => {
+  assert.throws(() => loadPins({}), /missing nodeMajorMin/);
+  assert.equal(loadPins(JSON.stringify(pins)).jdkMajor, 17);
+  assert.throws(() => loadPins(null), /missing nodeMajorMin/);
+  const alias = structuredClone(pins);
+  alias.android.platformAlias.target = alias.android.platformAlias.name;
+  assert.throws(() => loadPins(alias), /different directory/);
+  const shortPath = structuredClone(pins);
+  shortPath.android.cmakeObjectPathMax = 64;
+  assert.throws(() => loadPins(shortPath), /at least 128/);
+  const abi = structuredClone(pins);
+  abi.abiDefault = "not-an-abi";
+  assert.throws(() => loadPins(abi), /default ABI/);
+  assert.throws(
+    () => gradleReleaseArgs("arm64-v8a", null),
+    /cmakeObjectPathMax/,
+  );
+  assert.throws(() => assertSafeGitCommands("merge"), /must be a list/);
+  assert.throws(
+    () => assertSafeGitCommands([["merge", "--ff-only", "reset"]]),
+    /Refusing git command/,
+  );
+});
+
 test("node 22 and newer is enough, and node 21 is not", () => {
   assert.equal(nodeMeetsMinimum("v22.0.0", 22), true);
   assert.equal(nodeMeetsMinimum("22.23.5", 22), true);

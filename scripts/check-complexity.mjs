@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { evaluateGates, loadGates } from "./complexity-gates.mjs";
 import { measureComplexity } from "./measure-complexity.mjs";
 
+const gatesFile = process.env["COMPLEXITY_GATES"];
+
 /**
  * @param {{ max: number, count: number }} report
  * @param {{ max: number }} gates
@@ -19,7 +21,7 @@ function printFailures(failures) {
 }
 
 async function main() {
-  const gates = loadGates();
+  const gates = gatesFile ? loadGates(gatesFile) : loadGates();
   const report = await measureComplexity(gates);
   printTable(report, gates);
   const failures = evaluateGates({ report, gates });

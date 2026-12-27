@@ -8,7 +8,9 @@ import { measureCoverage } from "./measure-coverage.mjs";
 import { readProductCoverage } from "./product-coverage.mjs";
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const c8Bin = path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
+const c8Bin =
+  process.env["UNIT_COVERAGE_C8"] ||
+  path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
 const functionFloor = 100;
 const lineFloor = 100;
 const statementFloor = 100;
@@ -23,6 +25,14 @@ function coverageEnv() {
 }
 
 function runC8() {
+  const fixture = process.env["UNIT_COVERAGE_REPORT"];
+  if (fixture) {
+    assertFloors(JSON.parse(fs.readFileSync(fixture, "utf8")));
+    return;
+  }
+  if (!fs.existsSync(c8Bin)) {
+    throw new Error(`Missing ${c8Bin}. Run npm ci`);
+  }
   const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), "unit-coverage-"));
   const tempDirectory = fs.mkdtempSync(
     path.join(os.tmpdir(), "unit-coverage-v8-"),
@@ -149,6 +159,10 @@ function fileBranchFailures(report) {
 
 function main() {
   runC8();
+  if (process.env["UNIT_COVERAGE_SKIP_NODE"]) {
+    console.log("check:unit-coverage gates pass");
+    return;
+  }
   const report = measureCoverage();
   console.log(
     `node functions ${report.covered}/${report.total} ${report.functions}`,

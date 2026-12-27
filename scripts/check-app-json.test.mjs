@@ -40,3 +40,16 @@ test("a broken app.json fails the check", () => {
 test("appJsonProblems reports a missing expo object", () => {
   assert.deepEqual(appJsonProblems("{}\n"), ["app.json: missing expo"]);
 });
+
+test("appJsonProblems reports invalid JSON and a non-object root", () => {
+  assert.deepEqual(appJsonProblems("{"), ["app.json: invalid JSON"]);
+  assert.deepEqual(appJsonProblems("[]\n"), [
+    "app.json: root must be an object",
+  ]);
+});
+
+test("a missing app.json file fails the check", () => {
+  const result = run(["/tmp/fitness-app-missing-app.json"]);
+  assert.notEqual(result.status, 0);
+  assert.match(`${result.stdout}${result.stderr}`, /missing/);
+});

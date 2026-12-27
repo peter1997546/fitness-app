@@ -22,7 +22,7 @@ import { evaluateGates, loadGates } from "./scripts-coverage-gates.mjs";
  *   }>,
  * }} report
  */
-function printReport(report) {
+export function printReport(report) {
   console.log("path\tlines\tbranches\tfunctions");
   for (const file of report.files) {
     const lines = file.lines.total
@@ -49,9 +49,24 @@ function printReport(report) {
   );
 }
 
+/**
+ * @returns {{ cwd?: string, command?: string, args?: string[] }}
+ */
+export function measureOptions() {
+  const cwd = process.env["SCRIPTS_COVERAGE_CWD"];
+  if (!cwd) return {};
+  const command = process.env["SCRIPTS_COVERAGE_COMMAND"] || "npm";
+  const rawArgs = process.env["SCRIPTS_COVERAGE_ARGS"];
+  const args = rawArgs ? JSON.parse(rawArgs) : ["test"];
+  if (!Array.isArray(args) || args.some((item) => typeof item !== "string")) {
+    throw new Error("SCRIPTS_COVERAGE_ARGS must be a JSON string array");
+  }
+  return { cwd, command, args };
+}
+
 function main() {
   const gates = loadGates();
-  const report = measureScriptsCoverage();
+  const report = measureScriptsCoverage(measureOptions());
   printReport(report);
   const missing = missingRequiredFiles(report);
   if (missing.length) {

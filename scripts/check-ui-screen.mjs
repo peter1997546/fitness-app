@@ -65,7 +65,7 @@ export function lintScreenFrame(source) {
   const edges = source.match(/const FRAME_EDGES = \[([^\]]*)\]/);
   if (!edges) {
     problems.push("src/ui/screen.tsx: FRAME_EDGES is missing");
-  } else if (/\bbottom\b/.test(edges[1] ?? "")) {
+  } else if (/\bbottom\b/.test(String(edges[1]))) {
     problems.push("src/ui/screen.tsx: FRAME_EDGES includes bottom");
   }
   return problems;

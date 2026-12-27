@@ -58,7 +58,7 @@ if (nested.status !== 0) throw new Error(nested.stderr || nested.stdout);
 }
 
 /**
- * @param {{ files: Array<{ path: string, lines: { covered: number, total: number } }> }} report
+ * @param {{ files: Array<{ path: string, lines: { covered: number, total: number }, functions: { covered: number, total: number } }> }} report
  * @param {string} name
  */
 function fileNamed(report, name) {
@@ -83,6 +83,39 @@ test("unloaded files count as uncovered and spawned children stay visible", () =
   assert.ok(unloaded.lines.total > 0);
   assert.ok(child.lines.covered > 0);
   assert.ok(imported.lines.covered > 0);
+});
+
+test("scripts coverage keeps CLI lines after a test imports the same module", () => {
+  const dir = mkdtempSync(join(tmpdir(), "scripts-coverage-import-"));
+  writeFileSync(
+    join(dir, "cli.mjs"),
+    `export function helper() {\n  return 1;\n}\nfunction main() {\n  console.log("cli-ran");\n}\nif (process.argv[1] && process.argv[1].endsWith("cli.mjs")) main();\n`,
+  );
+  writeFileSync(
+    join(dir, "run.test.mjs"),
+    `import { spawnSync } from "node:child_process";
+import test from "node:test";
+import { helper } from "./cli.mjs";
+test("import and spawn", () => {
+  helper();
+  const result = spawnSync(process.execPath, ["cli.mjs"], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+  });
+  if (result.status !== 0) throw new Error(result.stderr || "cli failed");
+});
+`,
+  );
+  const report = measureScriptsCoverage({
+    cwd: dir,
+    command: process.execPath,
+    args: ["--test", "run.test.mjs"],
+    include: ["cli.mjs"],
+    exclude: [],
+  });
+  const cli = fileNamed(report, "cli.mjs");
+  assert.equal(cli.lines.covered, cli.lines.total);
+  assert.equal(cli.functions.covered, cli.functions.total);
 });
 
 test("missingRequiredFiles reports a required path that the run never measured", () => {

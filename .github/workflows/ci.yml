@@ -67,6 +67,9 @@ jobs:
       - name: Install the web client driver
         run: npm ci --prefix .cursor/skills/verify-fitness-app/scripts
 
+      - name: Install the CJK fallback font
+        run: sudo apt-get update && sudo apt-get install -y fontconfig fonts-droid-fallback
+
       - name: Check format
         run: npm run check:format
 
@@ -90,6 +93,9 @@ jobs:
 
       - name: Check scripts coverage floor
         run: npm run check:scripts-coverage
+
+      - name: Test scripts coverage gates
+        run: npm run test:scripts-coverage
 
       - name: Check unsaved visits stay off disk
         run: npm run verify:training-save

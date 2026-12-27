@@ -16,7 +16,8 @@ import {
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, "..", "..");
+const repoRoot =
+  process.env["UPDATE_REPO_ROOT"] || path.resolve(here, "..", "..");
 
 /**
  * @param {string} message
@@ -103,9 +104,8 @@ function readFacts() {
       fail(
         `Could not read ahead and behind counts from ${counts.stdout.trim()}.`,
       );
-    const countsParsed = parsed ?? { ahead: 0, behind: 0 };
-    ahead = countsParsed.ahead;
-    behind = countsParsed.behind;
+    ahead = parsed.ahead;
+    behind = parsed.behind;
   }
   return {
     isRepo: true,
@@ -120,7 +120,9 @@ function readFacts() {
 }
 
 function main() {
-  const pins = loadPins(fs.readFileSync(path.join(here, "pins.json"), "utf8"));
+  const pins = loadPins(
+    fs.readFileSync(path.join(repoRoot, "scripts", "apk", "pins.json"), "utf8"),
+  );
   if (!nodeMeetsMinimum(process.versions.node, pins.nodeMajorMin)) {
     fail(`Node ${process.versions.node} is below ${pins.nodeMajorMin}.`);
   }
@@ -130,7 +132,8 @@ function main() {
     console.log(first.message);
     process.exit(1);
   }
-  const fetched = git(gitFetchArgs(facts.isRepo ? facts.upstream : null), true);
+  const repoFacts = /** @type {import("./plan.mjs").GitRepoFacts} */ (facts);
+  const fetched = git(gitFetchArgs(repoFacts.upstream), true);
   if (!fetched.ok) {
     fail((fetched.stderr || "git fetch failed.").trim());
   }
