@@ -524,6 +524,44 @@ void test("snapshot parse rewrites a duplicated high block id from the next free
   );
 });
 
+void test("snapshot parse drops symbol ids instead of throwing", () => {
+  const seeded = gymPull();
+  const gym = seeded.state.gyms[0];
+  const day = seeded.state.plan?.week.days[0];
+  if (!gym || !day) throw new Error("plan");
+  const opened = mustOpen(seeded.state, day.id);
+  const raw = jsonOf(opened.state);
+  raw["currentGymId"] = Symbol("gym");
+  raw["rpLinks"] = [{ rpId: "a", movementId: Symbol("move") }];
+  raw["ranks"] = [
+    {
+      gymId: Symbol("gym"),
+      categoryId: "lat_vertical",
+      movementIds: [seeded.pull.id],
+    },
+    {
+      gymId: gym.id,
+      categoryId: "lat_vertical",
+      movementIds: [Symbol("move"), seeded.pull.id],
+    },
+  ];
+  const visit = visitOf(raw);
+  visit.slots[0] = {
+    ...(visit.slots[0] as Record<string, unknown>),
+    movementId: Symbol("move"),
+  };
+  (visit as { rpLogId?: unknown }).rpLogId = Symbol("12");
+  const parsed = parseSnapshot(raw, program);
+  const parsedVisit = parsed.visits[0];
+  const rank = parsed.ranks[0];
+  if (!parsedVisit || !rank) throw new Error("parsed");
+  assert.equal(parsed.currentGymId, null);
+  assert.deepEqual(parsed.rpLinks, []);
+  assert.equal(parsedVisit.slots[0]?.movementId, null);
+  assert.equal(parsedVisit.rpLogId, undefined);
+  assert.deepEqual(rank.movementIds, [seeded.pull.id]);
+});
+
 void test("loadPlan can return to the earlier saved week", () => {
   const planned = adoptPlan(initialState(program), planFor(4));
   const saved = savePlan(planned, {
