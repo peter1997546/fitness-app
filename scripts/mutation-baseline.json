@@ -1,8 +1,8 @@
 {
-  "killed": 858,
-  "survived": 37,
+  "killed": 860,
+  "survived": 35,
   "total": 895,
-  "score": 95.8659217877095,
+  "score": 96.08938547486034,
   "planned": 895,
   "runner": "519cf9689bda5ece212994b16be307d3c72965a3d2a92f8785c554e289651c76",
   "files": {
@@ -120,7 +120,7 @@
     },
     "src/domain/present.ts": {
       "source": "49f72db01a06c7a93c0d5b6aa3fe01f6f4b32db44492746c88ce9936fa0de27b",
-      "related": "6a193e01f4d680447e867a03186e013b049345b908c25b9d7fd838337d17569d",
+      "related": "2c40d784157b4617949e33c953bb315ff4e4017533344582ff79b73c9652e4a7",
       "killed": 3,
       "survived": 0,
       "mutants": 3
@@ -176,9 +176,9 @@
     },
     "src/storage/rp-zip.ts": {
       "source": "5e19bf8c4680521bd549366e71acfd14e63d9ac573166420dc2f4709a9caa7e5",
-      "related": "a22a20d7bb06094f363e0cfeb4cbb6f19e45c3410fbd98627199b30e836cfc2c",
-      "killed": 57,
-      "survived": 12,
+      "related": "7d19f7029b647fcd705be50c68d1d95d24f83201ff12ff86ef82403a21b0ce13",
+      "killed": 59,
+      "survived": 10,
       "mutants": 69
     },
     "src/storage/snapshot.ts": {

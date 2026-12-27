@@ -799,6 +799,32 @@ void test("a directory offset past the archive returns null", () => {
   assert.equal(readRpManifest(tracked(smashed).reader), null);
 });
 
+void test("an unsafe zip64 field returns null even when the classic record has that field", () => {
+  const manifest = text("zip64-classic");
+  const full = zip64Manifest(manifest);
+  const header = full.length - 22 - 20 - 56;
+  const unsafeCount = Uint8Array.from(full);
+  unsafeCount[unsafeCount.length - 22 + 10] = 1;
+  unsafeCount[unsafeCount.length - 22 + 11] = 0;
+  unsafeCount.fill(0xff, header + 32, header + 40);
+  assert.equal(readRpManifest(tracked(unsafeCount).reader), null);
+  const unsafeSize = Uint8Array.from(full);
+  const central = manifestLocalLength(manifest);
+  unsafeSize[unsafeSize.length - 22 + 12] = central;
+  unsafeSize[unsafeSize.length - 22 + 13] = 0;
+  unsafeSize[unsafeSize.length - 22 + 14] = 0;
+  unsafeSize[unsafeSize.length - 22 + 15] = 0;
+  unsafeSize.fill(0xff, header + 40, header + 48);
+  assert.equal(readRpManifest(tracked(unsafeSize).reader), null);
+  const unsafeOffset = Uint8Array.from(full);
+  unsafeOffset[unsafeOffset.length - 22 + 16] = central;
+  unsafeOffset[unsafeOffset.length - 22 + 17] = 0;
+  unsafeOffset[unsafeOffset.length - 22 + 18] = 0;
+  unsafeOffset[unsafeOffset.length - 22 + 19] = 0;
+  unsafeOffset.fill(0xff, header + 48, header + 56);
+  assert.equal(readRpManifest(tracked(unsafeOffset).reader), null);
+});
+
 void test("a zip64 directory with one unsafe field returns null", () => {
   const manifest = text("zip64");
   const full = zip64Manifest(manifest);
