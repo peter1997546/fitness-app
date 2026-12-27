@@ -25,8 +25,9 @@ export function requireCjkFont() {
       encoding: "utf8",
     });
   } catch (error) {
+    if (!(error instanceof Error)) throw error;
     throw new Error(
-      `Missing ${CJK_FONT}. Install fonts-droid-fallback before measuring UI/UX. ${error instanceof Error ? error.message : String(error)}`,
+      `Missing ${CJK_FONT}. Install fonts-droid-fallback before measuring UI/UX. ${error.message}`,
       { cause: error },
     );
   }
@@ -293,7 +294,7 @@ const READY_MS = Number(process.env["UIUX_MEASURE_READY_MS"] || 240000);
  * @property {string} measuredAt
  * @property {{ width: number, height: number }} viewport
  * @property {ReturnType<typeof screenRows>} screens
- * @property {Array<Dimension | undefined>} dimensions
+ * @property {Dimension[]} dimensions
  * @property {KnownTask[]} tasks
  */
 
@@ -356,9 +357,9 @@ export function parseCssColor(value) {
   const hex = text.match(/^#([0-9a-f]{6})$/);
   if (hex) {
     return {
-      r: Number.parseInt((hex[1] ?? "").slice(0, 2), 16),
-      g: Number.parseInt((hex[1] ?? "").slice(2, 4), 16),
-      b: Number.parseInt((hex[1] ?? "").slice(4, 6), 16),
+      r: Number.parseInt(String(hex[1]).slice(0, 2), 16),
+      g: Number.parseInt(String(hex[1]).slice(2, 4), 16),
+      b: Number.parseInt(String(hex[1]).slice(4, 6), 16),
       a: 1,
     };
   }
@@ -601,8 +602,7 @@ function scanSrcCopy(root) {
       rawPressableInApp += 1;
     }
     for (const match of text.matchAll(/["'`]([^"'`]+)["'`]/g)) {
-      const copy = match[1];
-      if (copy === undefined) continue;
+      const copy = String(match[1]);
       if (copyHasMarker(copy, ERROR_COPY_MARKERS)) errorCopy.add(copy);
       if (copyHasMarker(copy, EMPTY_COPY_MARKERS)) emptyCopy.add(copy);
     }
@@ -771,9 +771,8 @@ function typeStepsOf(fontSizes) {
   /** @type {number[]} */
   const typeSteps = [];
   for (let index = 1; index < fontSizes.length; index += 1) {
-    const current = fontSizes[index];
-    const previous = fontSizes[index - 1];
-    if (current === undefined || previous === undefined) continue;
+    const current = Number(fontSizes[index]);
+    const previous = Number(fontSizes[index - 1]);
     typeSteps.push(current / previous);
   }
   return typeSteps;
@@ -1270,7 +1269,11 @@ export function assembleReport({
     measuredAt,
     viewport: { ...VIEWPORT },
     screens: screenRows(screens),
-    dimensions: DIMENSION_IDS.map((id) => byId.get(id)),
+    dimensions: DIMENSION_IDS.map((id) => {
+      const dimension = byId.get(id);
+      if (!dimension) throw new Error(`missing dimension ${id}`);
+      return dimension;
+    }),
     tasks,
   };
 }
@@ -1412,7 +1415,6 @@ function compareNumeric(before, after) {
     return null;
   }
   if (before.value === after.value) {
-    if (before.status === after.status) return "same";
     return statusShift(before, after) ?? "incomparable";
   }
   return numericDirection(after.id, before.value, after.value);
@@ -1449,7 +1451,7 @@ function fallbackCompare(before, after) {
     const shift = statusShift(before, after);
     if (shift) return shift;
   }
-  return valuesEqual(before.value, after.value) ? "same" : "incomparable";
+  return "incomparable";
 }
 
 /**
@@ -1458,8 +1460,9 @@ function fallbackCompare(before, after) {
  * @returns {string}
  */
 export function compareDimension(before, after) {
-  if (!pairComparable(before, after)) return "incomparable";
-  if (!before || !after) return "incomparable";
+  if (!pairComparable(before, after) || !before || !after) {
+    return "incomparable";
+  }
   if (sameMeasured(before, after)) return "same";
   return compareNumeric(before, after) ?? fallbackCompare(before, after);
 }
@@ -1507,7 +1510,7 @@ export function compareReports(before, after) {
 /**
  * @returns {PageSample}
  */
-function collectPageSample() {
+export function collectPageSample() {
   /**
    * @param {unknown} value
    * @returns {CssColor | null}
@@ -2043,7 +2046,7 @@ function alive(pid) {
  * @param {number | undefined} pid
  * @returns {void}
  */
-function killPid(pid) {
+export function killPid(pid) {
   if (!alive(pid) || pid === undefined) return;
   try {
     process.kill(-pid, "SIGTERM");
@@ -2060,7 +2063,7 @@ function killPid(pid) {
  * @param {number | undefined} pid
  * @returns {Promise<void>}
  */
-async function waitForExit(pid) {
+export async function waitForExit(pid) {
   const start = Date.now();
   while (alive(pid) && Date.now() - start < 5000) await sleep(200);
   if (!alive(pid) || pid === undefined) return;
@@ -2092,7 +2095,7 @@ function portFree(port) {
 /**
  * @returns {Promise<number>}
  */
-async function freePort() {
+export async function freePort() {
   for (let port = 4174; port <= 4274; port += 1) {
     if (await portFree(port)) return port;
   }
@@ -2102,7 +2105,7 @@ async function freePort() {
 /**
  * @returns {string | undefined}
  */
-function chromeExecutable() {
+export function chromeExecutable() {
   if (process.env["FITNESS_VERIFY_CHROME"])
     return process.env["FITNESS_VERIFY_CHROME"];
   for (const candidate of [
@@ -2126,10 +2129,12 @@ function chromeExecutable() {
  * @returns {Promise<PlaywrightModule>}
  */
 export async function loadPlaywright() {
-  const pkg = path.join(
-    repoRoot,
-    ".cursor/skills/verify-fitness-app/scripts/node_modules/playwright/index.mjs",
-  );
+  const pkg =
+    process.env["MEASURE_UIUX_PLAYWRIGHT"] ||
+    path.join(
+      repoRoot,
+      ".cursor/skills/verify-fitness-app/scripts/node_modules/playwright/index.mjs",
+    );
   if (!fs.existsSync(pkg)) {
     const error = new Error(
       `Playwright is not installed. Run: ${PLAYWRIGHT_INSTALL}`,
@@ -2147,7 +2152,10 @@ export async function loadPlaywright() {
  * @returns {Promise<{ pid: number | undefined, url: string }>}
  */
 async function startExpo(port, logPath) {
-  if (!fs.existsSync(path.join(repoRoot, "node_modules/expo/bin/cli"))) {
+  const expoCli =
+    process.env["MEASURE_UIUX_EXPO"] ||
+    path.join(repoRoot, "node_modules/expo/bin/cli");
+  if (!fs.existsSync(expoCli)) {
     throw new Error(
       "expo is not installed. From the repository root run npm ci.",
     );
@@ -2156,14 +2164,7 @@ async function startExpo(port, logPath) {
   const logFd = fs.openSync(logPath, "a");
   const child = spawn(
     process.execPath,
-    [
-      "node_modules/expo/bin/cli",
-      "start",
-      "--web",
-      "--localhost",
-      "--port",
-      String(port),
-    ],
+    [expoCli, "start", "--web", "--localhost", "--port", String(port)],
     {
       cwd: repoRoot,
       detached: true,
@@ -2206,18 +2207,18 @@ async function startExpo(port, logPath) {
 }
 
 /**
- * @param {MeasurePage} page
- * @returns {Promise<void>}
+ * @returns {boolean}
  */
+export function pageDocumentReady() {
+  const text = document.body?.innerText ?? "";
+  return !/Bundling/i.test(text);
+}
+
+/** @param {MeasurePage} page */
 async function waitForIdle(page) {
-  await page.waitForFunction(
-    () => {
-      const text = document.body?.innerText ?? "";
-      return !/Bundling/i.test(text);
-    },
-    undefined,
-    { timeout: READY_MS },
-  );
+  await page.waitForFunction(pageDocumentReady, undefined, {
+    timeout: READY_MS,
+  });
 }
 
 /**
@@ -2225,7 +2226,7 @@ async function waitForIdle(page) {
  * @param {string} label
  * @returns {Promise<void>}
  */
-async function dumpPage(page, label) {
+export async function dumpPage(page, label) {
   const url = page.url();
   const text = await page
     .locator("body")
@@ -2253,7 +2254,7 @@ async function waitForVisibleText(page, text, exact) {
  * @param {ScreenSpec} spec
  * @returns {Promise<void>}
  */
-async function waitForScreen(page, spec) {
+export async function waitForScreen(page, spec) {
   try {
     await waitForIdle(page);
     if (spec.path) {
@@ -2531,7 +2532,7 @@ async function measureScheme(browser, url, scheme) {
  * @param {LiveScreen[]} lives
  * @returns {LiveAggregate}
  */
-function aggregateLive(lives) {
+export function aggregateLive(lives) {
   return {
     minNonTextContrast: minNumber(lives.map((item) => item.minNonTextContrast)),
     failingNonTextCount: lives.reduce(
@@ -2580,6 +2581,24 @@ function aggregateLive(lives) {
 }
 
 /**
+ * @param {MeasureReport} report
+ * @param {string} outPath
+ * @returns {MeasureReport}
+ */
+export function writeMeasuredReport(report, outPath) {
+  const problems = validateReport(report);
+  if (problems.length > 0) {
+    throw Object.assign(
+      new Error(`Incomplete report: ${problems.join("; ")}`),
+      { exitCode: 1 },
+    );
+  }
+  fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
+  fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+  return report;
+}
+
+/**
  * @param {string} outPath
  * @returns {Promise<MeasureReport>}
  */
@@ -2594,7 +2613,8 @@ export async function measureToFile(outPath) {
   /** @type {MeasureBrowser | null} */
   let browser = null;
   try {
-    expo = await startExpo(port, logPath);
+    const started = await startExpo(port, logPath);
+    expo = started;
     const chrome = chromeExecutable();
     try {
       browser = await playwright.chromium.launch({
@@ -2615,10 +2635,9 @@ export async function measureToFile(outPath) {
     /** @type {LiveScreen[]} */
     const lives = [];
     for (const scheme of ["light", "dark"]) {
-      if (!expo) throw new Error("expo did not start");
       const result = await measureScheme(
         /** @type {MeasureBrowser} */ (browser),
-        expo.url,
+        started.url,
         scheme,
       );
       screens.push(...result.screens);
@@ -2632,16 +2651,7 @@ export async function measureToFile(outPath) {
       source: readSourceMetrics(repoRoot),
       taskOutcome: readTaskOutcome(),
     });
-    const problems = validateReport(report);
-    if (problems.length > 0) {
-      throw Object.assign(
-        new Error(`Incomplete report: ${problems.join("; ")}`),
-        { exitCode: 1 },
-      );
-    }
-    fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
-    fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
-    return report;
+    return writeMeasuredReport(report, outPath);
   } finally {
     if (browser) await browser.close().catch(() => {});
     if (expo?.pid) {
@@ -2662,8 +2672,7 @@ function parseArgs(argv) {
   /** @type {Record<string, string | boolean>} */
   const flags = {};
   for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-    if (arg === undefined) continue;
+    const arg = String(argv[index]);
     if (!arg.startsWith("--")) {
       positional.push(arg);
       continue;
@@ -2707,7 +2716,6 @@ async function main(argv) {
       const report = await measureToFile(flags["out"]);
       process.stdout.write(`wrote ${flags["out"]}\n`);
       for (const dimension of report.dimensions) {
-        if (!dimension) continue;
         process.stdout.write(
           `${dimension.id} ${dimension.status} ${String(dimension.value)}\n`,
         );

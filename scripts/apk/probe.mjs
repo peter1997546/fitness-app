@@ -145,12 +145,11 @@ function inventory(root, pins, writable) {
 /**
  * @param {SdkRoot[]} list
  * @param {string} id
- * @param {string | null | undefined} rootPath
+ * @param {string} rootPath
  * @param {Pins} pins
  * @param {boolean} writable
  */
 function addRoot(list, id, rootPath, pins, writable) {
-  if (!rootPath) return;
   const resolved = path.resolve(rootPath);
   if (list.some((item) => item.path === resolved)) return;
   list.push({

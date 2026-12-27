@@ -175,8 +175,10 @@ function planCachedFiles(current, runner, cacheFiles) {
   /** @type {string[]} */
   const skipped = [];
   for (const rel of Object.keys(current).sort()) {
-    const now = current[rel];
-    if (!now) continue;
+    const now =
+      /** @type {{ source: string, related: string, mutants: number, tests: string[] }} */ (
+        current[rel]
+      );
     const reasons = fileReasons(now, cacheFiles[rel]);
     if (reasons.length) affected.push({ path: rel, reasons });
     else skipped.push(rel);

@@ -22,7 +22,7 @@ import { evaluateGates, loadGates } from "./scripts-coverage-gates.mjs";
  *   }>,
  * }} report
  */
-function printReport(report) {
+export function printReport(report) {
   console.log("path\tlines\tbranches\tfunctions");
   for (const file of report.files) {
     const lines = file.lines.total
@@ -49,7 +49,10 @@ function printReport(report) {
   );
 }
 
-function measureOptions() {
+/**
+ * @returns {{ cwd?: string, command?: string, args?: string[] }}
+ */
+export function measureOptions() {
   const cwd = process.env["SCRIPTS_COVERAGE_CWD"];
   if (!cwd) return {};
   const command = process.env["SCRIPTS_COVERAGE_COMMAND"] || "npm";

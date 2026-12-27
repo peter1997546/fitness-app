@@ -6,7 +6,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { functionPercent, loadGates } from "./coverage-gates.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-export const repoRoot = path.join(scriptDir, "..");
+export const repoRoot =
+  process.env["MEASURE_COVERAGE_ROOT"] || path.join(scriptDir, "..");
 
 /**
  * @typedef {{ path: string, covered: number, total: number }} CoverageFile
@@ -72,6 +73,9 @@ function parseLcov(text) {
 function coverageEnv(extra = {}) {
   const env = /** @type {NodeJS.ProcessEnv} */ ({ ...process.env, ...extra });
   delete env["NODE_TEST_CONTEXT"];
+  env["NODE_V8_COVERAGE"] = fs.mkdtempSync(
+    path.join(os.tmpdir(), "unit-coverage-v8-"),
+  );
   return env;
 }
 
@@ -84,31 +88,35 @@ function runCoverage(args, env = {}) {
     os.tmpdir(),
     `coverage-${process.pid}-${Date.now()}.lcov`,
   );
-  const result = spawnSync(
-    process.execPath,
-    [
-      "--experimental-test-coverage",
-      "--test-reporter=lcov",
-      `--test-reporter-destination=${lcovPath}`,
-      ...args,
-    ],
-    {
-      cwd: repoRoot,
-      encoding: "utf8",
-      env: coverageEnv(env),
-    },
-  );
-  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
-  if (result.status !== 0) {
+  const isolated = coverageEnv(env);
+  const v8Directory = isolated["NODE_V8_COVERAGE"];
+  try {
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--experimental-test-coverage",
+        "--test-reporter=lcov",
+        `--test-reporter-destination=${lcovPath}`,
+        ...args,
+      ],
+      {
+        cwd: repoRoot,
+        encoding: "utf8",
+        env: isolated,
+      },
+    );
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    if (result.status !== 0) {
+      throw new Error(output.trim() || `coverage run exited ${result.status}`);
+    }
+    if (!fs.existsSync(lcovPath)) {
+      throw new Error("coverage run wrote no lcov report");
+    }
+    return parseLcov(fs.readFileSync(lcovPath, "utf8"));
+  } finally {
     fs.rmSync(lcovPath, { force: true });
-    throw new Error(output.trim() || `coverage run exited ${result.status}`);
+    fs.rmSync(String(v8Directory), { recursive: true, force: true });
   }
-  if (!fs.existsSync(lcovPath)) {
-    throw new Error("coverage run wrote no lcov report");
-  }
-  const files = parseLcov(fs.readFileSync(lcovPath, "utf8"));
-  fs.rmSync(lcovPath, { force: true });
-  return files;
 }
 
 function testFiles() {

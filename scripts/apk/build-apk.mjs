@@ -36,7 +36,8 @@ import { ensureJdk, ensureSdk } from "./fetch.mjs";
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, "..", "..");
+const repoRoot =
+  process.env["BUILD_APK_ROOT"] || path.resolve(here, "..", "..");
 
 /**
  * @param {string} message
@@ -187,7 +188,11 @@ export function syncBuildTree(checkout, buildRoot) {
     const stat = fs.statSync(src);
     if (fs.existsSync(dest)) {
       const current = fs.statSync(dest);
-      if (current.size === stat.size && current.mtimeMs === stat.mtimeMs)
+      if (
+        current.size === stat.size &&
+        Math.abs(current.mtimeMs - stat.mtimeMs) < 1 &&
+        fs.readFileSync(dest).equals(fs.readFileSync(src))
+      )
         continue;
     }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -336,8 +341,9 @@ export function chooseBuildRoot(checkout, abi, objectPathMax) {
  * @param {Pins} pins
  */
 export function requireBuildInputs(pins) {
-  if (!nodeMeetsMinimum(process.versions.node, pins.nodeMajorMin)) {
-    fail(`Node ${process.versions.node} is below ${pins.nodeMajorMin}.`);
+  const nodeVersion = process.env["BUILD_APK_NODE"] || process.versions.node;
+  if (!nodeMeetsMinimum(nodeVersion, pins.nodeMajorMin)) {
+    fail(`Node ${nodeVersion} is below ${pins.nodeMajorMin}.`);
   }
   const abiPlan = planAbi(process.argv.slice(2), pins);
   if (!abiPlan.ok) fail(abiPlan.message);
@@ -471,7 +477,6 @@ export async function main() {
   snapshot.npm = npmSnapshot(buildRoot);
   let plan = planToolchain(snapshot, pins);
   if (plan.npm.error) fail(plan.npm.error);
-  if (plan.sdk.error) fail(plan.sdk.error);
 
   const jdkHome = await ensureJdk(checkout, pins, plan.jdk, snapshot);
   const env = toolEnv(jdkHome, null);
@@ -483,7 +488,6 @@ export async function main() {
   if (declared.error) fail(declared.error);
   snapshot = probeToolchain(checkout, pins, declared.version);
   plan = planToolchain(snapshot, pins);
-  if (plan.sdk.error) fail(plan.sdk.error);
   const sdkRoot = await ensureSdk(checkout, pins, plan.sdk, snapshot, jdkHome);
   fs.writeFileSync(
     path.join(buildRoot, "android", "local.properties"),

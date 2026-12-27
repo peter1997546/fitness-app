@@ -232,8 +232,7 @@ export function parseJdkMajor(text) {
     source.match(/(?:openjdk|java)?\s*version\s*"([^"]+)"/i) ||
     source.match(/JAVA_VERSION="([^"]+)"/);
   if (!quoted) return null;
-  const version = quoted[1];
-  if (!version) return null;
+  const version = String(quoted[1]);
   const parts = version.split(/[._+-]/).filter(Boolean);
   const major = parts[0];
   if (!major || !/^\d+$/.test(major)) return null;
@@ -453,7 +452,7 @@ export function planNpmCi({
 }
 
 /** @param {GitRepoFacts} facts */
-function dirtyText(facts) {
+export function dirtyText(facts) {
   if (typeof facts.dirtyPorcelain !== "string") return "";
   return facts.dirtyPorcelain.replace(/\s+$/, "");
 }
@@ -464,8 +463,8 @@ function diverged(facts) {
     facts.upstream &&
     Number.isInteger(facts.ahead) &&
     Number.isInteger(facts.behind) &&
-    (facts.ahead ?? 0) > 0 &&
-    (facts.behind ?? 0) > 0
+    Number(facts.ahead) > 0 &&
+    Number(facts.behind) > 0
   );
 }
 

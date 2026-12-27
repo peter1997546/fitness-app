@@ -104,9 +104,8 @@ function readFacts() {
       fail(
         `Could not read ahead and behind counts from ${counts.stdout.trim()}.`,
       );
-    const countsParsed = parsed ?? { ahead: 0, behind: 0 };
-    ahead = countsParsed.ahead;
-    behind = countsParsed.behind;
+    ahead = parsed.ahead;
+    behind = parsed.behind;
   }
   return {
     isRepo: true,
@@ -133,7 +132,8 @@ function main() {
     console.log(first.message);
     process.exit(1);
   }
-  const fetched = git(gitFetchArgs(facts.isRepo ? facts.upstream : null), true);
+  const repoFacts = /** @type {import("./plan.mjs").GitRepoFacts} */ (facts);
+  const fetched = git(gitFetchArgs(repoFacts.upstream), true);
   if (!fetched.ok) {
     fail((fetched.stderr || "git fetch failed.").trim());
   }

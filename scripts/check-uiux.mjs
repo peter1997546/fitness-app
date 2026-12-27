@@ -15,7 +15,9 @@ import { evaluateGates, loadGates } from "./uiux-gates.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(scriptDir, "..");
-const baselinePath = path.join(scriptDir, "uiux-baseline.json");
+const baselinePath =
+  process.env["UIUX_CHECK_BASELINE"] ||
+  path.join(scriptDir, "uiux-baseline.json");
 
 /**
  * @typedef {{
@@ -92,26 +94,30 @@ function ensureMapOutcome() {
   }
 }
 
-/** @returns {Promise<UiuxReport>} */
-async function measureCurrent() {
-  const fixture = process.env["UIUX_CHECK_REPORT"];
-  if (fixture) {
-    const report = JSON.parse(fs.readFileSync(fixture, "utf8"));
-    const problems = validateReport(report);
-    if (problems.length) {
-      throw new Error(`Incomplete report: ${problems.join("; ")}`);
-    }
-    return /** @type {UiuxReport} */ (report);
-  }
-  ensureMapOutcome();
-  const out = `/tmp/uiux-check-${process.pid}.json`;
-  const report = await measureToFile(out);
+/** @param {unknown} report */
+function requireComplete(report) {
   const problems = validateReport(report);
-  fs.rmSync(out, { force: true });
   if (problems.length) {
     throw new Error(`Incomplete report: ${problems.join("; ")}`);
   }
   return /** @type {UiuxReport} */ (report);
+}
+
+/** @returns {Promise<UiuxReport>} */
+async function measureCurrent() {
+  const fixture = process.env["UIUX_CHECK_REPORT"];
+  if (fixture) {
+    return requireComplete(JSON.parse(fs.readFileSync(fixture, "utf8")));
+  }
+  ensureMapOutcome();
+  const liveFixture = process.env["UIUX_LIVE_REPORT"];
+  if (liveFixture) {
+    return requireComplete(JSON.parse(fs.readFileSync(liveFixture, "utf8")));
+  }
+  const out = `/tmp/uiux-check-${process.pid}.json`;
+  const report = await measureToFile(out);
+  fs.rmSync(out, { force: true });
+  return requireComplete(report);
 }
 
 /** @param {string[]} argv */

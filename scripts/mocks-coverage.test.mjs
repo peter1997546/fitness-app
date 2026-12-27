@@ -5,8 +5,8 @@ import AsyncStorage, {
   holdAsyncStorage,
   releaseAsyncStorage,
   resetAsyncStorage,
-} from "./mocks/async-storage.mjs";
-import { getDocumentAsync } from "./mocks/expo-document-picker.mjs";
+} from "./unit/mocks/async-storage.mjs";
+import { getDocumentAsync } from "./unit/mocks/expo-document-picker.mjs";
 import {
   Directory,
   File,
@@ -15,24 +15,24 @@ import {
   readFile,
   resetFileSystem,
   throwNonError,
-} from "./mocks/expo-file-system.mjs";
+} from "./unit/mocks/expo-file-system.mjs";
 import {
   launchImageLibraryAsync,
   requestMediaLibraryPermissionsAsync,
-} from "./mocks/expo-image-picker.mjs";
+} from "./unit/mocks/expo-image-picker.mjs";
 import {
   resetRouter,
   router,
   routerCalls,
   Stack,
   useLocalSearchParams,
-} from "./mocks/expo-router.mjs";
+} from "./unit/mocks/expo-router.mjs";
 import {
   hideAsync,
   preventAutoHideAsync,
-} from "./mocks/expo-splash-screen.mjs";
-import { StatusBar } from "./mocks/expo-status-bar.mjs";
-import { GestureHandlerRootView } from "./mocks/gesture-handler.mjs";
+} from "./unit/mocks/expo-splash-screen.mjs";
+import { StatusBar } from "./unit/mocks/expo-status-bar.mjs";
+import { GestureHandlerRootView } from "./unit/mocks/gesture-handler.mjs";
 import {
   Image,
   Platform,
@@ -41,13 +41,13 @@ import {
   TextInput,
   View,
   useColorScheme,
-} from "./mocks/react-native.mjs";
+} from "./unit/mocks/react-native.mjs";
 import {
   initialWindowMetrics,
   SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
-} from "./mocks/safe-area.mjs";
+} from "./unit/mocks/safe-area.mjs";
 
 test("async-storage mock covers hold, dump, remove, clear, and fail flags", async () => {
   resetAsyncStorage();
@@ -82,6 +82,7 @@ test("async-storage mock covers hold, dump, remove, clear, and fail flags", asyn
 test("file-system mock covers offset, string writes, and missing files", async () => {
   resetFileSystem();
   putFile("file://document/note.txt", "hello");
+  putFile("file://document/bytes.bin", new Uint8Array([1, 2, 3]));
   const file = new File("file://document/note.txt");
   const handle = file.open();
   assert.equal(handle.offset, 0);
@@ -163,6 +164,8 @@ test("document picker and react-native mocks cover unused branches", async () =>
   globalThis.__platformOS = "android";
   assert.equal(Platform.OS, "android");
   globalThis.__platformOS = previousOs;
+  globalThis.__platformOS = undefined;
+  assert.equal(Platform.OS, "web");
 
   assert.equal(typeof View, "object");
   assert.equal(typeof Pressable, "object");

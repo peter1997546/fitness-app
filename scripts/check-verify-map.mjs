@@ -11,10 +11,9 @@ const verifyScript =
     repoRoot,
     ".cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs",
   );
-const featuresDir = path.join(
-  repoRoot,
-  ".cursor/skills/verify-fitness-app/features",
-);
+const featuresDir =
+  process.env["FITNESS_VERIFY_FEATURES"] ||
+  path.join(repoRoot, ".cursor/skills/verify-fitness-app/features");
 const evidenceRoot =
   process.env["FITNESS_VERIFY_EVIDENCE"] || "/tmp/fitness-verify-map-evidence";
 const fixture = path.join(

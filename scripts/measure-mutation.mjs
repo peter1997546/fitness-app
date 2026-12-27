@@ -358,9 +358,8 @@ export function runTests(root = repoRoot, files) {
  * @param {import("node:child_process").ChildProcess} child
  */
 function killTestTree(child) {
-  if (child.pid === undefined) return;
   try {
-    process.kill(-child.pid, "SIGKILL");
+    process.kill(-(/** @type {number} */ (child.pid)), "SIGKILL");
   } catch {
     child.kill("SIGKILL");
   }
@@ -436,13 +435,15 @@ function scoreMutant(root, mutant, run) {
  * @param {string} mutantPath
  */
 async function relatedMutantSurvived(root, related, mutantPath) {
-  const info = related.get(mutantPath);
-  if (info?.colocated && !(await runTestsAsync(root, [info.colocated]))) {
+  const info = /** @type {{ colocated: string | null, tests: string[] }} */ (
+    related.get(mutantPath)
+  );
+  if (info.colocated && !(await runTestsAsync(root, [info.colocated]))) {
     return false;
   }
-  const rest = (info?.tests ?? []).filter((file) => file !== info?.colocated);
+  const rest = info.tests.filter((file) => file !== info.colocated);
   if (rest.length) return runTestsAsync(root, rest);
-  if (info?.colocated) return true;
+  if (info.colocated) return true;
   return runTestsAsync(root);
 }
 
@@ -501,8 +502,10 @@ async function scoreParallel(selected, roots, related) {
     while (next < selected.length) {
       const index = next;
       next += 1;
-      const mutant = selected[index];
-      if (!mutant) continue;
+      const mutant =
+        /** @type {{ path: string, index: number, from: string, to: string }} */ (
+          selected[index]
+        );
       const row = files[mutant.path] ?? {
         killed: 0,
         survived: 0,

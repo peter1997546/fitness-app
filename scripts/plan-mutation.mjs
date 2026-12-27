@@ -34,7 +34,8 @@ export function printPlan(plan) {
  * }} [options]
  */
 export function main(options = {}) {
-  const baselineFile = options.baselineFile ?? baselinePath;
+  const baselineFile =
+    options.baselineFile ?? process.env["MUTATION_BASELINE"] ?? baselinePath;
   const cache = fs.existsSync(baselineFile) ? loadBaseline(baselineFile) : null;
   const plan = planMutation(
     options.root ? { root: options.root, cache } : { cache },

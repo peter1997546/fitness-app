@@ -152,7 +152,7 @@ function countBranches(data, last) {
 function isRemapArtifactFunction(lines, fn) {
   const line = fn.loc?.start?.line ?? 0;
   if (line !== 1) return false;
-  const text = lines[0] ?? "";
+  const text = String(lines[0]);
   const name = fn.name ?? "";
   return !name || !text.includes(name);
 }
@@ -299,7 +299,7 @@ function runMeasuredC8(options) {
     env: coverageEnv(),
   });
   if (result.status !== 0) {
-    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    const output = `${result.stdout || ""}${result.stderr || ""}`;
     throw new Error(
       output.trim() || `scripts coverage run exited ${result.status}`,
     );
@@ -367,7 +367,7 @@ export function readFinal(finalPath, root = repoRoot) {
 export function measureScriptsCoverage({
   cwd = repoRoot,
   command = "npm",
-  args = ["test"],
+  args = ["run", "test:scripts"],
   include = defaultInclude,
   exclude = defaultExclude,
 } = {}) {
