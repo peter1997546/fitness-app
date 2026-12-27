@@ -1,6 +1,6 @@
 {
   "metric": "mutation",
-  "maxDrop": 0.25,
-  "floor": 79.77653631284916,
-  "source": "First mutation run over src TypeScript. Operators flip ===/!== and &&/|| outside strings and comments. Score is 100 * killed / total. The floor is that first measured score. 0.25 points is the drop slack."
+  "maxDrop": 0,
+  "floor": 100,
+  "source": "Full mutation run over src TypeScript. Operators flip ===/!==, &&/||, relational pairs, arithmetic pairs, unary plus and minus, prefix bang removal, and condition negation outside strings, comments, types, and JSX. Score is 100 * killed / total. The floor is the measured 100 score. maxDrop is 0."
 }

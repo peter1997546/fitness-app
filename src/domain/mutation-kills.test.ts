@@ -97,7 +97,11 @@ void test("program ids, records, and ranges reject the values a flipped guard wo
   assert.throws(() => loadProgram(raw), { message: "reps" });
   first.reps = ["6", 10];
   assert.throws(() => loadProgram(raw), { message: "reps" });
+  first.reps = [6, "10"];
+  assert.throws(() => loadProgram(raw), { message: "reps" });
   first.reps = [6.5, 10];
+  assert.throws(() => loadProgram(raw), { message: "reps" });
+  first.reps = [6, 10.5];
   assert.throws(() => loadProgram(raw), { message: "reps" });
   first.reps = [-1, 10];
   assert.throws(() => loadProgram(raw), { message: "reps" });
@@ -352,6 +356,16 @@ void test("session guards reject one bad side and keep a half-filled reset", () 
       visitId: opened.visitId,
       blockId: block.id,
       index: 1.5,
+      weight: "40",
+      reps: "8",
+    }),
+    opened.state,
+  );
+  assert.equal(
+    editSet(opened.state, {
+      visitId: opened.visitId,
+      blockId: block.id,
+      index: -1,
       weight: "40",
       reps: "8",
     }),

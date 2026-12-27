@@ -254,6 +254,8 @@ void test("plans list marks the active saved plan", async () => {
   await seedState(saved);
   const tree = await renderApp(createElement(Plans));
   assert.equal(textOf(tree).includes("使用中"), true);
+  pressLabel(tree, "甲");
+  assert.equal(textOf(tree).includes("使用中"), true);
 });
 
 void test("manual screen hides next until a day count is chosen", async () => {
@@ -270,9 +272,11 @@ void test("manual board marks only the selected day", async () => {
   pressLabel(tree, "4 天");
   pressLabel(tree, "下一步");
   assert.equal(selectedLabel(tree, "第1天 上肢 A"), true);
+  assert.equal(textOf(tree).includes("第1天"), true);
   press(tree, "manual-day-lower_a");
   assert.equal(selectedLabel(tree, "第1天 上肢 A"), false);
   assert.equal(selectedLabel(tree, "第2天 下肢 A"), true);
+  assert.equal(textOf(tree).includes("第2天"), true);
 });
 
 void test("log picker hides shifted bias on a matching movement", async () => {
@@ -322,6 +326,8 @@ void test("log editor shows the previous best and the earlier session name", asy
   assert.equal(textOf(tree).includes("高位下拉"), true);
   assert.equal(textOf(tree).includes("槓鈴臥推"), false);
   assert.equal(textOf(tree).includes("還沒有紀錄"), false);
+  assert.equal(textOf(tree).includes("第1組"), true);
+  assert.equal(textOf(tree).includes("重設最佳"), true);
 });
 
 void test("movement library uses the picked gym and hides bias on a match", async () => {
@@ -357,7 +363,53 @@ void test("movement library shows shifted bias and a logged message on that card
   const ranked = await renderApp(createElement(Movements));
   pressLabel(ranked, "背闊");
   pressLabel(ranked, "垂直拉");
+  assert.equal(ranked.root.findAllByProps({ testID: "gym-members" }).length, 1);
+  const first = withRankedGym().movements.find(
+    (item) => item.name === "高位下拉" && item.gymIds.length > 0,
+  );
+  const second = withRankedGym().movements.find(
+    (item) => item.name === "窄握下拉" && item.gymIds.length > 0,
+  );
+  if (!first || !second) throw new Error("ranked");
+  const lead =
+    textOf(ranked).indexOf(first.name) < textOf(ranked).indexOf(second.name)
+      ? first
+      : second;
+  const trail = lead.id === first.id ? second : first;
+  assert.equal(
+    ranked.root.findAllByProps({ testID: `rank-up-${lead.id}` }).length,
+    0,
+  );
+  assert.equal(
+    ranked.root.findAllByProps({ testID: `rank-down-${lead.id}` }).length,
+    1,
+  );
+  assert.equal(
+    ranked.root.findAllByProps({ testID: `rank-up-${trail.id}` }).length,
+    1,
+  );
+  assert.equal(
+    ranked.root.findAllByProps({ testID: `rank-down-${trail.id}` }).length,
+    0,
+  );
   pressLabel(ranked, "移除");
   await flushUpdates();
   assert.equal(textOf(ranked).includes("已有紀錄，不能移除"), false);
+  const south = addGym(withRankedGym(), { name: "南館" });
+  if (!south.ok) throw new Error(south.reason);
+  await resetUnitEnv();
+  await seedState(south.state);
+  const emptyGym = await renderApp(createElement(Movements));
+  pressLabel(emptyGym, "背闊");
+  pressLabel(emptyGym, "垂直拉");
+  pressLabel(emptyGym, "南館");
+  assert.equal(
+    emptyGym.root.findAllByProps({ testID: "gym-members" }).length,
+    0,
+  );
+  assert.equal(textOf(emptyGym).includes("不在這間"), true);
+  assert.equal(
+    emptyGym.root.findAllByProps({ testID: "gym-others" }).length,
+    1,
+  );
 });

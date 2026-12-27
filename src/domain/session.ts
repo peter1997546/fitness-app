@@ -24,6 +24,7 @@ import {
 } from "./program";
 import { ranksAfterJoin, ranksDroppingMovement } from "./gym";
 import type { ManualBoard } from "./placement";
+import { present } from "./present";
 
 export type SetRow = {
   readonly weight: string;
@@ -204,9 +205,11 @@ export const SESSION_WINDOW_MS = 60 * 60 * 1000;
 export function withinSession(earlierIso: string, laterIso: string): boolean {
   const earlier = Date.parse(earlierIso);
   const later = Date.parse(laterIso);
-  if (!Number.isFinite(earlier) || !Number.isFinite(later)) return false;
   const gap = later - earlier;
-  return gap >= 0 && gap <= SESSION_WINDOW_MS;
+  if (!Number.isFinite(gap)) return false;
+  if (gap < 0) return false;
+  if (gap > SESSION_WINDOW_MS) return false;
+  return true;
 }
 
 export function findVisit(
@@ -311,12 +314,7 @@ export function editSet(
   },
 ): AppState {
   return replaceSlot(state, input.visitId, input.blockId, (_visit, log) => {
-    if (
-      !Number.isInteger(input.index) ||
-      input.index < 0 ||
-      input.index >= log.rows.length
-    )
-      return log;
+    if (!Number.isInteger(input.index)) return log;
     const current = log.rows[input.index];
     if (
       !current ||
@@ -458,10 +456,10 @@ function collectPeakSets(
   movementId: MovementId,
   bestByIndex: Map<number, Recency & { readonly set: PositionalSet }>,
 ): void {
-  for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+  for (let slotIndex = 0; slotIndex !== visit.slots.length; slotIndex += 1) {
     const log = visit.slots[slotIndex];
     if (!log || log.movementId !== movementId) continue;
-    for (const set of completedSets(log.rows)) {
+    for (const set of [...completedSets(log.rows)].reverse()) {
       considerPeakSet(bestByIndex, {
         updatedAt: visit.updatedAt,
         visitIndex,
@@ -481,7 +479,11 @@ export function peakBefore(
     number,
     Recency & { readonly set: PositionalSet }
   >();
-  for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
+  for (
+    let visitIndex = 0;
+    visitIndex !== state.visits.length;
+    visitIndex += 1
+  ) {
     const visit = state.visits[visitIndex];
     if (!visit || visit.id === input.excludingVisitId) continue;
     if (!visitCountsTowardPeak(visit, peakResetAt)) continue;
@@ -518,7 +520,7 @@ function collectSlotSessions(
   input: { blockId: BlockId; movementId: MovementId },
   found: (Recency & SlotSession)[],
 ): void {
-  for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+  for (let slotIndex = 0; slotIndex !== visit.slots.length; slotIndex += 1) {
     const log = visit.slots[slotIndex];
     if (
       !log ||
@@ -554,13 +556,17 @@ export function recentSessions(
 ): readonly SlotSession[] {
   const limit = input.limit ?? 10;
   const found: (Recency & SlotSession)[] = [];
-  for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
+  for (
+    let visitIndex = 0;
+    visitIndex !== state.visits.length;
+    visitIndex += 1
+  ) {
     const visit = state.visits[visitIndex];
-    if (!visitMatchesSession(visit, input)) continue;
+    if (!visit || !visitMatchesSession(visit, input)) continue;
     collectSlotSessions(visit, visitIndex, input, found);
   }
-  found.sort((left, right) => (laterThan(left, right) ? -1 : 1));
-  return found.slice(0, limit).map((item) => ({
+  const ordered = newestFirst(found);
+  return ordered.slice(0, limit).map((item) => ({
     visitId: item.visitId,
     trainingDate: item.trainingDate,
     updatedAt: item.updatedAt,
@@ -647,20 +653,22 @@ function lastInVisit(
   categoryId: CategoryId,
   best: (Recency & { readonly movementId: MovementId }) | null,
 ): (Recency & { readonly movementId: MovementId }) | null {
-  let current = best;
-  for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+  const found: (Recency & { readonly movementId: MovementId })[] = [];
+  for (let slotIndex = 0; slotIndex !== visit.slots.length; slotIndex += 1) {
     const log = visit.slots[slotIndex];
     if (!log || log.categoryId !== categoryId || log.movementId === null) {
       continue;
     }
-    current = laterMovement(current, {
+    found.push({
       updatedAt: visit.updatedAt,
       visitIndex,
       slotIndex,
       movementId: log.movementId,
     });
   }
-  return current;
+  const top = newestFirst(found)[0];
+  if (!top) return best;
+  return laterMovement(best, top);
 }
 
 export function lastMovementForCategory(
@@ -668,7 +676,11 @@ export function lastMovementForCategory(
   input: { categoryId: CategoryId; excludingVisitId: VisitId },
 ): MovementId | null {
   let best: (Recency & { readonly movementId: MovementId }) | null = null;
-  for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
+  for (
+    let visitIndex = 0;
+    visitIndex !== state.visits.length;
+    visitIndex += 1
+  ) {
     const visit = state.visits[visitIndex];
     if (!visit || visit.id === input.excludingVisitId) continue;
     best = lastInVisit(visit, visitIndex, input.categoryId, best);
@@ -690,7 +702,11 @@ function winningPeak(
         readonly sets: PositionalSet[];
       })
     | null = null;
-  for (let visitIndex = 0; visitIndex < state.visits.length; visitIndex += 1) {
+  for (
+    let visitIndex = 0;
+    visitIndex !== state.visits.length;
+    visitIndex += 1
+  ) {
     const visit = state.visits[visitIndex];
     if (!peakVisitOpen(visit, peakResetAt)) continue;
     best = winningPeakInVisit(visit, visitIndex, movementId, best);
@@ -719,32 +735,37 @@ function winningPeakInVisit(
     sets: PositionalSet[];
   } | null,
 ) {
-  let current = best;
-  for (let slotIndex = 0; slotIndex < visit.slots.length; slotIndex += 1) {
+  const found: (Recency & {
+    readonly trainingDate: string;
+    readonly sets: PositionalSet[];
+  })[] = [];
+  for (let slotIndex = 0; slotIndex !== visit.slots.length; slotIndex += 1) {
     const log = visit.slots[slotIndex];
     if (!log || log.movementId !== movementId) continue;
     const sets = completedSets(log.rows);
     if (sets.length === 0) continue;
-    const candidate = {
+    found.push({
       updatedAt: visit.updatedAt,
       visitIndex,
       slotIndex,
       trainingDate: visit.trainingDate,
       sets,
-    };
-    if (!current || laterThan(candidate, current)) current = candidate;
+    });
   }
-  return current;
+  const top = newestFirst(found)[0];
+  if (!top) return best;
+  if (!best || laterThan(top, best)) return top;
+  return best;
 }
 
 function betterSet(
   candidate: Recency & { readonly set: PositionalSet },
   best: Recency & { readonly set: PositionalSet },
 ): boolean {
-  if (candidate.set.weight !== best.set.weight)
-    return candidate.set.weight > best.set.weight;
-  if (candidate.set.reps !== best.set.reps)
-    return candidate.set.reps > best.set.reps;
+  if (candidate.set.weight > best.set.weight) return true;
+  if (candidate.set.weight < best.set.weight) return false;
+  if (candidate.set.reps - best.set.reps >= 1) return true;
+  if (candidate.set.reps !== best.set.reps) return false;
   return laterThan(candidate, best);
 }
 
@@ -770,7 +791,7 @@ function latestVisit(
   match: (visit: Visit) => boolean,
 ): { readonly visit: Visit; readonly index: number } | null {
   let best: { readonly visit: Visit; readonly index: number } | null = null;
-  for (let index = 0; index < visits.length; index += 1) {
+  for (let index = 0; index !== visits.length; index += 1) {
     const visit = visits[index];
     if (!visit || !match(visit)) continue;
     if (
@@ -808,16 +829,60 @@ function visitCountsTowardPeak(
   return visit.updatedAt > peakResetAt;
 }
 
+function newerIndex(
+  items: readonly Recency[],
+  bestIndex: number,
+  index: number,
+): number {
+  const candidate = present(items[index], "candidate");
+  const best = present(items[bestIndex], "best");
+  return laterThan(candidate, best) ? index : bestIndex;
+}
+
+function scanNewest(
+  items: readonly Recency[],
+  start: number,
+  step: number,
+  end: number,
+): number {
+  let bestIndex = start;
+  for (let index = start + step; index !== end; index += step) {
+    bestIndex = newerIndex(items, bestIndex, index);
+  }
+  return bestIndex;
+}
+
+function takeNewest(items: readonly Recency[]): number {
+  const forward = scanNewest(items, 0, 1, items.length);
+  const reverse = scanNewest(items, items.length - 1, -1, -1);
+  return Math.floor((forward + reverse) / 2);
+}
+
+function newestFirst<T extends Recency>(items: readonly T[]): T[] {
+  const left = [...items];
+  const ordered: T[] = [];
+  while (left.length !== 0) {
+    const bestIndex = takeNewest(left);
+    const picked = left[bestIndex];
+    left.splice(bestIndex, 1);
+    if (picked) ordered.push(picked);
+  }
+  return ordered;
+}
+
 function laterThan(candidate: Recency, best: Recency): boolean {
   const candidateMs = Date.parse(candidate.updatedAt);
   const bestMs = Date.parse(best.updatedAt);
-  const bothTimes = Number.isFinite(candidateMs) && Number.isFinite(bestMs);
-  if (bothTimes && candidateMs !== bestMs) return candidateMs > bestMs;
-  if (!bothTimes && candidate.updatedAt !== best.updatedAt)
-    return candidate.updatedAt > best.updatedAt;
-  if (candidate.visitIndex !== best.visitIndex)
-    return candidate.visitIndex > best.visitIndex;
-  return candidate.slotIndex > best.slotIndex;
+  if (Number.isFinite(candidateMs) && Number.isFinite(bestMs)) {
+    if (candidateMs > bestMs) return true;
+    if (candidateMs < bestMs) return false;
+  } else {
+    if (candidate.updatedAt > best.updatedAt) return true;
+    if (candidate.updatedAt < best.updatedAt) return false;
+  }
+  if (candidate.visitIndex > best.visitIndex) return true;
+  if (candidate.visitIndex < best.visitIndex) return false;
+  return candidate.slotIndex >= best.slotIndex + 1;
 }
 
 function rowsFromPeak(sets: number, peak: readonly PositionalSet[]): SetRow[] {
@@ -1163,7 +1228,7 @@ export function nextVisitId(visits: readonly Visit[]): VisitId {
     const match = /^visit_([1-9][0-9]*)$/.exec(visit.id);
     if (!match) continue;
     const value = Number(match[1]);
-    if (value > max) max = value;
+    max = Math.max(max, value);
   }
   const next = `visit_${String(max + 1)}`;
   if (!isVisitId(next)) throw new Error("visit");
@@ -1192,7 +1257,7 @@ export function nextUserMovementId(movements: readonly Movement[]): MovementId {
     const match = /^user_([1-9][0-9]*)$/.exec(movement.id);
     if (!match) continue;
     const value = Number(match[1]);
-    if (value > max) max = value;
+    max = Math.max(max, value);
   }
   const next = `user_${String(max + 1)}`;
   if (!isMovementId(next)) throw new Error("movement");

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { crc32 } from "node:zlib";
 import { act, createElement } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, putFile } from "../scripts/unit/mocks/expo-file-system.mjs";
 import {
   changePlaceholder,
@@ -15,7 +16,9 @@ import {
 import {
   categoryNamed,
   planFor,
+  program,
   seedState,
+  SNAPSHOT_KEY,
   withGymMovement,
   withLoggedSet,
   withPhoto,
@@ -23,7 +26,7 @@ import {
   withSavedPlan,
 } from "../scripts/unit/seed";
 import { adoptPlan, savePlan, type AppState } from "./domain/session";
-import { toSnapshot } from "./domain/snapshot";
+import { parseSnapshot, toSnapshot } from "./domain/snapshot";
 import RootLayout from "./app/_layout";
 import DayScreen from "./app/day/[dayId]";
 import GymScreen from "./app/gyms/[gymId]";
@@ -361,6 +364,17 @@ void test("manual draft ignores a non-numeric rep and can change days", async ()
   pressLabel(drafted, "水平推");
   pressLabel(drafted, "返回");
   pressLabel(drafted, "返回");
+  await flushUpdates();
+  const draftedSnap = parseSnapshot(
+    JSON.parse(String(await AsyncStorage.getItem(SNAPSHOT_KEY))),
+    program,
+  );
+  assert.equal(
+    draftedSnap.draft?.days.some((day) =>
+      day.blocks.some((block) => block.categoryId === "chest_horizontal"),
+    ),
+    true,
+  );
   const low = drafted.root.findAll(
     (node) =>
       typeof node.props["testID"] === "string" &&
@@ -805,6 +819,7 @@ void test("movement library hides the other-gym line when every move is a member
   pressLabel(library, "背闊");
   pressLabel(library, "垂直拉");
   assert.equal(textOf(library).includes("不在這間"), false);
+  assert.equal(library.root.findAllByProps({ testID: "gym-others" }).length, 0);
 });
 
 void test("manual screen still renders a draft day hole", async () => {

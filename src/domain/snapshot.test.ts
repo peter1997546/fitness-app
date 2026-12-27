@@ -381,8 +381,7 @@ void test("a stored week is kept instead of designed again", () => {
   assert.deepEqual(parseSnapshot(toSnapshot(parsed), program), parsed);
 });
 
-void test("version 2 puts matching-week visits on plan_1 and other weeks on the legacy id", () => {
-  const raw = jsonOf(loggedUpper(initialState(program)));
+function asVersion2(raw: Record<string, unknown>): void {
   raw["version"] = 2;
   if (!isRecord(raw["plan"])) throw new Error("plan");
   delete raw["plan"]["id"];
@@ -400,8 +399,13 @@ void test("version 2 puts matching-week visits on plan_1 and other weeks on the 
   if (!isUnknownList(raw["visits"]) || !isRecord(raw["visits"][0]))
     throw new Error("visit");
   delete raw["visits"][0]["planId"];
+}
+
+void test("version 2 puts matching-week visits on plan_1 and other weeks on the legacy id", () => {
+  const raw = jsonOf(loggedUpper(initialState(program)));
+  asVersion2(raw);
   const other = dayLabeled(3, "全身 A");
-  raw["visits"].push({
+  listOf(raw["visits"], "visits").push({
     id: "visit_2",
     weekId: "three_day",
     dayId: other.id,
@@ -428,6 +432,16 @@ void test("version 2 puts matching-week visits on plan_1 and other weeks on the 
     true,
   );
   assert.deepEqual(parseSnapshot(toSnapshot(migrated), program), migrated);
+  const legacy = jsonOf(loggedUpper(initialState(program)));
+  asVersion2(legacy);
+  const legacyVisit = recordOf(listOf(legacy["visits"], "visits")[0], "visit");
+  const legacySlots = listOf(legacyVisit["slots"], "slots");
+  const legacySlot = recordOf(legacySlots[0], "slot");
+  legacySlot["rows"] = [{ weight: "80", reps: "8" }];
+  assert.equal(
+    parseSnapshot(legacy, program).visits[0]?.slots[0]?.rows.length,
+    3,
+  );
 });
 
 void test("repair uses the active plan day when the visit matches that week", () => {
@@ -473,27 +487,35 @@ void test("old brief fields do not change the stored week", () => {
   assert.equal(parsed.plan?.week.id, "three_day");
 });
 
+function firstPlanBlock(raw: Record<string, unknown>): {
+  plan: Record<string, unknown>;
+  block: Record<string, unknown>;
+} {
+  const plan = recordOf(raw["plan"], "plan");
+  const week = recordOf(plan["week"], "week");
+  const day = recordOf(listOf(week["days"], "days")[0], "day");
+  const block = recordOf(listOf(day["blocks"], "blocks")[0], "block");
+  return { plan, block };
+}
+
 void test("sets outside 2 through 10 drop a manual plan and stay on an old designed week", () => {
   const raw = jsonOf(adoptPlan(initialState(program), planFor(3)));
-  const plan = raw["plan"];
-  if (
-    !isRecord(plan) ||
-    !isRecord(plan["week"]) ||
-    !isUnknownList(plan["week"]["days"])
-  )
-    throw new Error("week");
-  const day = plan["week"]["days"][0];
-  if (
-    !isRecord(day) ||
-    !isUnknownList(day["blocks"]) ||
-    !isRecord(day["blocks"][0])
-  )
-    throw new Error("block");
-  day["blocks"][0]["sets"] = 1;
+  const { plan, block } = firstPlanBlock(raw);
+  block["sets"] = 1;
   assert.equal(parseSnapshot(raw, program).plan, null);
-  day["blocks"][0]["sets"] = 11;
+  block["sets"] = 2;
+  assert.equal(
+    parseSnapshot(raw, program).plan?.week.days[0]?.blocks[0]?.sets,
+    2,
+  );
+  block["sets"] = 10;
+  assert.equal(
+    parseSnapshot(raw, program).plan?.week.days[0]?.blocks[0]?.sets,
+    10,
+  );
+  block["sets"] = 11;
   assert.equal(parseSnapshot(raw, program).plan, null);
-  day["blocks"][0]["sets"] = 12;
+  block["sets"] = 12;
   plan["dayCount"] = 3;
   plan["recovery"] = "ordinary";
   const kept = parseSnapshot(raw, program);
@@ -1072,4 +1094,288 @@ void test("a visit whose day is gone clears rows that have no movement", () => {
   if (!slot) throw new Error("slot");
   assert.equal(slot.movementId, null);
   assert.deepEqual(slot.rows, [{ weight: "", reps: "" }]);
+});
+
+void test("snapshot parse drops a rank whose gym id is missing, invalid, or unknown", () => {
+  const category = present(program.categories[0], "category");
+  const gym = mustOk(addGym(initialState(program), { name: "北館" }));
+  const moved = mustOk(
+    addMovement(program, gym.state, {
+      categoryId: category.id,
+      name: "甲",
+      gymId: gym.gymId,
+    }),
+  );
+  const raw = jsonOf(moved.state);
+  raw["ranks"] = [
+    { gymId: 1, categoryId: category.id, movementIds: [moved.movementId] },
+  ];
+  assert.deepEqual(parseSnapshot(raw, program).ranks, []);
+  raw["ranks"] = [
+    { gymId: "nope", categoryId: category.id, movementIds: [moved.movementId] },
+  ];
+  assert.deepEqual(parseSnapshot(raw, program).ranks, []);
+  raw["ranks"] = [
+    {
+      gymId: "gym_9",
+      categoryId: category.id,
+      movementIds: [moved.movementId],
+    },
+  ];
+  assert.deepEqual(parseSnapshot(raw, program).ranks, []);
+  raw["ranks"] = [
+    {
+      gymId: gym.gymId,
+      categoryId: category.id,
+      movementIds: [moved.movementId],
+    },
+  ];
+  assert.equal(parseSnapshot(raw, program).ranks[0]?.gymId, gym.gymId);
+});
+
+void test("snapshot parse falls back when only one stored rep end is not an integer", () => {
+  const planned = adoptPlan(initialState(program), planFor(4));
+  const raw = jsonOf(planned);
+  const { block } = firstPlanBlock(raw);
+  const fallback = present(planned.plan, "plan").week.days[0]?.blocks[0]?.reps;
+  if (!fallback) throw new Error("reps");
+  block["reps"] = [fallback[0], "10"];
+  assert.deepEqual(
+    parseSnapshot(raw, program).plan?.week.days[0]?.blocks[0]?.reps,
+    fallback,
+  );
+  block["reps"] = ["6", fallback[1]];
+  assert.deepEqual(
+    parseSnapshot(raw, program).plan?.week.days[0]?.blocks[0]?.reps,
+    fallback,
+  );
+});
+
+void test("snapshot parse falls back when a stored rep end is fractional", () => {
+  const planned = adoptPlan(initialState(program), planFor(4));
+  const raw = jsonOf(planned);
+  const { block } = firstPlanBlock(raw);
+  const fallback = present(planned.plan, "plan").week.days[0]?.blocks[0]?.reps;
+  if (!fallback) throw new Error("reps");
+  block["reps"] = [fallback[0], fallback[1] + 0.5];
+  assert.deepEqual(
+    parseSnapshot(raw, program).plan?.week.days[0]?.blocks[0]?.reps,
+    fallback,
+  );
+});
+
+void test("a stored visit keeps the saved plan day and the stored block id", () => {
+  const logged = loggedUpper(initialState(program));
+  const raw = jsonOf(logged);
+  const plan = recordOf(raw["plan"], "plan");
+  const week = recordOf(plan["week"], "week");
+  const visit = recordOf(listOf(raw["visits"], "visits")[0], "visit");
+  const day = listOf(week["days"], "days")
+    .map((item) => recordOf(item, "day"))
+    .find((item) => item["id"] === visit["dayId"]);
+  if (!day) throw new Error("day");
+  const blocks = listOf(day["blocks"], "blocks");
+  const first = recordOf(blocks[0], "block");
+  first["sets"] = 4;
+  const parsed = parseSnapshot(raw, program);
+  const parsedDay = parsed.plan?.week.days.find(
+    (item) => item.id === visit["dayId"],
+  );
+  assert.equal(parsedDay?.blocks[0]?.sets, 4);
+  const parsedVisit = parsed.visits[0];
+  const parsedSlot = parsedVisit?.slots[0];
+  if (!parsedVisit || !parsedSlot) throw new Error("visit");
+  assert.equal(parsedSlot.rows.length, 4);
+  assert.equal(parsedSlot.blockId, first["id"]);
+});
+
+void test("a short stored row list repairs to the saved plan sets", () => {
+  const logged = loggedUpper(initialState(program));
+  const short = jsonOf(logged);
+  const shortVisit = recordOf(listOf(short["visits"], "visits")[0], "visit");
+  const shortSlots = listOf(shortVisit["slots"], "slots");
+  const shortSlot = recordOf(shortSlots[0], "slot");
+  shortSlot["rows"] = [{ weight: "", reps: "" }];
+  const repaired = parseSnapshot(short, program).visits[0]?.slots[0];
+  if (!repaired) throw new Error("slot");
+  assert.equal(repaired.rows.length, 3);
+  const { plan, block } = firstPlanBlock(short);
+  plan["dayCount"] = 4;
+  block["sets"] = 1;
+  assert.equal(
+    parseSnapshot(short, program).plan?.week.days.find(
+      (item) => item.id === shortVisit["dayId"],
+    )?.blocks[0]?.sets,
+    1,
+  );
+  block["sets"] = 0;
+  assert.equal(parseSnapshot(short, program).plan, null);
+});
+
+void test("a saved plan day keeps its own sets after another plan is adopted", () => {
+  const saved = mustOk(
+    savePlan(adoptPlan(initialState(program), planFor(4, 5)), {
+      name: "五組",
+      overwrite: false,
+      plan: planFor(4, 5),
+    }),
+  );
+  const upper = saved.state.plan?.week.days.find(
+    (item) => item.label === "上肢 A",
+  );
+  if (!upper) throw new Error("day");
+  const opened = mustOpen(
+    openVisit(saved.state, {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const switched = adoptPlan(opened.state, planFor(3, 3));
+  const parsed = parseSnapshot(toSnapshot(switched), program);
+  assert.equal(parsed.visits[0]?.slots[0]?.rows.length, 5);
+});
+
+void test("a missing catalog day keeps distinct stored block ids", () => {
+  const opened = loggedUpper(initialState(program));
+  const raw = jsonOf(opened);
+  raw["version"] = 1;
+  delete raw["plan"];
+  delete raw["library"];
+  if (!isUnknownList(raw["visits"]) || !isRecord(raw["visits"][0]))
+    throw new Error("visit");
+  raw["visits"][0]["dayId"] = "missing_day";
+  const slots = listOf(raw["visits"][0]["slots"], "slots");
+  const first = recordOf(slots[0], "slot");
+  raw["visits"][0]["slots"] = [
+    first,
+    {
+      ...first,
+      blockId: "block_99",
+      rows: [{ weight: "70", reps: "6" }],
+    },
+  ];
+  const parsed = parseSnapshot(raw, program);
+  const parsedSlots = parsed.visits[0]?.slots;
+  if (!parsedSlots) throw new Error("slots");
+  assert.equal(parsedSlots.length, 2);
+  assert.equal(parsedSlots[0]?.blockId, first["blockId"]);
+  assert.equal(parsedSlots[1]?.blockId, "block_99");
+});
+
+void test("two plan blocks keep the slot matched to each block id", () => {
+  const logged = loggedUpper(initialState(program));
+  const raw = jsonOf(logged);
+  const plan = recordOf(raw["plan"], "plan");
+  const week = recordOf(plan["week"], "week");
+  const visit = recordOf(listOf(raw["visits"], "visits")[0], "visit");
+  const day = listOf(week["days"], "days")
+    .map((item) => recordOf(item, "day"))
+    .find((item) => item["id"] === visit["dayId"]);
+  if (!day) throw new Error("day");
+  const blocks = listOf(day["blocks"], "blocks");
+  const first = recordOf(blocks[0], "block");
+  blocks.push({
+    id: "block_88",
+    categoryId: first["categoryId"],
+    sets: 3,
+    reps: first["reps"],
+  });
+  const slots = listOf(visit["slots"], "slots");
+  slots.push({
+    blockId: "block_88",
+    categoryId: first["categoryId"],
+    movementId: firstSlot(raw)["movementId"],
+    rows: [
+      { weight: "60", reps: "5" },
+      { weight: "", reps: "" },
+      { weight: "", reps: "" },
+    ],
+  });
+  const parsed = parseSnapshot(raw, program);
+  assert.equal(parsed.visits[0]?.slots[1]?.rows[0]?.weight, "60");
+});
+
+void test("a saved plan day keeps its set count after another plan is adopted", () => {
+  const saved = mustOk(
+    savePlan(adoptPlan(initialState(program), planFor(4, 5)), {
+      name: "五組",
+      overwrite: false,
+      plan: planFor(4, 5),
+    }),
+  );
+  const upper = saved.state.plan?.week.days.find(
+    (item) => item.label === "上肢 A",
+  );
+  if (!upper) throw new Error("day");
+  const opened = mustOpen(
+    openVisit(saved.state, {
+      dayId: upper.id,
+      today: "2026-12-04",
+      now: "2026-12-04T08:00:00.000Z",
+    }),
+  );
+  const switched = adoptPlan(opened.state, planFor(3, 3));
+  const raw = jsonOf(switched);
+  const visit = recordOf(listOf(raw["visits"], "visits")[0], "visit");
+  const slots = listOf(visit["slots"], "slots");
+  const first = recordOf(slots[0], "slot");
+  first["rows"] = [{ weight: "", reps: "" }];
+  const parsed = parseSnapshot(raw, program);
+  const parsedSlot = parsed.visits[0]?.slots[0];
+  if (!parsedSlot) throw new Error("slot");
+  assert.equal(parsedSlot.rows.length, 5);
+});
+
+void test("a missing day keeps a stored block id and assigns a free id", () => {
+  const opened = loggedUpper(initialState(program));
+  const raw = jsonOf(opened);
+  raw["version"] = 1;
+  delete raw["plan"];
+  delete raw["library"];
+  const visit = recordOf(listOf(raw["visits"], "visits")[0], "visit");
+  visit["dayId"] = "missing_day";
+  const first = firstSlot(raw);
+  visit["slots"] = [
+    first,
+    {
+      categoryId: first["categoryId"],
+      movementId: first["movementId"],
+      rows: [{ weight: "70", reps: "6" }],
+    },
+  ];
+  const parsed = parseSnapshot(raw, program);
+  const slots = parsed.visits[0]?.slots;
+  if (!slots) throw new Error("slots");
+  assert.equal(slots.length, 2);
+  assert.equal(slots[0]?.blockId, first["blockId"]);
+  assert.equal(slots[1]?.blockId === first["blockId"], false);
+  assert.equal(slots[1]?.rows[0]?.weight, "70");
+});
+
+void test("two blocks in one category use a stored slot only once", () => {
+  const logged = loggedUpper(initialState(program));
+  const raw = jsonOf(logged);
+  const plan = recordOf(raw["plan"], "plan");
+  const week = recordOf(plan["week"], "week");
+  const visit = recordOf(listOf(raw["visits"], "visits")[0], "visit");
+  const day = listOf(week["days"], "days")
+    .map((item) => recordOf(item, "day"))
+    .find((item) => item["id"] === visit["dayId"]);
+  if (!day) throw new Error("day");
+  const blocks = listOf(day["blocks"], "blocks");
+  const first = recordOf(blocks[0], "block");
+  blocks.push({
+    id: "block_88",
+    categoryId: first["categoryId"],
+    sets: 3,
+    reps: first["reps"],
+  });
+  const slot = firstSlot(raw);
+  delete slot["blockId"];
+  const parsed = parseSnapshot(raw, program);
+  const slots = parsed.visits[0]?.slots;
+  if (!slots) throw new Error("slots");
+  assert.equal(slots[0]?.rows[0]?.weight, "80");
+  assert.equal(slots[1]?.rows[0]?.weight, "");
 });

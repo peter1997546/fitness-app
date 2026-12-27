@@ -374,31 +374,37 @@ function GymMovementCard({
         }
         accessibilityLabel={member ? "已在這間" : "在這間"}
       />
-      {showMoves && index > 0 ? (
-        <BorderButton
-          label="上移"
-          onPress={() =>
-            moveInRank({
-              gymId,
-              categoryId: detailId,
-              movementId: movement.id,
-              direction: "up",
-            })
-          }
-        />
-      ) : null}
-      {showMoves && index >= 0 && index < members.length - 1 ? (
-        <BorderButton
-          label="下移"
-          onPress={() =>
-            moveInRank({
-              gymId,
-              categoryId: detailId,
-              movementId: movement.id,
-              direction: "down",
-            })
-          }
-        />
+      {showMoves ? (
+        <>
+          {index > 0 ? (
+            <BorderButton
+              label="上移"
+              testID={`rank-up-${movement.id}`}
+              onPress={() =>
+                moveInRank({
+                  gymId,
+                  categoryId: detailId,
+                  movementId: movement.id,
+                  direction: "up",
+                })
+              }
+            />
+          ) : null}
+          {index < members.length - 1 ? (
+            <BorderButton
+              label="下移"
+              testID={`rank-down-${movement.id}`}
+              onPress={() =>
+                moveInRank({
+                  gymId,
+                  categoryId: detailId,
+                  movementId: movement.id,
+                  direction: "down",
+                })
+              }
+            />
+          ) : null}
+        </>
       ) : null}
     </Surface>
   );

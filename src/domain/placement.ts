@@ -23,12 +23,7 @@ export type ManualBoard = {
 const REP_END = /^\d+$/;
 
 function dayAt(board: ManualBoard, dayIndex: number): Day | null {
-  if (
-    !Number.isInteger(dayIndex) ||
-    dayIndex < 0 ||
-    dayIndex >= board.days.length
-  )
-    return null;
+  if (!Number.isInteger(dayIndex)) return null;
   return board.days[dayIndex] ?? null;
 }
 
@@ -230,7 +225,6 @@ export function shiftCategory(
   if (!day) return board;
   const index = day.blocks.findIndex((block) => block.id === input.blockId);
   const next = index + input.direction;
-  if (index < 0 || next < 0 || next >= day.blocks.length) return board;
   const blocks = [...day.blocks];
   const current = blocks[index];
   const neighbor = blocks[next];

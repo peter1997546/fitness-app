@@ -118,7 +118,7 @@ export default function MovementScreen() {
       <PrimaryButton label="加入照片" onPress={() => void pickPhoto()} />
       {photoError ? <Text role="body">無法加入照片</Text> : null}
       {current.photoIds.length > 0 ? (
-        <PeerRow>
+        <PeerRow testID="movement-photo-list">
           {current.photoIds.map((photoId, index) => (
             <PeerCell key={photoId}>
               <PhotoRow

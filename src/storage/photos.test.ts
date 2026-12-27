@@ -7,6 +7,10 @@ import {
   resetFileSystem,
   throwNonError,
 } from "../../scripts/unit/mocks/expo-file-system.mjs";
+import {
+  Directory,
+  Paths,
+} from "../../scripts/unit/mocks/expo-file-system.mjs";
 import { deletePhoto, photoUri, writePhoto } from "./photos";
 
 void test("photoUri points at the document photos folder", () => {
@@ -21,6 +25,7 @@ void test("writePhoto copies the source and deletePhoto removes it", async () =>
   resetFileSystem();
   putFile("file://cache/in.jpg", new Uint8Array([1, 2, 3]));
   await writePhoto("photo_1" as never, "file://cache/in.jpg");
+  assert.equal(new Directory(Paths.document, "photos").exists, true);
   const stored: unknown = readFile("file://document/photos/photo_1.jpg");
   assert.equal(stored instanceof Uint8Array, true);
   assert.deepEqual(Array.from(stored as Uint8Array), [1, 2, 3]);

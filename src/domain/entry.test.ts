@@ -22,6 +22,7 @@ void test("parseWeight accepts a kilogram amount and rejects junk", () => {
 
 void test("parseReps accepts a count of at least one", () => {
   assert.equal(parseReps("8"), 8);
+  assert.equal(parseReps("1"), 1);
   assert.equal(parseReps(" 12 "), 12);
   assert.equal(parseReps(""), null);
   assert.equal(parseReps("0"), null);
@@ -47,4 +48,9 @@ void test("completedInRow keeps a filled row and drops a blank or junk row", () 
   assert.equal(completedInRow({ index: 0, weight: "", reps: "8" }), null);
   assert.equal(completedInRow({ index: 0, weight: "40", reps: "" }), null);
   assert.equal(completedInRow({ index: 0, weight: "40", reps: "0" }), null);
+  assert.deepEqual(completedInRow({ index: 0, weight: "40", reps: "1" }), {
+    index: 0,
+    weight: 40,
+    reps: 1,
+  });
 });

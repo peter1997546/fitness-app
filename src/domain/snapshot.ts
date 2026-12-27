@@ -560,9 +560,9 @@ function parseRankItem(
   if (!isRecord(item)) return null;
   const gymId = item["gymId"];
   const categoryId = item["categoryId"];
-  if (typeof gymId !== "string" || !isGymId(gymId) || !gymIds.has(gymId)) {
-    return null;
-  }
+  if (typeof gymId !== "string") return null;
+  if (!isGymId(gymId)) return null;
+  if (!gymIds.has(gymId)) return null;
   if (typeof categoryId !== "string") return null;
   const resolved = resolveCategory(program, categoryId, null);
   if (!resolved) return null;
@@ -1166,18 +1166,20 @@ function readStoredBlockId(item: Record<string, unknown>): BlockId | null {
 function readStoredReps(value: unknown, fallback: Range): Range {
   const copy: Range = [fallback[0], fallback[1]];
   if (!isUnknownList(value) || value.length !== 2) return copy;
-  const low = value[0];
-  const high = value[1];
-  if (typeof low !== "number" || typeof high !== "number") return copy;
-  if (
-    !Number.isInteger(low) ||
-    !Number.isInteger(high) ||
-    low < 1 ||
-    high > 99 ||
-    low > high
-  )
-    return copy;
+  const low = storedInteger(value[0]);
+  const high = storedInteger(value[1]);
+  if (low === null) return copy;
+  if (high === null) return copy;
+  if (low < 1) return copy;
+  if (high > 99) return copy;
+  if (low > high) return copy;
   return [low, high];
+}
+
+function storedInteger(value: unknown): number | null {
+  if (typeof value !== "number") return null;
+  if (!Number.isInteger(value)) return null;
+  return value;
 }
 
 function readBlockCategory(
@@ -1196,7 +1198,7 @@ function readRpLogId(value: unknown): string | undefined {
   if (typeof value !== "string" || !/^[1-9][0-9]*$/.test(value))
     return undefined;
   const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed < 1 || String(parsed) !== value)
+  if (!Number.isSafeInteger(parsed) || String(parsed) !== value)
     return undefined;
   return value;
 }

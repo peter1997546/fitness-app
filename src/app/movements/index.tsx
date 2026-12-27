@@ -99,8 +99,8 @@ export default function Movements() {
           onPickGym={setPickedGymId}
           onRemove={(movementId) => {
             const result = removeMovement({ movementId });
-            if (!result.ok && result.reason === "logged") {
-              setBlocked(movementId);
+            if (!result.ok) {
+              if (result.reason === "logged") setBlocked(movementId);
               return;
             }
             setBlocked(null);
@@ -269,6 +269,7 @@ function RankedLists({
     <>
       {members.length > 0 ? (
         <CardStack
+          testID="gym-members"
           movements={members}
           ranked
           rankedGym={rankedGym}
@@ -281,6 +282,7 @@ function RankedLists({
       {others.length > 0 ? <Text role="body">不在這間</Text> : null}
       {others.length > 0 ? (
         <CardStack
+          testID="gym-others"
           movements={others}
           ranked={false}
           rankedGym={rankedGym}
@@ -295,6 +297,7 @@ function RankedLists({
 }
 
 function CardStack({
+  testID,
   movements,
   ranked,
   rankedGym,
@@ -303,6 +306,7 @@ function CardStack({
   onRemove,
   moveInRank,
 }: {
+  testID?: string;
   movements: readonly Movement[];
   ranked: boolean;
   rankedGym: ReturnType<typeof rankedGymOf>;
@@ -312,7 +316,7 @@ function CardStack({
   moveInRank: ReturnType<typeof useTraining>["moveInRank"];
 }) {
   return (
-    <Stack gap="sm">
+    <Stack gap="sm" {...(testID ? { testID } : {})}>
       {movements.map((movement, index) => (
         <MovementCard
           key={movement.id}
@@ -376,7 +380,6 @@ function MovementCard({
 }) {
   const { state } = useTraining();
   const progress = movementProgress(state, movement.id);
-  const showMoves = rank !== null && rank.count >= 2 && rankedGym !== null;
   return (
     <Surface>
       <Text role="title">{movement.name}</Text>
@@ -398,14 +401,15 @@ function MovementCard({
         </Text>
       ) : null}
       <PeerRow>
-        <RankButtons
-          showMoves={showMoves}
-          rank={rank}
-          rankedGym={rankedGym}
-          detailId={detailId}
-          movementId={movement.id}
-          moveInRank={moveInRank}
-        />
+        {rank && rankedGym ? (
+          <RankButtons
+            rank={rank}
+            rankedGym={rankedGym}
+            detailId={detailId}
+            movementId={movement.id}
+            moveInRank={moveInRank}
+          />
+        ) : null}
         <PeerCell>
           <BorderButton
             label="編輯"
@@ -434,21 +438,18 @@ function MovementCard({
 }
 
 function RankButtons({
-  showMoves,
   rank,
   rankedGym,
   detailId,
   movementId,
   moveInRank,
 }: {
-  showMoves: boolean;
-  rank: { readonly index: number; readonly count: number } | null;
-  rankedGym: ReturnType<typeof rankedGymOf>;
+  rank: { readonly index: number; readonly count: number };
+  rankedGym: NonNullable<ReturnType<typeof rankedGymOf>>;
   detailId: CategoryId;
   movementId: MovementId;
   moveInRank: ReturnType<typeof useTraining>["moveInRank"];
 }) {
-  if (!showMoves || !rank || !rankedGym) return null;
   return (
     <>
       {rank.index > 0 ? (

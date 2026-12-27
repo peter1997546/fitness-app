@@ -27,8 +27,8 @@ void test("formatTrainingDate names an undated session and leaves other days unc
 void test("formatPeak keeps the set index", () => {
   assert.equal(
     formatPeak([
-      { index: 0, weight: 80, reps: 8 },
       { index: 2, weight: 70, reps: 6 },
+      { index: 0, weight: 80, reps: 8 },
     ]),
     "第1組 80 kg × 8，第3組 70 kg × 6",
   );

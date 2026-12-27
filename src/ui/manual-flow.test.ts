@@ -136,7 +136,9 @@ void test("placing an offered category stays on that region and a foreign catego
   );
   assert.deepEqual(selectDay(board, 3), board);
   assert.deepEqual(selectDay(board, -1), board);
-  const dayTwo = selectDay(board, 1);
+  const dayTwo = boardStep(selectDay(board, 1));
+  assert.equal(dayTwo.dayIndex, 1);
+  assert.equal(boardStep(selectDay(dayTwo, 0)).dayIndex, 0);
   const regions = openRegions(dayTwo);
   assert.equal(regions.kind, "region");
   const chest = openCategories(
@@ -347,6 +349,15 @@ void test("chest offers its three variants", () => {
       (item) => item.id,
     ),
     ["chest_horizontal", "chest_incline", "chest_isolation"],
+  );
+});
+
+void test("offered regions are empty when the day index is off the board", () => {
+  const board = emptyBoard(program, 4);
+  assert.deepEqual(offeredRegions(program, board, 9), []);
+  assert.deepEqual(
+    offeredRegions(program, board, 0).map((region) => region.id),
+    catalogRegions(program).map((region) => region.id),
   );
 });
 

@@ -12,6 +12,7 @@ void test("a wide photo keeps width over height", () => {
 
 void test("a zero, negative, or non-finite side has no ratio", () => {
   assert.equal(photoAspectRatio({ width: 0, height: 360 }), null);
+  assert.equal(photoAspectRatio({ width: 120, height: 0 }), null);
   assert.equal(photoAspectRatio({ width: 120, height: -1 }), null);
   assert.equal(photoAspectRatio({ width: Number.NaN, height: 360 }), null);
   assert.equal(

@@ -9,6 +9,9 @@ type Source = {
   method: 0 | 8 | 12;
   flags?: number;
   zeroLocalSizes?: boolean;
+  localExtra?: Uint8Array;
+  extra?: Uint8Array;
+  comment?: Uint8Array;
 };
 
 type Payload = { name: string; start: number; length: number };
@@ -56,6 +59,9 @@ function archive(sources: readonly Source[]): {
     const name = Buffer.from(entry.name);
     const flags = entry.flags ?? 0;
     const zero = entry.zeroLocalSizes === true;
+    const localExtra = Buffer.from(entry.localExtra ?? []);
+    const extra = Buffer.from(entry.extra ?? []);
+    const comment = Buffer.from(entry.comment ?? []);
     const local = Buffer.concat([
       le32(0x04034b50),
       le16(20),
@@ -67,14 +73,15 @@ function archive(sources: readonly Source[]): {
       le32(zero ? 0 : entry.compressed.length),
       le32(zero ? 0 : entry.data.length),
       le16(name.length),
-      le16(0),
+      le16(localExtra.length),
       name,
+      localExtra,
       entry.compressed,
     ]);
     locals.push(local);
     payloads.push({
       name: entry.name,
-      start: offset + 30 + name.length,
+      start: offset + 30 + name.length + localExtra.length,
       length: entry.compressed.length,
     });
     central.push(
@@ -90,13 +97,15 @@ function archive(sources: readonly Source[]): {
         le32(entry.compressed.length),
         le32(entry.data.length),
         le16(name.length),
-        le16(0),
-        le16(0),
+        le16(extra.length),
+        le16(comment.length),
         le16(0),
         le16(0),
         le32(0),
         le32(offset),
         name,
+        extra,
+        comment,
       ]),
     );
     offset += local.length;
@@ -894,6 +903,42 @@ void test("a central directory cut inside one header returns null", () => {
   assert.equal(readRpManifest(tracked(cut).reader), null);
 });
 
+void test("a central directory that stops inside any header field returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  for (const size of [9, 11, 23, 27, 29, 31, 33, 45]) {
+    const cut = Uint8Array.from(built.bytes);
+    const eocd = cut.length - 22;
+    cut[eocd + 12] = size;
+    cut[eocd + 13] = 0;
+    cut[eocd + 14] = 0;
+    cut[eocd + 15] = 0;
+    assert.equal(readRpManifest(tracked(cut).reader), null);
+  }
+});
+
+void test("a central header needs 46 bytes and a full header still reads", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const payload = built.payloads[0];
+  if (!payload) throw new Error("payload");
+  const directory = payload.start + payload.length;
+  const short = Uint8Array.from(built.bytes);
+  const eocd = short.length - 22;
+  short[eocd + 12] = 45;
+  short[eocd + 13] = 0;
+  short[eocd + 14] = 0;
+  short[eocd + 15] = 0;
+  assert.equal(directory + 45 <= short.length, true);
+  assert.equal(readRpManifest(tracked(short).reader), null);
+  assert.equal(
+    Buffer.from(readRpManifest(tracked(built.bytes).reader) ?? []).toString(),
+    "manifest",
+  );
+});
+
 void test("a zip64 header that only marks uncompressed size still reads", () => {
   const manifest = text("zip64-uncomp");
   const partial = Uint8Array.from(zip64Partial(manifest, "size"));
@@ -910,4 +955,236 @@ void test("a zip64 header that marks only the uncompressed size with one extra v
   const manifest = text("zip64-uncomp-one");
   const bytes = zip64OneSize(manifest, "uncompressed");
   assert.deepEqual(readRpManifest(tracked(bytes).reader), manifest);
+});
+
+void test("a commented archive still finds the manifest and a short file does not", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const comment = Buffer.alloc(60000, 65);
+  const commented = Buffer.concat([built.bytes, comment]);
+  commented[built.bytes.length - 2] = comment.length & 255;
+  commented[built.bytes.length - 1] = comment.length >> 8;
+  assert.equal(
+    Buffer.from(readRpManifest(tracked(commented).reader) ?? []).toString(),
+    "manifest",
+  );
+  assert.equal(
+    readRpManifest(tracked(built.bytes.subarray(0, 21)).reader),
+    null,
+  );
+  assert.equal(readRpManifest(tracked(new Uint8Array()).reader), null);
+  const empty = Buffer.alloc(22);
+  empty.writeUInt32LE(0x06054b50, 0);
+  assert.equal(readRpManifest(tracked(empty).reader), null);
+  const farComment = Buffer.alloc(65500, 66);
+  const far = Buffer.concat([built.bytes, farComment]);
+  far[built.bytes.length - 2] = farComment.length & 255;
+  far[built.bytes.length - 1] = farComment.length >> 8;
+  assert.equal(
+    Buffer.from(readRpManifest(tracked(far).reader) ?? []).toString(),
+    "manifest",
+  );
+});
+
+void test("local extra, central extra, and a central comment still expose the manifest", () => {
+  const manifest = text("extra-manifest");
+  const built = archive([
+    {
+      name: "manifest.json",
+      data: manifest,
+      method: 0,
+      localExtra: Uint8Array.from([1, 2, 3, 4]),
+      extra: Uint8Array.from([9, 9, 0, 0]),
+      comment: Uint8Array.from([7, 7]),
+    },
+  ]);
+  assert.deepEqual(readRpManifest(tracked(built.bytes).reader), manifest);
+});
+
+void test("a zip64 directory count at the safe integer limit still finds the manifest", () => {
+  const manifest = text("safe-count");
+  const bytes = zip64Manifest(manifest);
+  const copy = Buffer.from(bytes);
+  const eocd64 = copy.length - 22 - 20 - 56;
+  copy.writeBigUInt64LE(BigInt(Number.MAX_SAFE_INTEGER), eocd64 + 32);
+  assert.deepEqual(readRpManifest(tracked(copy).reader), manifest);
+  copy.writeBigUInt64LE(BigInt(Number.MAX_SAFE_INTEGER) + 1n, eocd64 + 32);
+  assert.equal(readRpManifest(tracked(copy).reader), null);
+});
+
+void test("the manifest can sit behind another directory entry with extra and comment", () => {
+  const manifest = text("second-manifest");
+  const built = archive([
+    {
+      name: "notes.txt",
+      data: text("skip"),
+      method: 0,
+      extra: Uint8Array.from([1, 2, 3, 4]),
+      comment: Uint8Array.from([5, 6]),
+    },
+    {
+      name: "manifest.json",
+      data: manifest,
+      method: 0,
+      localExtra: Uint8Array.from([7, 8]),
+    },
+  ]);
+  assert.deepEqual(readRpManifest(tracked(built.bytes).reader), manifest);
+});
+
+void test("a central header missing any required field returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const payload = built.payloads[0];
+  if (!payload) throw new Error("payload");
+  const directory = payload.start + payload.length;
+  for (const size of [9, 11, 23, 27, 29, 31, 33, 45]) {
+    const cut = new Uint8Array(directory + size + 22);
+    cut.set(built.bytes.subarray(0, directory + size));
+    cut.set(built.bytes.subarray(built.bytes.length - 22), directory + size);
+    cut[directory + size + 12] = size;
+    cut[directory + size + 13] = 0;
+    cut[directory + size + 14] = 0;
+    cut[directory + size + 15] = 0;
+    cut[directory + size + 16] = 0;
+    cut[directory + size + 17] = 0;
+    cut[directory + size + 18] = 0;
+    cut[directory + size + 19] = 0;
+    assert.equal(readRpManifest(tracked(cut).reader), null);
+  }
+});
+
+void test("a zip64 extra shorter than one field header returns null", () => {
+  const manifest = text("zip64");
+  const full = zip64Manifest(manifest);
+  const smashed = Uint8Array.from(full);
+  const central = manifestLocalLength(manifest);
+  smashed[central + 30] = 2;
+  smashed[central + 31] = 0;
+  assert.equal(readRpManifest(tracked(smashed).reader), null);
+});
+
+void test("an EOCD at the start of the file still finds a manifest stored in the comment", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("comment-manifest"), method: 0 },
+  ]);
+  const payload = built.payloads[0];
+  if (!payload) throw new Error("payload");
+  const body = Buffer.from(built.bytes.subarray(0, built.bytes.length - 22));
+  const directory = payload.start + payload.length;
+  body.writeUInt32LE(22, directory + 42);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(body.length - directory, 12);
+  eocd.writeUInt32LE(22 + directory, 16);
+  eocd.writeUInt16LE(body.length, 20);
+  const wrapped = Buffer.concat([eocd, body]);
+  assert.equal(
+    Buffer.from(readRpManifest(tracked(wrapped).reader) ?? []).toString(),
+    "comment-manifest",
+  );
+});
+
+void test("reads that start before the file or past the last byte return null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const reader = tracked(built.bytes).reader;
+  assert.equal(
+    readRpManifest({
+      size: reader.size,
+      read(offset, length) {
+        if (offset < 0) throw new Error("negative");
+        return reader.read(offset, length);
+      },
+    }) !== null,
+    true,
+  );
+  assert.equal(
+    readRpManifest({
+      size: 0,
+      read() {
+        return new Uint8Array();
+      },
+    }),
+    null,
+  );
+});
+
+void test("a reader that cannot read the empty end of the file returns null", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  const reader: ByteReader = {
+    size: built.bytes.length,
+    read(offset, length) {
+      if (offset === built.bytes.length && length === 0) {
+        return new Uint8Array([0]);
+      }
+      return built.bytes.subarray(offset, offset + length);
+    },
+  };
+  assert.equal(readRpManifest(reader), null);
+});
+
+void test("an empty stored manifest at the end of its local file still reads", () => {
+  const built = archive([
+    { name: "manifest.json", data: new Uint8Array(), method: 0 },
+  ]);
+  assert.deepEqual(
+    readRpManifest(tracked(built.bytes).reader),
+    new Uint8Array(),
+  );
+});
+
+void test("a trailing empty directory entry still finds the manifest", () => {
+  const built = archive([
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+    { name: "", data: text("pad"), method: 0 },
+  ]);
+  assert.equal(
+    Buffer.from(readRpManifest(tracked(built.bytes).reader) ?? []).toString(),
+    "manifest",
+  );
+});
+
+void test("the manifest can sit behind a leading empty directory entry", () => {
+  const built = archive([
+    { name: "", data: text("pad"), method: 0 },
+    { name: "manifest.json", data: text("manifest"), method: 0 },
+  ]);
+  assert.equal(
+    Buffer.from(readRpManifest(tracked(built.bytes).reader) ?? []).toString(),
+    "manifest",
+  );
+});
+
+void test("a zip64 locator read before the file returns null", () => {
+  const manifest = text("zip64");
+  const full = zip64Manifest(manifest);
+  const body = Buffer.from(full.subarray(0, full.length - 22));
+  const eocd = Buffer.from(full.subarray(full.length - 22));
+  const wrapped = Buffer.concat([eocd, body]);
+  const reader: ByteReader = {
+    size: wrapped.length,
+    read(offset, length) {
+      if (offset < 0) throw new Error("negative");
+      return wrapped.subarray(offset, offset + length);
+    },
+  };
+  assert.equal(readRpManifest(reader), null);
+});
+
+void test("a zip64 extra header of exactly four bytes returns null", () => {
+  const manifest = text("zip64");
+  const full = zip64Manifest(manifest);
+  const smashed = Uint8Array.from(full);
+  const central = manifestLocalLength(manifest);
+  smashed[central + 30] = 4;
+  smashed[central + 31] = 0;
+  assert.equal(readRpManifest(tracked(smashed).reader), null);
 });

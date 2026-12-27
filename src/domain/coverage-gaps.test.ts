@@ -287,6 +287,9 @@ void test("program lookups reject unknown ids and bad catalog fields", () => {
   const inverted = cloneSource();
   firstCategory(inverted)["reps"] = [10, 6];
   assert.throws(() => loadProgram(inverted));
+  const zeroRange = cloneSource();
+  firstCategory(zeroRange)["reps"] = [0, 5];
+  assert.deepEqual(loadProgram(zeroRange).categories[0]?.reps, [0, 5]);
   const badSets = cloneSource();
   const weekRaw = firstWeek(badSets);
   const dayRaw = firstDay(weekRaw);

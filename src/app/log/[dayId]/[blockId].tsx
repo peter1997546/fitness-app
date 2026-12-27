@@ -116,7 +116,7 @@ function LogBody({
   onPicked: () => void;
   onPickAgain: () => void;
 }) {
-  const missing = missingLogScreen(dayPlan, dayId, block, found);
+  const missing = missingLogScreen(dayPlan, dayId, block);
   if (missing) return missing;
   return (
     <LogReady
@@ -149,8 +149,11 @@ function LogReady({
   onPickAgain: () => void;
 }) {
   const visit = visitById(state, activeVisit);
-  const log = visit?.slots.find((item) => item.blockId === block.id) ?? null;
-  if (!visit || !log) return <Screen back avoidKeyboard />;
+  if (!visit) return <Screen back avoidKeyboard />;
+  const log = present(
+    visit.slots.find((item) => item.blockId === block.id),
+    "slot",
+  );
   const movement = movementById(state, log.movementId);
   if (picking || !movement) {
     return (
@@ -215,7 +218,6 @@ function missingLogScreen(
   dayPlan: ReturnType<typeof dayPlanFor>,
   dayId: DayId | null,
   block: ReturnType<typeof blockFor>,
-  found: ReturnType<typeof category>,
 ) {
   if (!dayPlan || !dayId) {
     return (
@@ -224,7 +226,7 @@ function missingLogScreen(
       </Screen>
     );
   }
-  if (!block || !found) {
+  if (!block) {
     return (
       <Screen back>
         <Text role="largeTitle">找不到這個種類</Text>

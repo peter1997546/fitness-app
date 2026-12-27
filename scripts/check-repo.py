@@ -75,7 +75,7 @@ HEADINGS = [
     "## Verification",
 ]
 
-REQUIRED_JOBS = ("hygiene", "mobile", "client", "boot", "audit", "apk")
+REQUIRED_JOBS = ("hygiene", "mobile", "client", "boot", "audit", "apk", "mutation")
 
 ADVISORY_URL = "https://github.com/peter1997546/fitness-app/security/advisories/new"
 CONDUCT_EMAIL = "peter1997546@gmail.com"

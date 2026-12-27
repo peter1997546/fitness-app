@@ -1,4 +1,4 @@
-import { completedInRow } from "./entry";
+import { parseReps, parseWeight } from "./entry";
 import { present } from "./present";
 import { addGym, ranksAfterJoin } from "./gym";
 import {
@@ -760,7 +760,7 @@ function rowsForLog(sets: readonly RpLogSet[]): SetRow[] | null {
   const chosen = new Map<number, RpLogSet>();
   let highest = 0;
   for (const set of sets) {
-    if (set.setIndex > highest) highest = set.setIndex;
+    highest = Math.max(highest, set.setIndex);
     if (!chosen.has(set.setIndex)) chosen.set(set.setIndex, set);
   }
   const rows: SetRow[] = [];
@@ -768,13 +768,7 @@ function rowsForLog(sets: readonly RpLogSet[]): SetRow[] | null {
   for (let setIndex = 1; setIndex <= highest; setIndex += 1) {
     const set = chosen.get(setIndex);
     const row = set ? rowForSet(set) : { weight: "", reps: "" };
-    if (
-      completedInRow({
-        index: setIndex - 1,
-        weight: row.weight,
-        reps: row.reps,
-      })
-    )
+    if (parseWeight(row.weight) !== null && parseReps(row.reps) !== null)
       completed = true;
     rows.push(row);
   }

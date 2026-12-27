@@ -46,6 +46,7 @@ export class File {
     if (!files.has(this.uri)) files.set(this.uri, new Uint8Array());
   }
   delete() {
+    if (!files.has(this.uri)) throw new Error("missing");
     files.delete(this.uri);
   }
   /** @param {Uint8Array | ArrayBuffer | ArrayLike<number>} bytes */

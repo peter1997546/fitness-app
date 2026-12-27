@@ -1099,6 +1099,54 @@ void test("findVisit for an adopted day does not return the history visit", () =
   assert.equal(blockIds.includes(historyBlockId), false);
 });
 
+void test("a log with weight and no reps does not create a visit", () => {
+  const planned = plan(
+    backup(
+      [
+        exercise({
+          id: "press",
+          name: "臥推",
+          tags: [{ muscleId: "chest", categoryId: "horizontal_press" }],
+        }),
+      ],
+      [],
+      [
+        {
+          rowId: 3,
+          exerciseId: "press",
+          recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+          sets: [{ setIndex: 1, reps: 0, weightHundredths: 8000, unit: "kg" }],
+        },
+      ],
+    ),
+  );
+  assert.equal(planned.state.visits.length, 0);
+});
+
+void test("a log with reps and no load does not create a visit", () => {
+  const planned = plan(
+    backup(
+      [
+        exercise({
+          id: "press",
+          name: "臥推",
+          tags: [{ muscleId: "chest", categoryId: "horizontal_press" }],
+        }),
+      ],
+      [],
+      [
+        {
+          rowId: 4,
+          exerciseId: "press",
+          recordedAt: Date.UTC(2026, 5, 15, 12, 0, 0),
+          sets: [{ setIndex: 1, reps: 8, weightHundredths: null, unit: "kg" }],
+        },
+      ],
+    ),
+  );
+  assert.equal(planned.state.visits.length, 0);
+});
+
 void test("removing a linked movement drops that rp link", () => {
   const planned = plan(
     backup([
