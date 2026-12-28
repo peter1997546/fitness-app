@@ -438,23 +438,23 @@
     {
       "id": "errorRecovery",
       "unit": "count",
-      "value": 9,
+      "value": 16,
       "status": "pass",
-      "evidence": "Error copy strings: >找不到這一天</Text> | >找不到這個種類</Text> | >找不到這間健身房</Text> | >無法加入照片</Text> | >目前這份還沒存</Text> | 找不到這一天 | 請輸入健身房名稱 | 請輸入備註 | 請輸入動作名稱.",
+      "evidence": "Error copy strings: >找不到這一天</Text>\n      </Screen>\n    );\n  }\n  if (!block) {\n    return (\n      <Screen back>\n        <Text role= | >找不到這個種類</Text>\n      </Screen>\n    );\n  }\n  return null;\n}\n\nfunction dayPlanFor(\n  dayId: DayId | null,\n  plan: ReturnType<typeof useTraining>[ | >找不到這間健身房</Text>\n      </Screen>\n    );\n  }\n\n  const current = gym;\n  const prior = retreatCatalog(step, program);\n  const detailId = step.kind ===  | >無法加入照片</Text> : null}\n      {photos.length > 0 ? (\n        <PeerRow testID= | >目前這份還沒存</Text>\n      <PrimaryButton\n        label= | 已有同名課表 | 已有紀錄，不能移除 | 找不到這一天 | 找不到這個動作 | 找不到這個種類 | 找不到這間健身房 | 無法加入照片 | 請輸入健身房名稱 | 請輸入備註 | 請輸入動作名稱 | 請輸入課表名稱.",
       "formula": "count(error copy strings)",
       "inputs": {
-        "strings": 9
+        "strings": 16
       }
     },
     {
       "id": "emptyState",
       "unit": "count",
-      "value": 5,
+      "value": 9,
       "status": "pass",
-      "evidence": "Empty copy strings in src: >還沒有健身房</Text>\n          <BorderButton label= | >還沒有健身房</Text> : null}\n      <Field\n        value={name}\n        onChangeText={(value) => {\n          setName(value);\n          setMessage(null);\n        }}\n        onSubmitEditing={submit}\n        placeholder= | >還沒有已存課表</Text> : null}\n        <PeerRow>\n          {state.library.map((entry) => {\n            const active = state.plan?.id === entry.id;\n            return (\n              <PeerCell key={entry.id}>\n                <Surface onPress={() => openPlan(entry.id)}>\n                  <Text role= | 尚無紀錄 | 這種類還沒有動作. Empty gyms and empty plans show empty copy.",
+      "evidence": "Empty copy strings in src: >還沒有健身房</Text>\n          <BorderButton\n            label= | >還沒有健身房</Text> : null}\n      <Field\n        value={name}\n        onChangeText={(value) => {\n          setName(value);\n          setMessage(null);\n        }}\n        onSubmitEditing={submit}\n        placeholder= | >還沒有已存課表</Text> : null}\n      <PeerRow>\n        {library.map((entry) => (\n          <PeerCell key={entry.id}>\n            <Surface\n              onPress={() => {\n                onOpen(entry.id);\n              }}\n            >\n              <Text role= | >還沒有紀錄</Text>\n      ) : (\n        sessions.map((session) => {\n          const name = present(\n            movements.find((item) => item.id === session.movementId),\n             | 尚無紀錄 | 這個分類還沒有動作 | 這種類還沒有動作 | 還沒有健身房 | 還沒有紀錄. Empty gyms and empty plans show empty copy.",
       "formula": "count(empty copy strings)",
       "inputs": {
-        "strings": 5,
+        "strings": 9,
         "emptyCopySeen": true
       }
     },
