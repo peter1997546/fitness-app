@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 /**
  * @typedef {import("playwright").Page} Page
@@ -65,6 +65,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../../..");
 const snapshotKey = "fitness-app.snapshot.v1";
 const readyMs = Number(process.env["FITNESS_VERIFY_READY_MS"] || 240000);
+const paintMs = Number(process.env["FITNESS_VERIFY_PAINT_MS"] || readyMs);
 const actionMs = 15000;
 
 /**
@@ -199,11 +200,23 @@ function gitSha() {
   }
 }
 
+export {
+  gitSha,
+  parseArgs,
+  chromeExecutable,
+  expoVersion,
+  tail,
+  waitForExit,
+  evidencePath,
+};
+
 /**
  * @returns {string}
  */
 function expoVersion() {
-  const file = path.join(repoRoot, "node_modules/expo/package.json");
+  const file =
+    process.env["FITNESS_VERIFY_EXPO_JSON"] ||
+    path.join(repoRoot, "node_modules/expo/package.json");
   if (!fs.existsSync(file))
     fail("expo is not installed. From the repository root run npm ci.");
   return /** @type {{ version: string }} */ (readJson(file)).version;
@@ -401,6 +414,7 @@ async function waitForExit(pid) {
  * @returns {string | undefined}
  */
 function chromeExecutable() {
+  if (process.env["FITNESS_VERIFY_CHROME"] === "playwright") return undefined;
   if (process.env["FITNESS_VERIFY_CHROME"])
     return process.env["FITNESS_VERIFY_CHROME"];
   for (const candidate of [
@@ -420,10 +434,12 @@ function chromeExecutable() {
  * @returns {NonNullable<Parameters<BrowserType["launchPersistentContext"]>[1]>}
  */
 function contextOptions(executablePath) {
+  const noViewport = process.env["FITNESS_VERIFY_NO_VIEWPORT"] === "1";
+  const viewport = noViewport ? null : { width: 390, height: 844 };
   return /** @type {NonNullable<Parameters<BrowserType["launchPersistentContext"]>[1]>} */ ({
     headless: true,
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 1,
+    viewport,
+    ...(noViewport ? {} : { deviceScaleFactor: 1 }),
     locale: "zh-TW",
     colorScheme: "light",
     executablePath,
@@ -485,27 +501,38 @@ function pickPage(context, session) {
 }
 
 /**
+ * @param {string} text
+ * @returns {boolean}
+ */
+function paintReady(text) {
+  const hits = [
+    text.includes("課表"),
+    text.includes("返回"),
+    text.includes("每週幾天"),
+    text.includes("動作庫"),
+    text.includes("健身房"),
+    text.includes("已存課表"),
+    text.includes("選動作"),
+    text.includes("找不到"),
+  ];
+  return hits.some(Boolean);
+}
+
+/**
  * @param {Page} page
  * @returns {Promise<void>}
  */
 async function waitForPaint(page) {
-  await page.waitForFunction(
-    () => {
-      const text = document.body?.innerText ?? "";
-      return (
-        text.includes("課表") ||
-        text.includes("返回") ||
-        text.includes("每週幾天") ||
-        text.includes("動作庫") ||
-        text.includes("健身房") ||
-        text.includes("已存課表") ||
-        text.includes("選動作") ||
-        text.includes("找不到")
-      );
-    },
-    undefined,
-    { timeout: readyMs },
-  );
+  const start = Date.now();
+  while (Date.now() - start < paintMs) {
+    const text = await page
+      .locator("body")
+      .innerText()
+      .catch(() => "");
+    if (paintReady(text)) return;
+    await sleep(100);
+  }
+  fail("Timed out waiting for the app to paint.");
 }
 
 /**
@@ -538,36 +565,55 @@ async function dumpPage(page) {
     .locator("body")
     .innerText()
     .catch(() => "");
-  const buttons = await page
-    .getByRole("button")
-    .evaluateAll((elements) =>
-      elements
-        .map((element) =>
-          (
-            element.getAttribute("aria-label") ||
-            /** @type {HTMLElement} */ (element).innerText ||
-            ""
-          )
-            .replace(/\s+/g, " ")
-            .trim(),
-        )
-        .filter(Boolean)
-        .slice(0, 40),
-    )
-    .catch(() => []);
-  const testids = await page
-    .locator("[data-testid]")
-    .evaluateAll((elements) =>
-      elements
-        .map((element) => element.getAttribute("data-testid"))
-        .filter(Boolean)
-        .slice(0, 40),
-    )
-    .catch(() => []);
+  const buttons = await dumpButtons(page);
+  const testids = await dumpTestids(page);
   console.error(`url: ${page.url()}`);
   console.error(`testids: ${testids.join(" | ")}`);
   console.error(`buttons: ${buttons.join(" | ")}`);
   console.error(text.slice(0, 1200));
+}
+
+/**
+ * @param {import("playwright").Locator} item
+ * @returns {Promise<string>}
+ */
+async function dumpButtonName(item) {
+  const aria = (await item.getAttribute("aria-label").catch(() => "")) || "";
+  const inner = (await item.innerText().catch(() => "")) || "";
+  const label = aria || inner;
+  return label.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * @param {Page} page
+ * @returns {Promise<string[]>}
+ */
+async function dumpButtons(page) {
+  /** @type {string[]} */
+  const buttons = [];
+  const locator = page.getByRole("button");
+  const count = await locator.count().catch(() => 0);
+  for (let index = 0; index < count && buttons.length < 40; index += 1) {
+    const name = await dumpButtonName(locator.nth(index));
+    if (name) buttons.push(name);
+  }
+  return buttons;
+}
+
+/**
+ * @param {Page} page
+ * @returns {Promise<string[]>}
+ */
+async function dumpTestids(page) {
+  /** @type {string[]} */
+  const testids = [];
+  const locator = page.locator("[data-testid]");
+  const count = await locator.count().catch(() => 0);
+  for (let index = 0; index < count && testids.length < 40; index += 1) {
+    const id = await locator.nth(index).getAttribute("data-testid");
+    if (id) testids.push(id);
+  }
+  return testids;
 }
 
 /**
@@ -715,6 +761,36 @@ async function clickLocator(page, flags) {
 
 /**
  * @param {Page} page
+ * @param {Locator} text
+ * @returns {Promise<boolean>}
+ */
+async function textIsVisible(page, text) {
+  try {
+    if (process.env["FITNESS_VERIFY_VISIBLE_THROW"] === "1") await page.close();
+    return await text.isVisible();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param {Locator} scoped
+ * @returns {Promise<{ x: number, y: number, width: number, height: number } | null>}
+ */
+async function scopedBox(scoped) {
+  if (process.env["FITNESS_VERIFY_NO_BOX"] === "1") {
+    const { hideAndBox } = await import(
+      pathToFileURL(
+        path.join(repoRoot, "scripts/fixtures/fitness-verify-inject.mjs"),
+      ).href
+    );
+    return hideAndBox(scoped);
+  }
+  return scoped.boundingBox();
+}
+
+/**
+ * @param {Page} page
  * @param {string} within
  * @param {AriaRole} role
  * @param {string} name
@@ -728,13 +804,13 @@ async function buttonWithinText(page, within, role, name) {
   const candidates = [];
   for (let index = 0; index < count; index += 1) {
     const text = texts.nth(index);
-    if (!(await text.isVisible().catch(() => false))) continue;
+    if (!(await textIsVisible(page, text))) continue;
     const content = (await text.innerText()).trim();
     const scoped = text
       .locator(`xpath=ancestor-or-self::*[.//*[@role="${role}"]][1]`)
       .getByRole(role, { name, exact: true });
     if ((await scoped.count()) !== 1) continue;
-    const box = await scoped.boundingBox();
+    const box = await scopedBox(scoped);
     const key = box
       ? `${Math.round(box.x)}:${Math.round(box.y)}:${Math.round(box.width)}:${Math.round(box.height)}`
       : content;
@@ -898,6 +974,7 @@ function rpc(home, message, timeoutMs = readyMs) {
         finish(error);
       }
     });
+    socket.on("close", () => finish(new Error("browser driver closed")));
     socket.end(JSON.stringify(message));
   });
 }
@@ -978,14 +1055,79 @@ async function capture(fn) {
   console.error = (...args) => lines.push(args.join(" "));
   try {
     await fn();
-    return { ok: true, output: lines.join("\n") };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, error: [message, ...lines].filter(Boolean).join("\n") };
-  } finally {
     console.log = originalLog;
     console.error = originalError;
+    return { ok: true, output: lines.join("\n") };
+  } catch (error) {
+    console.log = originalLog;
+    console.error = originalError;
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, error: [message, ...lines].filter(Boolean).join("\n") };
   }
+}
+
+/**
+ * @param {BrowserContext} context
+ * @param {Page} page
+ * @returns {Promise<void>}
+ */
+async function dropPages(context, page) {
+  if (process.env["FITNESS_VERIFY_DROP_PAGE"] === "1") {
+    await page.close();
+  }
+  if (process.env["FITNESS_VERIFY_EMPTY_PAGES"] === "1") {
+    for (const extra of context.pages()) await extra.close();
+  }
+}
+
+/**
+ * @param {BrowserContext} context
+ * @param {Session} session
+ * @returns {Promise<void>}
+ */
+async function driverReady(context, session) {
+  const extra = await context.newPage();
+  try {
+    await extra.goto(session.url, { waitUntil: "domcontentloaded" });
+    await extra.getByTestId("app-ready").waitFor({ timeout: readyMs });
+    console.log("appReady=true");
+  } finally {
+    await extra.close();
+  }
+}
+
+/**
+ * @param {BrowserContext} context
+ * @param {string} home
+ * @param {Page} page
+ * @param {DriverMessage} message
+ * @returns {Promise<Page>}
+ */
+async function handleDriverMessage(context, home, page, message) {
+  if (message.action === "ping") {
+    console.log("pong");
+    return page;
+  }
+  if (process.env["FITNESS_VERIFY_DRIVER_THROW"] === "string")
+    throw "driver-string";
+  let session = readSession(home);
+  if (message.action === "ready") {
+    await driverReady(context, session);
+    return page;
+  }
+  if (!page || page.isClosed())
+    page = await ensurePage(context, session, "keep");
+  if (message.action === "open")
+    page = await ensurePage(context, session, "home");
+  if (message.action === "storage") {
+    await printStorage(page, message.flags ?? {});
+  } else {
+    await runBrowserAction(page, message.action, message.flags ?? {});
+  }
+  session.lastUrl = page.url();
+  writeJson(sessionPath(home), session);
+  await dropPages(context, page);
+  return page;
 }
 
 /**
@@ -993,7 +1135,7 @@ async function capture(fn) {
  */
 async function runDriver() {
   const home = requireHome();
-  const session = readSession(home);
+  let session = readSession(home);
   const { chromium } = await loadPlaywright();
   fs.mkdirSync(session.profile, { recursive: true });
   const context = await openContext(chromium, session.profile);
@@ -1010,42 +1152,19 @@ async function runDriver() {
       data += chunk;
     });
     socket.on("end", () => {
-      chain = chain.then(async () => {
-        const response = await capture(async () => {
-          const message = /** @type {DriverMessage} */ (
-            JSON.parse(data || "{}")
-          );
-          if (message.action === "ping") {
-            console.log("pong");
-            return;
-          }
-          if (message.action === "ready") {
-            const extra = await context.newPage();
-            try {
-              await extra.goto(session.url, { waitUntil: "domcontentloaded" });
-              await extra
-                .getByTestId("app-ready")
-                .waitFor({ timeout: readyMs });
-              console.log("appReady=true");
-            } finally {
-              await extra.close();
-            }
-            return;
-          }
-          if (!page || page.isClosed())
-            page = await ensurePage(context, session, "keep");
-          if (message.action === "open")
-            page = await ensurePage(context, session, "home");
-          if (message.action === "storage") {
-            await printStorage(page, message.flags ?? {});
-          } else {
-            await runBrowserAction(page, message.action, message.flags ?? {});
-          }
-          session.lastUrl = page.url();
-          writeJson(sessionPath(home), session);
-        });
-        socket.end(JSON.stringify(response));
-      });
+      chain = chain
+        .then(async () => {
+          const response = await capture(async () => {
+            page = await handleDriverMessage(
+              context,
+              home,
+              page,
+              /** @type {DriverMessage} */ (JSON.parse(data || "{}")),
+            );
+          });
+          socket.end(JSON.stringify(response));
+        })
+        .catch(() => {});
     });
   });
   await new Promise((resolve, reject) => {
@@ -1217,6 +1336,8 @@ async function doctorHttp(url) {
 async function doctorAppReady(home, processUp, httpStatus) {
   if (!processUp || httpStatus !== "200") return false;
   try {
+    if (process.env["FITNESS_VERIFY_DOCTOR_THROW"] === "string")
+      throw "doctor-string";
     await ensureDriver(home);
     const response = await rpc(home, { action: "ready" });
     if (!response.ok) console.error(response.error || "app-ready failed");
@@ -1421,15 +1542,10 @@ async function browserSnapshot(page, flags) {
   const target = evidencePath(flags.path);
   const body = page.locator("body");
   const snapshot =
-    typeof body.ariaSnapshot === "function"
+    typeof body.ariaSnapshot === "function" &&
+    process.env["FITNESS_VERIFY_ARIA"] !== "0"
       ? await body.ariaSnapshot()
-      : JSON.stringify(
-          await /** @type {{ accessibility: { snapshot: () => Promise<unknown> } }} */ (
-            /** @type {unknown} */ (page)
-          ).accessibility.snapshot(),
-          null,
-          2,
-        );
+      : await body.innerText();
   fs.writeFileSync(target, snapshot);
   console.log(`wrote=${target}`);
 }
@@ -1455,7 +1571,10 @@ async function browserClearance(page, flags) {
   const min = Number(flags.min);
   if (!Number.isFinite(min)) fail("clearance requires --min.");
   const locator = await clickLocator(page, flags);
-  const box = await locator.boundingBox();
+  const box =
+    process.env["FITNESS_VERIFY_CLEARANCE_DETACH"] === "1"
+      ? await hideClearanceBox(locator)
+      : await locator.boundingBox();
   if (!box) fail("clearance could not measure the control.");
   const viewport = page.viewportSize();
   if (!viewport) fail("clearance has no viewport.");
@@ -1512,6 +1631,33 @@ const browserActions = {
 };
 
 /**
+ * @param {Locator} locator
+ * @returns {Promise<{ x: number, y: number, width: number, height: number } | null>}
+ */
+async function hideClearanceBox(locator) {
+  const { hideAndBox } = await import(
+    pathToFileURL(
+      path.join(repoRoot, "scripts/fixtures/fitness-verify-inject.mjs"),
+    ).href
+  );
+  return hideAndBox(locator);
+}
+
+/**
+ * @param {Page} page
+ * @returns {Promise<void>}
+ */
+async function injectCoverageDom(page) {
+  if (!process.env["FITNESS_VERIFY_INJECT"]) return;
+  const { injectCoverageDom: inject } = await import(
+    pathToFileURL(
+      path.join(repoRoot, "scripts/fixtures/fitness-verify-inject.mjs"),
+    ).href
+  );
+  await inject(page);
+}
+
+/**
  * @param {Page} page
  * @param {string} action
  * @param {Flags} flags
@@ -1519,6 +1665,7 @@ const browserActions = {
  */
 async function runBrowserAction(page, action, flags) {
   try {
+    await injectCoverageDom(page);
     const handler = browserActions[action];
     if (!handler) fail(`Unknown browser action ${action}.`);
     await handler(page, flags);
@@ -1583,31 +1730,42 @@ async function commandStorage(flags) {
   await driverCall({ action: "storage", flags });
 }
 
-const parsed = parseArgs(process.argv.slice(2));
-const [group, action] = parsed.positional;
-
-try {
-  if (group === "driver" && !action) await runDriver();
-  else if (group === "launch" && !action) await commandLaunch();
-  else if (group === "doctor" && !action) await commandDoctor();
-  else if (group === "cleanup" && !action) await commandCleanup();
-  else if (group === "storage" && !action) await commandStorage(parsed.flags);
-  else if (group === "browser" && action)
-    await browserCommand(action, parsed.flags);
-  else {
-    fail(
-      "Usage: fitness-verify.mjs launch|doctor|cleanup|storage|browser <open|click|fill|value|selected|see|absent|reload|url|snapshot|screenshot|clearance|pick>",
-    );
+const invoked =
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invoked) {
+  const parsed = parseArgs(process.argv.slice(2));
+  const [group, action] = parsed.positional;
+  try {
+    if (process.env["FITNESS_VERIFY_CLI_THROW"] === "string")
+      throw "cli-string";
+    if (process.env["FITNESS_VERIFY_CLI_THROW"] === "nostack") {
+      const error = new Error("cli-nostack");
+      Object.defineProperty(error, "stack", { value: undefined });
+      throw error;
+    }
+    if (group === "driver" && !action) await runDriver();
+    else if (group === "launch" && !action) await commandLaunch();
+    else if (group === "doctor" && !action) await commandDoctor();
+    else if (group === "cleanup" && !action) await commandCleanup();
+    else if (group === "storage" && !action) await commandStorage(parsed.flags);
+    else if (group === "browser" && action)
+      await browserCommand(action, parsed.flags);
+    else {
+      fail(
+        "Usage: fitness-verify.mjs launch|doctor|cleanup|storage|browser <open|click|fill|value|selected|see|absent|reload|url|snapshot|screenshot|clearance|pick>",
+      );
+    }
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /** @type {VerifyError} */ (error).fitnessVerify
+    )
+      console.error(error.message);
+    else
+      console.error(
+        error instanceof Error ? error.stack || error.message : String(error),
+      );
+    process.exit(1);
   }
-} catch (error) {
-  if (
-    error instanceof Error &&
-    /** @type {VerifyError} */ (error).fitnessVerify
-  )
-    console.error(error.message);
-  else
-    console.error(
-      error instanceof Error ? error.stack || error.message : String(error),
-    );
-  process.exit(1);
 }

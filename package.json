@@ -37,6 +37,7 @@
     "check:unit-coverage": "node scripts/check-unit-coverage.mjs",
     "test:unit": "node --import ./scripts/unit/register.mjs --import tsx --test 'src/**/*.test.ts' 'src/**/*.test.tsx'",
     "test:scripts": "node --test 'scripts/**/*.test.mjs'",
+    "coverage:scripts": "node scripts/coverage-scripts.mjs",
     "test": "npm run test:scripts && npm run test:unit",
     "check:scripts-coverage": "node scripts/check-scripts-coverage.mjs",
     "test:scripts-coverage": "node --test scripts/scripts-coverage-gates.test.mjs scripts/measure-scripts-coverage.test.mjs",

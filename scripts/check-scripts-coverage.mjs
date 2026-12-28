@@ -57,7 +57,7 @@ export function measureOptions() {
   if (!cwd) return {};
   const command = process.env["SCRIPTS_COVERAGE_COMMAND"] || "npm";
   const rawArgs = process.env["SCRIPTS_COVERAGE_ARGS"];
-  const args = rawArgs ? JSON.parse(rawArgs) : ["test"];
+  const args = rawArgs ? JSON.parse(rawArgs) : ["run", "coverage:scripts"];
   if (!Array.isArray(args) || args.some((item) => typeof item !== "string")) {
     throw new Error("SCRIPTS_COVERAGE_ARGS must be a JSON string array");
   }

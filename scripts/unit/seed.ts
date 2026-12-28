@@ -7,6 +7,9 @@ import {
   loadProgram,
   type CategoryId,
   type DayCount,
+  type DayId,
+  type GymId,
+  type MovementId,
 } from "../../src/domain/program";
 import {
   addMovement,
@@ -55,54 +58,73 @@ export function withSavedPlan(name = "甲", dayCount: DayCount = 4): AppState {
   return saved.state;
 }
 
-export function withGymMovement(): AppState {
-  const gym = addGym(initialState(program), { name: "北館" });
+export function withGymMovement(
+  gymName = "北館",
+  movementName = "高位下拉",
+  memberMovementId?: MovementId,
+  currentGymId?: GymId,
+): AppState {
+  const gym = addGym(initialState(program), { name: gymName });
   if (!gym.ok) throw new Error(gym.reason);
   const movement = addMovement(program, gym.state, {
     categoryId: categoryNamed("lat_vertical"),
-    name: "高位下拉",
+    name: movementName,
     gymId: gym.gymId,
   });
   if (!movement.ok) throw new Error(movement.reason);
   const member = setMembership(movement.state, {
-    movementId: movement.movementId,
+    movementId: memberMovementId ?? movement.movementId,
     gymId: gym.gymId,
     member: true,
   });
   if (!member.ok) throw new Error(member.reason);
-  const current = setCurrentGym(member.state, { gymId: gym.gymId });
+  const current = setCurrentGym(member.state, {
+    gymId: currentGymId ?? gym.gymId,
+  });
   if (!current.ok) throw new Error(current.reason);
   return adoptPlan(current.state, planFor(4));
 }
 
-export function withRankedGym(): AppState {
-  const base = withGymMovement();
+export function withRankedGym(
+  base: AppState = withGymMovement(),
+  secondName = "窄握下拉",
+): AppState {
   const gym = base.gyms[0];
   if (!gym) throw new Error("gym");
   const second = addMovement(program, base, {
     categoryId: categoryNamed("lat_vertical"),
-    name: "窄握下拉",
+    name: secondName,
     gymId: gym.id,
   });
   if (!second.ok) throw new Error(second.reason);
   return second.state;
 }
 
-export function withPhoto(): AppState {
-  const base = withGymMovement();
+export function withPhoto(
+  base: AppState = withGymMovement(),
+  movementName = "高位下拉",
+  photoMovementId?: MovementId,
+  secondPhotoMovementId?: MovementId,
+): AppState {
   const movement = base.movements.find(
-    (item) => item.name === "高位下拉" && item.gymIds.length > 0,
+    (item) => item.name === movementName && item.gymIds.length > 0,
   );
   if (!movement) throw new Error("movement");
-  const first = addPhoto(base, { movementId: movement.id });
+  const first = addPhoto(base, {
+    movementId: photoMovementId ?? movement.id,
+  });
   if (!first.ok) throw new Error(first.reason);
-  const second = addPhoto(first.state, { movementId: movement.id });
+  const second = addPhoto(first.state, {
+    movementId: secondPhotoMovementId ?? photoMovementId ?? movement.id,
+  });
   if (!second.ok) throw new Error(second.reason);
   return second.state;
 }
 
-export function withLoggedSet(): AppState {
-  const planned = withGymMovement();
+export function withLoggedSet(
+  planned: AppState = withGymMovement(),
+  dayId?: DayId,
+): AppState {
   const day = planned.plan?.week.days[0];
   const block = day?.blocks[0];
   const movement = planned.movements.find(
@@ -110,7 +132,7 @@ export function withLoggedSet(): AppState {
   );
   if (!day || !block || !movement) throw new Error("seed");
   const opened = openVisit(planned, {
-    dayId: day.id,
+    dayId: dayId ?? day.id,
     today: "2026-12-04",
     now: "2026-12-04T08:00:00.000Z",
   });
