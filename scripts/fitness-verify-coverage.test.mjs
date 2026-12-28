@@ -79,41 +79,51 @@ function pidsWithArg(needle) {
 }
 
 /**
+ * @param {number} pid
+ */
+function killIfAlive(pid) {
+  if (pid <= 0 || pid === process.pid) return;
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // already gone
+  }
+}
+
+/**
+ * @param {string} home
+ */
+function killHomeProcesses(home) {
+  const pidFile = path.join(home, "driver.pid");
+  if (fs.existsSync(pidFile)) {
+    killIfAlive(Number(fs.readFileSync(pidFile, "utf8")));
+  }
+  for (const pid of pidsWithArg(path.join(home, "chrome-profile"))) {
+    killIfAlive(pid);
+  }
+}
+
+/**
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+function isNotEmpty(error) {
+  return (
+    error instanceof Error && "code" in error && error.code === "ENOTEMPTY"
+  );
+}
+
+/**
  * @param {string} home
  */
 function removeVerifyHome(home) {
-  const pidFile = path.join(home, "driver.pid");
-  if (fs.existsSync(pidFile)) {
-    const pid = Number(fs.readFileSync(pidFile, "utf8"));
-    if (pid > 0 && pid !== process.pid) {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {
-        // already gone
-      }
-    }
-  }
-  for (const pid of pidsWithArg(path.join(home, "chrome-profile"))) {
-    if (pid !== process.pid) {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {
-        // already gone
-      }
-    }
-  }
+  killHomeProcesses(home);
   for (let attempt = 0; attempt < 20; attempt += 1) {
     try {
       fs.rmSync(home, { recursive: true, force: true });
       return;
     } catch (error) {
-      if (
-        !(error instanceof Error) ||
-        !("code" in error) ||
-        error.code !== "ENOTEMPTY"
-      ) {
-        throw error;
-      }
+      if (!isNotEmpty(error)) throw error;
       spawnSync("sleep", ["0.1"]);
     }
   }
