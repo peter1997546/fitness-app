@@ -99,9 +99,14 @@ For drift that landed without this skill, use `/maintain-formal-verification-ski
 
 `resetPeak` must write the baseline. Change `writeDisk(resetPeakInState(baseline, …))` to `writeDisk(resetPeakInState(current, …))`, then run the command. Exit 1. The trace is `openVisit`, `chooseMovement`, `editSet` to 40×8, `addGym`, then `resetPeak`, and the payload contains `visit_1` while the baseline seal is `[]`. Put the callback back. The command exits 0 again.
 
+## Covered by unit tests
+
+These paths stay outside the frozen-clock checker. Each test fails `npm test` when the behavior breaks.
+
+- actions before `loadTraining` resolves: `actions stay blocked until loadTraining resolves` in `src/state/training.test.tsx`. `TrainingProvider` does not mount children, so `useTraining` cannot run, and the seeded snapshot stays on disk until load finishes.
+- `markSavedVisits` archiving a visit whose slots changed after that window: `markSavedVisits archives the prior slots when the next save is more than one hour later` in `src/domain/session.test.ts`.
+- visit ordering by `updatedAt` (`peakBefore`, `winningPeak`): `latestPeak and peakBefore follow updatedAt when visits are reversed` in `src/domain/session.test.ts`. `latestPeak` reads `winningPeak`.
+
 ## Not covered
 
-- actions before `loadTraining` resolves (children are not mounted until then)
 - `savePlan`, photos, ranks, notes, renaming, or removing a gym, except that those saved mutations call the same `commitSaved` this alphabet already runs
-- `markSavedVisits` archiving a visit whose slots changed after that window
-- visit ordering by `updatedAt` (`peakBefore`, `winningPeak`)
