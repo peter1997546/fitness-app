@@ -134,8 +134,7 @@ function finishCheck(report, baseline, gatesFile) {
  */
 export async function main(argv, options = {}) {
   const gatesFile = options.gatesFile;
-  const baselineFile =
-    options.baselineFile ?? process.env["MUTATION_BASELINE"] ?? baselinePath;
+  const baselineFile = options.baselineFile ?? baselinePath;
   if (argv.includes("--incremental")) {
     if (!fs.existsSync(baselineFile)) {
       throw new Error(
