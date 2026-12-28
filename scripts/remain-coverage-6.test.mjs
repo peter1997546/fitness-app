@@ -304,10 +304,10 @@ test("mutation checker reuses, rescores one file, and fails a full plan fast", a
     fs.writeFileSync(reuseFile, `${JSON.stringify(baseline)}\n`);
     const planCli = runNode("scripts/plan-mutation.mjs");
     assert.equal(planCli.status, 0, planCli.stderr);
-    if (planCli.stdout.includes("\nreuse\t")) {
-      const reuseCli = runNode("scripts/check-mutation.mjs", ["--incremental"]);
-      assert.equal(reuseCli.status, 0, reuseCli.stderr);
-    }
+    const reuseCli = runNode("scripts/check-mutation.mjs", ["--incremental"], {
+      MUTATION_BASELINE: reuseFile,
+    });
+    assert.equal(reuseCli.status, 0, reuseCli.stderr);
     assert.equal(
       await mutationMain(["--incremental"], { baselineFile: reuseFile }),
       0,
