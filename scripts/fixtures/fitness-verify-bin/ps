@@ -1,0 +1,4 @@
+#!/bin/sh
+pid="${FITNESS_VERIFY_PS_PID:-1}"
+printf '%s %s\n' "$pid" "$pid"
+printf '999991 %s\n' "$pid"

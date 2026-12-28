@@ -1,6 +1,3 @@
-// Controllable AsyncStorage. setItem stays pending until the checker settles it,
-// which is the await point inside TrainingProvider's write chain.
-
 const BAG = "__verifyTrainingSaveStorage";
 
 /**
@@ -38,14 +35,41 @@ export function resetStorage() {
   state.overlap = false;
 }
 
+/** @type {string | null} */
+let diskReadOverride = null;
+let diskReadOverrideArmed = false;
+
+/**
+ * @param {string | null} value
+ * @param {boolean} [armed]
+ */
+export function overrideDiskRead(value, armed = true) {
+  diskReadOverride = value;
+  diskReadOverrideArmed = armed;
+}
+
 /** @returns {string | null} */
 export function diskText() {
+  if (diskReadOverrideArmed) return diskReadOverride;
   return bag().disk;
+}
+
+/** @type {string | null} */
+let diskRewrite = null;
+let diskRewriteArmed = false;
+
+/**
+ * @param {string | null} value
+ * @param {boolean} [armed]
+ */
+export function rewriteDisk(value, armed = value !== null) {
+  diskRewrite = value;
+  diskRewriteArmed = armed;
 }
 
 /** @param {string | null} value */
 export function setDisk(value) {
-  bag().disk = value;
+  bag().disk = diskRewriteArmed ? diskRewrite : value;
 }
 
 /** @returns {InflightWrite | null} */
@@ -65,6 +89,7 @@ export function takeOverlap() {
 }
 
 export async function getItem() {
+  if (diskRewriteArmed) bag().disk = diskRewrite;
   return bag().disk;
 }
 
@@ -78,16 +103,21 @@ export async function setItem(_key, value) {
     state.overlap = true;
     throw new Error("overlap");
   }
-  /** @type {(value?: void) => void} */
-  let resolve = () => undefined;
-  /** @type {(error: Error) => void} */
-  let reject = () => undefined;
+  /** @type {{ resolve?: (value?: void) => void, reject?: (error: Error) => void }} */
+  const pending = {};
   const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
+    pending.resolve = res;
+    pending.reject = rej;
   });
-  state.inflight = { value, resolve, reject };
+  state.inflight = {
+    value,
+    resolve: /** @type {(value?: void) => void} */ (pending.resolve),
+    reject: /** @type {(error: Error) => void} */ (pending.reject),
+  };
   return promise;
 }
 
-export default { getItem, setItem };
+export default {
+  getItem,
+  setItem,
+};

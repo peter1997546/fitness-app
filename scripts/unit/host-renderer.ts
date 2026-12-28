@@ -84,7 +84,11 @@ function appendChild(parent: HostParent, child: HostChild) {
   parent.children.push(child);
 }
 
-function insertBefore(parent: HostParent, child: HostChild, before: HostChild) {
+export function insertBefore(
+  parent: HostParent,
+  child: HostChild,
+  before: HostChild,
+) {
   detach(child);
   child.parent = parent;
   const index = parent.children.indexOf(before);
@@ -93,6 +97,14 @@ function insertBefore(parent: HostParent, child: HostChild, before: HostChild) {
     return;
   }
   parent.children.splice(index, 0, child);
+}
+
+export function insertInContainerBefore(
+  container: Container,
+  child: HostChild,
+  before: HostChild,
+) {
+  insertBefore(container, child, before);
 }
 
 function removeChild(parent: HostParent, child: HostChild) {
@@ -189,7 +201,7 @@ const hostConfig: HostConfig = {
   scheduleTimeout: setTimeout,
   cancelTimeout: clearTimeout,
   getRootHostContext: () => ({}),
-  getChildHostContext: (parent: unknown) => parent ?? {},
+  getChildHostContext: () => ({}),
   getPublicInstance: (instance: unknown) => instance,
   prepareForCommit: () => null,
   resetAfterCommit: () => undefined,
@@ -225,7 +237,7 @@ const hostConfig: HostConfig = {
     child: HostChild,
     before: HostChild,
   ) => {
-    insertBefore(container, child, before);
+    insertInContainerBefore(container, child, before);
   },
   removeChild: (parent: HostNode, child: HostChild) => {
     removeChild(parent, child);

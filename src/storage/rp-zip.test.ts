@@ -20,6 +20,12 @@ function text(value: string): Uint8Array {
   return new Uint8Array(Buffer.from(value));
 }
 
+function assertBytes(actual: Uint8Array | null, expected: Uint8Array): void {
+  assert.ok(actual);
+  assert.equal(actual.byteLength, expected.byteLength);
+  assert.equal(Buffer.compare(actual, expected), 0);
+}
+
 function le16(value: number): Buffer {
   const bytes = Buffer.alloc(2);
   bytes.writeUInt16LE(value);
@@ -243,12 +249,12 @@ void test("a deflated manifest and a stored photo are read without the unused en
   );
   if (!unusedPayload) throw new Error("unused");
   const manifestRead = tracked(built.bytes);
-  assert.deepEqual(readRpManifest(manifestRead.reader), manifest);
+  assertBytes(readRpManifest(manifestRead.reader), manifest);
   assert.equal(manifestRead.covers(unusedPayload.start, 4096), false);
   assert.ok(manifestRead.readBytes < built.bytes.length);
 
   const photoRead = tracked(built.bytes);
-  assert.deepEqual(readRpPhoto(photoRead.reader, "a.jpg"), photo);
+  assertBytes(readRpPhoto(photoRead.reader, "a.jpg"), photo);
   assert.equal(readRpPhoto(photoRead.reader, "missing.jpg"), null);
   assert.equal(photoRead.covers(unusedPayload.start, 4096), false);
 });
@@ -264,12 +270,12 @@ void test("a data descriptor still uses the central directory sizes", () => {
       zeroLocalSizes: true,
     },
   ]);
-  assert.deepEqual(readRpManifest(tracked(built.bytes).reader), manifest);
+  assertBytes(readRpManifest(tracked(built.bytes).reader), manifest);
 });
 
 void test("zip64 sentinels still return the manifest", () => {
   const manifest = text("zip64");
-  assert.deepEqual(
+  assertBytes(
     readRpManifest(tracked(zip64Manifest(manifest)).reader),
     manifest,
   );
@@ -410,7 +416,7 @@ void test("a zip64 locator that is missing or truncated returns null", () => {
 void test("zip64 can replace only the offset, only the size, or only the count", () => {
   const manifest = text("zip64-part");
   for (const mode of ["offset", "size", "count"] as const) {
-    assert.deepEqual(
+    assertBytes(
       readRpManifest(tracked(zip64Partial(manifest, mode)).reader),
       manifest,
     );
@@ -658,7 +664,7 @@ void test("zip64 and truncated readers cover the remaining directory misses", ()
   mixedOffset[eocd + 17] = (centralOffset >> 8) & 0xff;
   mixedOffset[eocd + 18] = (centralOffset >> 16) & 0xff;
   mixedOffset[eocd + 19] = (centralOffset >> 24) & 0xff;
-  assert.deepEqual(readRpManifest(tracked(mixedOffset).reader), manifest);
+  assertBytes(readRpManifest(tracked(mixedOffset).reader), manifest);
 
   const built = archive([
     { name: "manifest.json", data: text("manifest"), method: 0 },
@@ -739,11 +745,11 @@ void test("zip64 and truncated readers cover the remaining directory misses", ()
 
 void test("zip64 readers cover leftover size, extra, and payload misses", () => {
   const manifest = text("zip64-offset");
-  assert.deepEqual(
+  assertBytes(
     readRpManifest(tracked(zip64Partial(manifest, "offset")).reader),
     manifest,
   );
-  assert.deepEqual(
+  assertBytes(
     readRpManifest(tracked(zip64Partial(manifest, "count")).reader),
     manifest,
   );
@@ -754,7 +760,7 @@ void test("zip64 readers cover leftover size, extra, and payload misses", () => 
   sized[eocd + 13] = (centralSize >> 8) & 0xff;
   sized[eocd + 14] = 0;
   sized[eocd + 15] = 0;
-  assert.deepEqual(readRpManifest(tracked(sized).reader), manifest);
+  assertBytes(readRpManifest(tracked(sized).reader), manifest);
 
   const zip64 = zip64Manifest(text("zip64"));
   const central = 30 + "manifest.json".length + "zip64".length;
@@ -942,19 +948,19 @@ void test("a central header needs 46 bytes and a full header still reads", () =>
 void test("a zip64 header that only marks uncompressed size still reads", () => {
   const manifest = text("zip64-uncomp");
   const partial = Uint8Array.from(zip64Partial(manifest, "size"));
-  assert.deepEqual(readRpManifest(tracked(partial).reader), manifest);
+  assertBytes(readRpManifest(tracked(partial).reader), manifest);
 });
 
 void test("a zip64 header that marks only the compressed size still reads", () => {
   const manifest = text("zip64-comp");
   const bytes = zip64OneSize(manifest, "compressed");
-  assert.deepEqual(readRpManifest(tracked(bytes).reader), manifest);
+  assertBytes(readRpManifest(tracked(bytes).reader), manifest);
 });
 
 void test("a zip64 header that marks only the uncompressed size with one extra value still reads", () => {
   const manifest = text("zip64-uncomp-one");
   const bytes = zip64OneSize(manifest, "uncompressed");
-  assert.deepEqual(readRpManifest(tracked(bytes).reader), manifest);
+  assertBytes(readRpManifest(tracked(bytes).reader), manifest);
 });
 
 void test("a commented archive still finds the manifest and a short file does not", () => {
@@ -999,7 +1005,7 @@ void test("local extra, central extra, and a central comment still expose the ma
       comment: Uint8Array.from([7, 7]),
     },
   ]);
-  assert.deepEqual(readRpManifest(tracked(built.bytes).reader), manifest);
+  assertBytes(readRpManifest(tracked(built.bytes).reader), manifest);
 });
 
 void test("a zip64 directory count at the safe integer limit still finds the manifest", () => {
@@ -1008,7 +1014,7 @@ void test("a zip64 directory count at the safe integer limit still finds the man
   const copy = Buffer.from(bytes);
   const eocd64 = copy.length - 22 - 20 - 56;
   copy.writeBigUInt64LE(BigInt(Number.MAX_SAFE_INTEGER), eocd64 + 32);
-  assert.deepEqual(readRpManifest(tracked(copy).reader), manifest);
+  assertBytes(readRpManifest(tracked(copy).reader), manifest);
   copy.writeBigUInt64LE(BigInt(Number.MAX_SAFE_INTEGER) + 1n, eocd64 + 32);
   assert.equal(readRpManifest(tracked(copy).reader), null);
 });
@@ -1030,7 +1036,7 @@ void test("the manifest can sit behind another directory entry with extra and co
       localExtra: Uint8Array.from([7, 8]),
     },
   ]);
-  assert.deepEqual(readRpManifest(tracked(built.bytes).reader), manifest);
+  assertBytes(readRpManifest(tracked(built.bytes).reader), manifest);
 });
 
 void test("a central header missing any required field returns null", () => {
@@ -1135,10 +1141,7 @@ void test("an empty stored manifest at the end of its local file still reads", (
   const built = archive([
     { name: "manifest.json", data: new Uint8Array(), method: 0 },
   ]);
-  assert.deepEqual(
-    readRpManifest(tracked(built.bytes).reader),
-    new Uint8Array(),
-  );
+  assertBytes(readRpManifest(tracked(built.bytes).reader), new Uint8Array());
 });
 
 void test("a trailing empty directory entry still finds the manifest", () => {

@@ -72,17 +72,16 @@ export async function resetUnitEnv() {
 }
 
 export function renderUi(node: ReactNode): TestRenderer {
-  let tree: TestRenderer | undefined;
+  let tree!: TestRenderer;
   act(() => {
     tree = createTestRenderer(createElement(ThemeProvider, null, node));
   });
-  if (!tree) throw new Error("render");
   mounted.push(tree);
   return tree;
 }
 
 export function renderAppPending(node: ReactNode): TestRenderer {
-  let tree: TestRenderer | undefined;
+  let tree!: TestRenderer;
   act(() => {
     tree = createTestRenderer(
       createElement(
@@ -92,7 +91,6 @@ export function renderAppPending(node: ReactNode): TestRenderer {
       ),
     );
   });
-  if (!tree) throw new Error("render");
   mounted.push(tree);
   return tree;
 }
@@ -223,7 +221,7 @@ function nodeText(node: TestNode): string {
   return collect(node.children);
 }
 
-function collect(node: unknown): string {
+export function collect(node: unknown): string {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(collect).join("");

@@ -220,7 +220,7 @@ test("scripts coverage options use defaults when fixture args are omitted", () =
     assert.deepEqual(measureOptions(), {
       cwd: repoRoot,
       command: "npm",
-      args: ["test"],
+      args: ["run", "coverage:scripts"],
     });
   } finally {
     if (previousCwd === undefined) delete process.env["SCRIPTS_COVERAGE_CWD"];

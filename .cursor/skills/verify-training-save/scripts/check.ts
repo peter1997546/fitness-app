@@ -2,6 +2,8 @@
 // command live in ../SKILL.md. Exit 0 passes, exit 1 is a broken seal, exit 2
 // means this file no longer matches the hook order or the write chain.
 import { registerHooks } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { placedWeek } from "../../../../src/domain/placed-week.ts";
 import {
   loadProgram,
@@ -36,6 +38,7 @@ import {
   inflightWrite,
   resetStorage,
   setDisk,
+  setItem,
   takeOverlap,
 } from "./storage-mock.mjs";
 
@@ -91,8 +94,8 @@ type Snap = {
   approved: string[];
 };
 
-class Finding extends Error {}
-class HarnessError extends Error {}
+export class Finding extends Error {}
+export class HarnessError extends Error {}
 
 const program = loadProgram(programSource);
 const plan = examplePlan();
@@ -100,12 +103,27 @@ const upper = plan.week.days.find((day) => day.label === "上肢 A");
 const pull = program.categories.find(
   (category) => category.id === ("lat_vertical" as CategoryId),
 );
-if (!upper) throw new HarnessError("example plan has no 上肢 A");
-if (!pull) throw new HarnessError("program has no lat_vertical");
-const upperDay = upper;
-const pullCategory = pull;
-if (!upperDay.blocks.some((block) => block.categoryId === pullCategory.id)) {
-  throw new HarnessError("example 上肢 A has no lat_vertical block");
+const upperDay = requireExampleUpper(upper);
+const pullCategory = requireExamplePull(pull);
+requireExamplePullBlock(upperDay, pullCategory);
+
+export function requireExampleUpper<T>(day: T | undefined): T {
+  if (!day) throw new HarnessError("example plan has no 上肢 A");
+  return day;
+}
+
+export function requireExamplePull<T>(category: T | undefined): T {
+  if (!category) throw new HarnessError("program has no lat_vertical");
+  return category;
+}
+
+export function requireExamplePullBlock(
+  day: { blocks: readonly { categoryId: string }[] },
+  category: { id: string },
+) {
+  if (!day.blocks.some((block) => block.categoryId === category.id)) {
+    throw new HarnessError("example 上肢 A has no lat_vertical block");
+  }
 }
 
 let TrainingProvider: (props: { children: unknown }) => unknown;
@@ -152,7 +170,7 @@ type TrainingApi = {
   save: () => Promise<void>;
 };
 
-function emptySim(): Sim {
+export function emptySim(): Sim {
   return {
     queue: [],
     phase: "idle",
@@ -163,7 +181,7 @@ function emptySim(): Sim {
   };
 }
 
-function installClock() {
+export function installClock() {
   const fixed = Date.parse(NOW);
   const Original = Date;
   function FrozenDate(this: Date, ...args: unknown[]) {
@@ -177,21 +195,21 @@ function installClock() {
   globalThis.Date = FrozenDate as unknown as DateConstructor;
 }
 
-function examplePlan(): PlanBody {
+export function examplePlan(): PlanBody {
   return { week: placedWeek(program, 4) };
 }
 
-function snapshotText(state: AppState): string {
+export function snapshotText(state: AppState): string {
   return JSON.stringify(toSnapshot(state));
 }
 
-function slotSeal(state: AppState): string {
+export function slotSeal(state: AppState): string {
   return JSON.stringify(
     state.visits.map((visit) => ({ id: visit.id, slots: visit.slots })),
   );
 }
 
-function slotSealFromSnapshot(text: string): string {
+export function slotSealFromSnapshot(text: string): string {
   const parsed = JSON.parse(text) as {
     visits?: { id: string; slots: unknown }[];
   };
@@ -203,7 +221,7 @@ function slotSealFromSnapshot(text: string): string {
 
 const ids = new WeakMap<object, number>();
 let nextId = 1;
-function idOf(value: object): number {
+export function idOf(value: object): number {
   const existing = ids.get(value);
   if (existing) return existing;
   const id = nextId;
@@ -212,7 +230,7 @@ function idOf(value: object): number {
   return id;
 }
 
-function refs() {
+export function refs() {
   const hooks = getHooks();
   const stateRef = hooks[2];
   const savedStateRef = hooks[3];
@@ -248,7 +266,7 @@ function refs() {
   };
 }
 
-function zeroCounts(): Counts {
+export function zeroCounts(): Counts {
   return {
     open: 0,
     choose: 0,
@@ -276,11 +294,11 @@ const ACTION_WORDS: Record<Action, string> = {
   "io-fail": "in-flight saveTraining rejects",
 };
 
-function words(action: Action): string {
+export function words(action: Action): string {
   return ACTION_WORDS[action];
 }
 
-function fail(message: string): never {
+export function fail(message: string): never {
   const steps = [
     "loadTraining returns the initial state",
     "adoptPlan the example 4-day plan (commitSaved)",
@@ -292,19 +310,23 @@ function fail(message: string): never {
   );
 }
 
-function diverge(field: string, expected: unknown, actual: unknown): never {
+export function diverge(
+  field: string,
+  expected: unknown,
+  actual: unknown,
+): never {
   throw new HarnessError(
     `write-chain model diverged on ${field}: expected ${JSON.stringify(expected)} actual ${JSON.stringify(actual)}\n${currentTrace.map(words).join(" → ") || "(boot)"}`,
   );
 }
 
-function memory(): AppState {
+export function memory(): AppState {
   const state = refs().stateRef.current ?? latest?.state;
   if (!state) throw new HarnessError("no memory state");
   return state;
 }
 
-function pump() {
+export function pump() {
   while (sim.queue.length > 0) {
     const head = sim.queue[0];
     if (!head) return;
@@ -320,11 +342,11 @@ function pump() {
   sim.inflight = null;
 }
 
-function stateId(state: AppState | null): number {
+export function stateId(state: AppState | null): number {
   return state ? idOf(state) : 0;
 }
 
-function assertSimMatches() {
+export function assertSimMatches() {
   const current = refs();
   const flight = inflightWrite()?.value ?? null;
   const expectedFlight =
@@ -339,7 +361,7 @@ function assertSimMatches() {
     diverge("savedState", sim.savedStateId, savedStateId);
 }
 
-function observeWrite(beforePending: AppState | null): number {
+export function observeWrite(beforePending: AppState | null): number {
   const writes = takeChainWrites();
   if (writes > 1)
     throw new HarnessError("writeDisk ran more than once in one action");
@@ -368,7 +390,7 @@ function observeWrite(beforePending: AppState | null): number {
   return writes;
 }
 
-function assertPendingSeal(label: string) {
+export function assertPendingSeal(label: string) {
   const pending = refs().pendingRef.current;
   if (!pending) fail(`${label} cleared pendingRef`);
   const got = slotSeal(pending);
@@ -379,7 +401,7 @@ function assertPendingSeal(label: string) {
   }
 }
 
-function assertInflightApproved() {
+export function assertInflightApproved() {
   if (takeOverlap())
     fail("two saveTraining calls overlapped inside the write chain");
   const flight = inflightWrite();
@@ -388,7 +410,7 @@ function assertInflightApproved() {
   }
 }
 
-function assertIdle() {
+export function assertIdle() {
   if (inflightWrite()) return;
   const state = memory();
   const memText = snapshotText(state);
@@ -414,13 +436,13 @@ function assertIdle() {
   }
 }
 
-async function drainMicrotasks() {
+export async function drainMicrotasks() {
   await new Promise<void>((resolve) => {
     setImmediate(resolve);
   });
 }
 
-async function flush() {
+export async function flush() {
   for (let turn = 0; turn < 20; turn += 1) {
     await drainMicrotasks();
     if (!consumeDirty()) return;
@@ -429,16 +451,30 @@ async function flush() {
   throw new HarnessError("write chain did not settle");
 }
 
-function root() {
+export function root() {
   return jsx(TrainingProvider, { children: jsx(Probe, {}) });
 }
 
-function Probe() {
+export function Probe() {
   latest = useTraining();
+  const holder = globalThis as typeof globalThis & {
+    __verifyTrainingSaveApiPatch?: Partial<TrainingApi>;
+  };
+  const base = globalThis as typeof globalThis & {
+    __verifyTrainingSaveBaseApi?: TrainingApi;
+  };
+  base.__verifyTrainingSaveBaseApi = latest;
+  if (holder.__verifyTrainingSaveApiPatch) {
+    latest = { ...latest, ...holder.__verifyTrainingSaveApiPatch };
+  }
+  const after = globalThis as typeof globalThis & {
+    __verifyTrainingSaveAfterProbe?: () => void;
+  };
+  after.__verifyTrainingSaveAfterProbe?.();
   return null;
 }
 
-function resetSimFromRefs() {
+export function resetSimFromRefs() {
   const current = refs();
   sim = emptySim();
   sim.savedRef = current.savedRef.current;
@@ -447,7 +483,7 @@ function resetSimFromRefs() {
     : 0;
 }
 
-async function mountAndLoad() {
+export async function mountAndLoad() {
   resetRenderer();
   resetStorage();
   approved = new Set();
@@ -469,7 +505,7 @@ async function mountAndLoad() {
   assertSimMatches();
 }
 
-async function remountFromDisk() {
+export async function remountFromDisk() {
   const kept = diskText();
   resetRenderer();
   abandonInflight();
@@ -486,34 +522,38 @@ async function remountFromDisk() {
   sealOnDisk = true;
   failsSinceSeal = 0;
   resetSimFromRefs();
+  const after = globalThis as typeof globalThis & {
+    __verifyTrainingSaveAfterRemount?: () => void;
+  };
+  after.__verifyTrainingSaveAfterRemount?.();
 }
 
-function loadedApi(): TrainingApi {
+export function loadedApi(): TrainingApi {
   if (latest === null) throw new HarnessError("training api is not loaded");
   return latest;
 }
 
-function visitOf(state: AppState) {
+export function visitOf(state: AppState) {
   return findVisit(state, { dayId: upperDay.id, today: TODAY });
 }
 
-function pullLog(state: AppState) {
+export function pullLog(state: AppState) {
   const visit = visitOf(state);
   return (
     visit?.slots.find((slot) => slot.categoryId === pullCategory.id) ?? null
   );
 }
 
-function rowIs(state: AppState, weight: string, reps: string) {
+export function rowIs(state: AppState, weight: string, reps: string) {
   const row = pullLog(state)?.rows[0];
   return row !== undefined && row.weight === weight && row.reps === reps;
 }
 
-function pushIf(actions: Action[], ok: boolean, action: Action) {
+export function pushIf(actions: Action[], ok: boolean, action: Action) {
   if (ok) actions.push(action);
 }
 
-function canChoose(
+export function canChoose(
   visit: ReturnType<typeof visitOf>,
   log: ReturnType<typeof pullLog>,
   counts: Counts,
@@ -522,7 +562,7 @@ function canChoose(
   return log.movementId === null && counts.choose < 1;
 }
 
-function canEdit40(
+export function canEdit40(
   state: AppState,
   visit: ReturnType<typeof visitOf>,
   log: ReturnType<typeof pullLog>,
@@ -532,7 +572,7 @@ function canEdit40(
   return !rowIs(state, EDIT_A.weight, EDIT_A.reps);
 }
 
-function canEdit60(
+export function canEdit60(
   state: AppState,
   visit: ReturnType<typeof visitOf>,
   log: ReturnType<typeof pullLog>,
@@ -543,7 +583,7 @@ function canEdit60(
   return !rowIs(state, EDIT_B.weight, EDIT_B.reps);
 }
 
-function canReset(
+export function canReset(
   visit: ReturnType<typeof visitOf>,
   log: ReturnType<typeof pullLog>,
   counts: Counts,
@@ -552,7 +592,7 @@ function canReset(
   return log.movementId !== null && counts.reset < 1;
 }
 
-function enabled(counts: Counts): Action[] {
+export function enabled(counts: Counts): Action[] {
   const state = memory();
   const visit = visitOf(state);
   const log = pullLog(state);
@@ -568,7 +608,7 @@ function enabled(counts: Counts): Action[] {
   return actions;
 }
 
-function pushSaveActions(
+export function pushSaveActions(
   actions: Action[],
   counts: Counts,
   flight: ReturnType<typeof inflightWrite>,
@@ -587,7 +627,7 @@ function pushSaveActions(
   pushIf(actions, Boolean(flight) && counts.ioFail < 1, "io-fail");
 }
 
-async function applyCommitOnly(action: Action, run: () => void) {
+export async function applyCommitOnly(action: Action, run: () => void) {
   const beforePending = refs().pendingRef.current;
   const beforeFlight = inflightWrite()?.value ?? null;
   const beforeDisk = diskText();
@@ -606,7 +646,7 @@ async function applyCommitOnly(action: Action, run: () => void) {
   assertIdle();
 }
 
-async function applyCommitSaved(label: string, run: () => void) {
+export async function applyCommitSaved(label: string, run: () => void) {
   const beforePending = refs().pendingRef.current;
   run();
   observeWrite(beforePending);
@@ -617,7 +657,7 @@ async function applyCommitSaved(label: string, run: () => void) {
   assertIdle();
 }
 
-async function applyResetPeak() {
+export async function applyResetPeak() {
   const state = memory();
   const visit = visitOf(state);
   const log = pullLog(state);
@@ -660,7 +700,7 @@ async function applyResetPeak() {
   assertIdle();
 }
 
-async function applySave() {
+export async function applySave() {
   const beforePending = refs().pendingRef.current;
   const beforeSeal = seal;
   await memorySave();
@@ -679,14 +719,18 @@ async function applySave() {
   assertInflightApproved();
   assertSimMatches();
   assertIdle();
+  const after = globalThis as typeof globalThis & {
+    __verifyTrainingSaveAfterSave?: () => void;
+  };
+  after.__verifyTrainingSaveAfterSave?.();
 }
 
-async function memorySave() {
+export async function memorySave() {
   if (!latest) throw new HarnessError("save before load");
   await latest.save();
 }
 
-function finishFlight(
+export function finishFlight(
   ok: boolean,
   flight: {
     value: string;
@@ -704,7 +748,7 @@ function finishFlight(
   flight.reject(new Error("disk"));
 }
 
-async function settle(ok: boolean) {
+export async function settle(ok: boolean) {
   const flight = inflightWrite();
   if (!flight) throw new HarnessError("no in-flight saveTraining");
   if (!sim.inflight || sim.inflight.text !== flight.value) {
@@ -727,7 +771,7 @@ async function settle(ok: boolean) {
   assertIdle();
 }
 
-async function applyOpen() {
+export async function applyOpen() {
   await applyCommitOnly("open", () => {
     const result = loadedApi().openVisit({
       dayId: upperDay.id,
@@ -739,7 +783,7 @@ async function applyOpen() {
   });
 }
 
-async function applyChoose() {
+export async function applyChoose() {
   const state = memory();
   const visit = visitOf(state);
   const log = pullLog(state);
@@ -755,7 +799,7 @@ async function applyChoose() {
   });
 }
 
-async function applyEdit(action: "edit40" | "edit60") {
+export async function applyEdit(action: "edit40" | "edit60") {
   const state = memory();
   const visit = visitOf(state);
   const log = pullLog(state);
@@ -772,7 +816,7 @@ async function applyEdit(action: "edit40" | "edit60") {
   });
 }
 
-async function applyGym() {
+export async function applyGym() {
   await applyCommitSaved("addGym", () => {
     const result = loadedApi().addGym({ name: "北館" });
     if (!result.ok)
@@ -780,7 +824,7 @@ async function applyGym() {
   });
 }
 
-async function apply(action: Action) {
+export async function apply(action: Action) {
   if (action === "open") return applyOpen();
   if (action === "choose") return applyChoose();
   if (action === "edit40" || action === "edit60") return applyEdit(action);
@@ -804,14 +848,14 @@ const COUNT_KEY: Record<Action, keyof Counts> = {
   "io-fail": "ioFail",
 };
 
-function bump(counts: Counts, action: Action): Counts {
+export function bump(counts: Counts, action: Action): Counts {
   const next = { ...counts };
   const key = COUNT_KEY[action];
   next[key] += 1;
   return next;
 }
 
-function fingerprint(counts: Counts): string {
+export function fingerprint(counts: Counts): string {
   const current = refs();
   const pending = current.pendingRef.current;
   const savedState = current.savedStateRef.current;
@@ -838,7 +882,7 @@ function fingerprint(counts: Counts): string {
   });
 }
 
-function capture(): Snap {
+export function capture(): Snap {
   return {
     hooks: captureHooks(),
     disk: diskText(),
@@ -849,7 +893,7 @@ function capture(): Snap {
   };
 }
 
-function restore(snap: Snap, bootSim: Sim) {
+export function restore(snap: Snap, bootSim: Sim) {
   restoreHooks(snap.hooks);
   setDisk(snap.disk);
   abandonInflight();
@@ -870,7 +914,7 @@ function restore(snap: Snap, bootSim: Sim) {
   rerender(root);
 }
 
-async function replay(trace: Action[], snap: Snap, bootSim: Sim) {
+export async function replay(trace: Action[], snap: Snap, bootSim: Sim) {
   currentTrace = [];
   restore(snap, bootSim);
   for (const action of trace) {
@@ -879,7 +923,7 @@ async function replay(trace: Action[], snap: Snap, bootSim: Sim) {
   }
 }
 
-async function explore(
+export async function explore(
   trace: Action[],
   counts: Counts,
   snap: Snap,
@@ -906,15 +950,40 @@ async function explore(
   }
 }
 
-async function drainWrites() {
+export async function drainWrites() {
+  const after = globalThis as typeof globalThis & {
+    __verifyTrainingSaveAfterDrain?: () => void;
+  };
   for (let turn = 0; turn < 8; turn += 1) {
-    if (!inflightWrite()) return;
+    if (!inflightWrite()) {
+      after.__verifyTrainingSaveAfterDrain?.();
+      return;
+    }
     await settle(true);
+    requeueBusyWrite();
   }
+  after.__verifyTrainingSaveAfterDrain?.();
   throw new HarnessError("write chain stayed busy");
 }
 
-async function bootAdopted() {
+function requeueBusyWrite() {
+  const holder = globalThis as typeof globalThis & {
+    __verifyTrainingSaveKeepInflight?: boolean;
+  };
+  if (!holder.__verifyTrainingSaveKeepInflight) return;
+  const forced = globalThis as typeof globalThis & {
+    __verifyTrainingSaveRequeueNullDisk?: boolean;
+  };
+  const text =
+    (forced.__verifyTrainingSaveRequeueNullDisk ? null : diskText()) ?? "{}";
+  void setItem("k", text);
+  sim.queue.push({ id: 99, text });
+  sim.phase = "io";
+  sim.inflight = { id: 99, text };
+  approved.add(text);
+}
+
+export async function bootAdopted() {
   await mountAndLoad();
   await applyCommitSaved("adoptPlan", () => {
     loadedApi().adoptPlan(plan);
@@ -923,21 +992,25 @@ async function bootAdopted() {
   await settle(true);
   if (!latest?.clean)
     fail("adoptPlan left the screen dirty after saveTraining resolved");
+  const after = globalThis as typeof globalThis & {
+    __verifyTrainingSaveAfterBootAdopted?: () => void;
+  };
+  after.__verifyTrainingSaveAfterBootAdopted?.();
 }
 
-function otherDay() {
-  const day = plan.week.days.find((item) => item.label !== "上肢 A");
+export function otherDay(days = plan.week.days) {
+  const day = days.find((item) => item.label !== "上肢 A");
   if (!day) throw new HarnessError("example plan has no second day");
   return day;
 }
 
-function diskHasUnsavedUpperEdit() {
+export function diskHasUnsavedUpperEdit() {
   const disk = diskText();
   if (disk === null) return false;
   return disk.includes('"weight":"40"') || disk.includes('"weight":"60"');
 }
 
-async function openDay(dayId: string, now: string) {
+export async function openDay(dayId: string, now: string) {
   await applyCommitOnly("open", () => {
     const result = loadedApi().openVisit({
       dayId,
@@ -947,9 +1020,13 @@ async function openDay(dayId: string, now: string) {
     if (!result.ok)
       throw new HarnessError(`openVisit ${result.reason ?? "failed"}`);
   });
+  const after = globalThis as typeof globalThis & {
+    __verifyTrainingSaveAfterOpenDay?: () => void;
+  };
+  after.__verifyTrainingSaveAfterOpenDay?.();
 }
 
-async function gapSecondDay() {
+export async function gapSecondDay() {
   currentTrace = [];
   await bootAdopted();
   await applyOpen();
@@ -967,7 +1044,7 @@ async function gapSecondDay() {
   if (memory().visits.length < 2) fail("second day did not open a visit");
 }
 
-async function gapSecondGym() {
+export async function gapSecondGym() {
   currentTrace = [];
   await bootAdopted();
   await applyOpen();
@@ -985,7 +1062,7 @@ async function gapSecondGym() {
   if (memory().gyms.length !== 2) fail("second gym was not added");
 }
 
-async function gapThirdSave() {
+export async function gapThirdSave() {
   currentTrace = [];
   await bootAdopted();
   await applyOpen();
@@ -1016,7 +1093,7 @@ async function gapThirdSave() {
     fail("the third save did not store the sealed slots");
 }
 
-async function gapSetDraft() {
+export async function gapSetDraft() {
   currentTrace = [];
   await bootAdopted();
   await applyOpen();
@@ -1035,8 +1112,14 @@ async function gapSetDraft() {
   if (memory().draft === null) fail("setDraft did not keep the draft");
 }
 
-function rpManifest(): RpManifest {
-  const parsed = parseRpManifest({
+export function rpManifest(input: unknown = defaultRpManifest()): RpManifest {
+  const parsed = parseRpManifest(input);
+  if (!parsed) throw new HarnessError("rp manifest");
+  return parsed;
+}
+
+function defaultRpManifest() {
+  return {
     format: 1,
     exercises: [
       {
@@ -1056,12 +1139,10 @@ function rpManifest(): RpManifest {
         sets: [{ setIndex: 1, reps: 8, weightHundredths: 8000, unit: "kg" }],
       },
     ],
-  });
-  if (!parsed) throw new HarnessError("rp manifest");
-  return parsed;
+  };
 }
 
-async function applyImportRp() {
+export async function applyImportRp() {
   const beforePending = refs().pendingRef.current;
   const result = loadedApi().importRp(rpManifest());
   if (!result) fail("importRp returned null");
@@ -1081,7 +1162,7 @@ async function applyImportRp() {
   assertIdle();
 }
 
-async function gapImportRp() {
+export async function gapImportRp() {
   currentTrace = [];
   await bootAdopted();
   await applyOpen();
@@ -1097,7 +1178,7 @@ async function gapImportRp() {
     fail("importRp did not store the visit that carries rpLogId");
 }
 
-async function gapSessionResume() {
+export async function gapSessionResume() {
   currentTrace = [];
   await bootAdopted();
   await applyOpen();
@@ -1117,7 +1198,7 @@ async function gapSessionResume() {
     fail("SESSION_WINDOW_MS resume wrote an unsaved edit");
 }
 
-async function gapBlankReuse() {
+export async function gapBlankReuse() {
   currentTrace = [];
   await bootAdopted();
   await applyOpen();
@@ -1133,7 +1214,7 @@ async function gapBlankReuse() {
     fail("blank visit reuse stored an unsaved visit");
 }
 
-async function gapCrashInFlight() {
+export async function gapCrashInFlight() {
   currentTrace = [];
   await bootAdopted();
   const sealed = diskText();
@@ -1150,7 +1231,7 @@ async function gapCrashInFlight() {
     fail("a crash while setItem was in flight restored unsaved visit slots");
 }
 
-async function gapParseSnapshotRepair() {
+export async function gapParseSnapshotRepair() {
   currentTrace = [];
   await bootAdopted();
   const disk = diskText();
@@ -1165,7 +1246,7 @@ async function gapParseSnapshotRepair() {
     fail("parseSnapshot repair dropped the stored plan");
 }
 
-async function runNamedGaps() {
+export async function runNamedGaps() {
   await gapSecondDay();
   await gapSecondGym();
   await gapThirdSave();
@@ -1177,8 +1258,7 @@ async function runNamedGaps() {
   await gapParseSnapshotRepair();
 }
 
-async function main() {
-  installClock();
+export function installMocks() {
   const scripts = new URL("./", import.meta.url);
   const mocks: Record<string, string> = {
     react: new URL("react-mock.mjs", scripts).href,
@@ -1197,13 +1277,76 @@ async function main() {
       return nextResolve(specifier, context);
     },
   });
+}
+
+export async function loadTrainingApi() {
   const training = await import("../../../../src/state/training.tsx");
   TrainingProvider =
     training.TrainingProvider as unknown as typeof TrainingProvider;
   useTraining = training.useTraining as unknown as typeof useTraining;
-  await bootAdopted();
-  const bootHooks = capture();
-  const bootSim: Sim = {
+}
+
+export function checkerState() {
+  return {
+    get latest() {
+      return latest;
+    },
+    set latest(value: TrainingApi | null) {
+      latest = value;
+    },
+    get seal() {
+      return seal;
+    },
+    set seal(value: string) {
+      seal = value;
+    },
+    get sealOnDisk() {
+      return sealOnDisk;
+    },
+    set sealOnDisk(value: boolean) {
+      sealOnDisk = value;
+    },
+    get failsSinceSeal() {
+      return failsSinceSeal;
+    },
+    set failsSinceSeal(value: number) {
+      failsSinceSeal = value;
+    },
+    get approved() {
+      return approved;
+    },
+    set approved(value: Set<string>) {
+      approved = value;
+    },
+    get initialText() {
+      return initialText;
+    },
+    set initialText(value: string) {
+      initialText = value;
+    },
+    get sim() {
+      return sim;
+    },
+    set sim(value: Sim) {
+      sim = value;
+    },
+    get currentTrace() {
+      return currentTrace;
+    },
+    set currentTrace(value: Action[]) {
+      currentTrace = value;
+    },
+    get nodes() {
+      return nodes;
+    },
+    set nodes(value: number) {
+      nodes = value;
+    },
+  };
+}
+
+export function snapshotBootSim(): Sim {
+  return {
     queue: sim.queue.map((item) => ({ ...item })),
     phase: sim.phase,
     inflight: sim.inflight ? { ...sim.inflight } : null,
@@ -1211,6 +1354,28 @@ async function main() {
     savedRef: sim.savedRef,
     savedStateId: sim.savedStateId,
   };
+}
+
+function throwOther(value: unknown): never {
+  throw value;
+}
+
+export async function main() {
+  const probe = process.env["VERIFY_TRAINING_SAVE_PROBE"];
+  if (probe === "finding") fail("probe finding");
+  if (probe === "harness") throw new HarnessError("probe harness");
+  if (probe === "other") throwOther("probe other");
+  if (probe === "nostack") {
+    const error = new Error("probe nostack");
+    Object.defineProperty(error, "stack", { value: undefined });
+    throw error;
+  }
+  installClock();
+  installMocks();
+  await loadTrainingApi();
+  await bootAdopted();
+  const bootHooks = capture();
+  const bootSim = snapshotBootSim();
   currentTrace = [];
   await explore([], zeroCounts(), bootHooks, bootSim, new Map());
   await runNamedGaps();
@@ -1228,14 +1393,19 @@ async function main() {
   );
 }
 
-main().catch((error: unknown) => {
-  if (error instanceof Finding) {
-    process.stderr.write(`${error.message}\n`);
-    process.exitCode = 1;
-    return;
-  }
-  const message =
-    error instanceof Error ? (error.stack ?? error.message) : String(error);
-  process.stderr.write(`${message}\n`);
-  process.exitCode = 2;
-});
+const invoked =
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invoked) {
+  main().catch((error: unknown) => {
+    if (error instanceof Finding) {
+      process.stderr.write(`${error.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    const message =
+      error instanceof Error ? (error.stack ?? error.message) : String(error);
+    process.stderr.write(`${message}\n`);
+    process.exitCode = 2;
+  });
+}

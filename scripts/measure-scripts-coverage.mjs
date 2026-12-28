@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { coverageMeasureGroups } from "./coverage-scripts.mjs";
 import {
   isRemapArtifactBranch,
   isRemapArtifactStatement,
@@ -10,15 +11,42 @@ import {
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.join(scriptDir, "..");
-const c8Bin = path.join(repoRoot, "node_modules", "c8", "bin", "c8.js");
+/** @returns {string} */
+function c8Executable() {
+  return (
+    process.env["SCRIPTS_COVERAGE_C8"] ||
+    path.join(repoRoot, "node_modules", "c8", "bin", "c8.js")
+  );
+}
 
 export const defaultInclude = [
   "scripts/**/*.mjs",
   "scripts/**/*.js",
   "plugins/**/*.js",
+  "scripts/unit/*.ts",
+  ".cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs",
+  ".cursor/skills/verify-training-save/scripts/check.ts",
+  ".cursor/skills/verify-training-save/scripts/react-mock.mjs",
+  ".cursor/skills/verify-training-save/scripts/react-native-mock.mjs",
+  ".cursor/skills/verify-training-save/scripts/storage-mock.mjs",
 ];
-export const defaultExclude = ["**/*.test.mjs", "scripts/fixtures/**"];
-export const requiredMeasuredFiles = ["scripts/measure-uiux.mjs"];
+export const defaultExclude = [
+  "**/*.test.mjs",
+  "scripts/fixtures/**",
+  "**/*.d.ts",
+  "**/*import.meta*",
+];
+export const requiredMeasuredFiles = [
+  "scripts/measure-uiux.mjs",
+  "scripts/unit/host-renderer.ts",
+  "scripts/unit/render.ts",
+  "scripts/unit/seed.ts",
+  ".cursor/skills/verify-fitness-app/scripts/fitness-verify.mjs",
+  ".cursor/skills/verify-training-save/scripts/check.ts",
+  ".cursor/skills/verify-training-save/scripts/react-mock.mjs",
+  ".cursor/skills/verify-training-save/scripts/react-native-mock.mjs",
+  ".cursor/skills/verify-training-save/scripts/storage-mock.mjs",
+];
 
 function coverageEnv() {
   const env = { ...process.env };
@@ -261,7 +289,7 @@ function c8Args({
   args,
 }) {
   return [
-    c8Bin,
+    c8Executable(),
     "--temp-directory",
     tempDirectory,
     "--all",
@@ -276,6 +304,7 @@ function c8Args({
 }
 
 function assertC8Present() {
+  const c8Bin = c8Executable();
   if (!fs.existsSync(c8Bin)) {
     throw new Error(`Missing ${c8Bin}. Run npm ci`);
   }
@@ -331,6 +360,7 @@ export function readFinal(finalPath, root = repoRoot) {
     functions: { covered: 0, total: 0 },
   };
   for (const [filePath, data] of Object.entries(parsed)) {
+    if (filePath.includes("import.meta")) continue;
     const file = fileFromFinal(filePath, data ?? {}, root);
     files.push(file);
     totals.lines.covered += file.lines.covered;
@@ -364,14 +394,333 @@ export function readFinal(finalPath, root = repoRoot) {
   };
 }
 
+/**
+ * @param {any} data
+ */
+function statementStarts(data) {
+  return Object.values(data?.statementMap ?? {})
+    .map((statement) => `${statement.start?.line}:${statement.start?.column}`)
+    .join(",");
+}
+
+/**
+ * @param {any} left
+ * @param {any} right
+ */
+function compatibleCoverage(left, right) {
+  return (
+    statementStarts(left) === statementStarts(right) &&
+    mapIds(left?.branchMap) === mapIds(right?.branchMap) &&
+    mapIds(left?.fnMap) === mapIds(right?.fnMap)
+  );
+}
+
+/**
+ * @param {Record<string, unknown> | undefined} map
+ */
+function mapIds(map) {
+  return Object.keys(map ?? {})
+    .sort()
+    .join(",");
+}
+
+/**
+ * @param {Record<string, number> | undefined} left
+ * @param {Record<string, number> | undefined} right
+ */
+function maxCounts(left, right) {
+  /** @type {Record<string, number>} */
+  const merged = { ...(left ?? {}) };
+  for (const [id, count] of Object.entries(right ?? {})) {
+    merged[id] = Math.max(merged[id] ?? 0, count);
+  }
+  return merged;
+}
+
+/**
+ * @param {Record<string, number[]> | undefined} left
+ * @param {Record<string, number[]> | undefined} right
+ */
+function maxBranchCounts(left, right) {
+  /** @type {Record<string, number[]>} */
+  const merged = { ...(left ?? {}) };
+  for (const [id, counts] of Object.entries(right ?? {})) {
+    const previous = merged[id] ?? [];
+    merged[id] = counts.map((count, index) =>
+      Math.max(previous[index] ?? 0, count),
+    );
+  }
+  return merged;
+}
+
+/**
+ * @param {any} data
+ */
+function coveredStatements(data) {
+  return Object.values(data?.s ?? {}).filter((count) => count > 0).length;
+}
+
+/**
+ * @param {{ start?: { line?: number, column?: number }, end?: { line?: number, column?: number } } | undefined} loc
+ */
+function locKey(loc) {
+  return `${loc?.start?.line}:${loc?.start?.column}:${loc?.end?.line}:${loc?.end?.column}`;
+}
+
+/**
+ * @param {Record<string, any>} leftMap
+ * @param {Record<string, number> | undefined} leftHits
+ * @param {Record<string, any>} rightMap
+ * @param {Record<string, number> | undefined} rightHits
+ * @param {(entry: any) => string} keyOf
+ */
+function mergeCountMap(leftMap, leftHits, rightMap, rightHits, keyOf) {
+  /** @type {Map<string, { entry: any, hits: number }>} */
+  const merged = new Map();
+  addCountEntries(merged, leftMap, leftHits, keyOf);
+  addCountEntries(merged, rightMap, rightHits, keyOf);
+  return indexCountMap(merged);
+}
+
+/**
+ * @param {Map<string, { entry: any, hits: number }>} merged
+ * @param {Record<string, any> | undefined} map
+ * @param {Record<string, number> | undefined} hits
+ * @param {(entry: any) => string} keyOf
+ */
+function addCountEntries(merged, map, hits, keyOf) {
+  for (const [id, entry] of Object.entries(map ?? {})) {
+    const key = keyOf(entry);
+    const previous = merged.get(key);
+    merged.set(key, {
+      entry: previous ? previous.entry : entry,
+      hits: Math.max(previous ? previous.hits : 0, hits?.[id] ?? 0),
+    });
+  }
+}
+
+/**
+ * @param {Map<string, { entry: any, hits: number }>} merged
+ */
+function indexCountMap(merged) {
+  /** @type {Record<string, any>} */
+  const map = {};
+  /** @type {Record<string, number>} */
+  const hits = {};
+  let index = 0;
+  for (const row of merged.values()) {
+    map[index] = row.entry;
+    hits[index] = row.hits;
+    index += 1;
+  }
+  return { map, hits };
+}
+
+/**
+ * @param {any} current
+ * @param {any} next
+ */
+function mergeLocatedCoverage(current, next) {
+  const statements = mergeCountMap(
+    current.statementMap,
+    current.s,
+    next.statementMap,
+    next.s,
+    (statement) => locKey(statement),
+  );
+  const functions = mergeCountMap(
+    current.fnMap,
+    current.f,
+    next.fnMap,
+    next.f,
+    (fn) => `${fn.name}:${locKey(fn.loc ?? fn.decl)}`,
+  );
+  const branches = mergeBranchMaps(current, next);
+  return {
+    ...current,
+    statementMap: statements.map,
+    s: statements.hits,
+    fnMap: functions.map,
+    f: functions.hits,
+    branchMap: branches.map,
+    b: branches.hits,
+  };
+}
+
+/**
+ * @param {any} branch
+ */
+function branchKey(branch) {
+  return `${branch.type}:${locKey(branch.loc)}:${(branch.locations ?? []).map(locKey).join("|")}`;
+}
+
+/**
+ * @param {number[]} left
+ * @param {number[]} right
+ */
+function maxHits(left, right) {
+  const length = Math.max(left.length, right.length);
+  return Array.from({ length }, (_, hit) =>
+    Math.max(left[hit] ?? 0, right[hit] ?? 0),
+  );
+}
+
+/**
+ * @param {any} current
+ * @param {any} next
+ */
+function mergeBranchMaps(current, next) {
+  /** @type {Map<string, { entry: any, hits: number[] }>} */
+  const branches = new Map();
+  addBranchEntries(branches, current.branchMap, current.b);
+  addBranchEntries(branches, next.branchMap, next.b);
+  return indexBranchMap(branches);
+}
+
+/**
+ * @param {Map<string, { entry: any, hits: number[] }>} branches
+ * @param {Record<string, any> | undefined} branchMap
+ * @param {Record<string, number[]> | undefined} hits
+ */
+function addBranchEntries(branches, branchMap, hits) {
+  for (const [id, entry] of Object.entries(branchMap ?? {})) {
+    const key = branchKey(entry);
+    const previous = branches.get(key);
+    branches.set(key, {
+      entry: previous ? previous.entry : entry,
+      hits: maxHits(previous ? previous.hits : [], hits?.[id] ?? []),
+    });
+  }
+}
+
+/**
+ * @param {Map<string, { entry: any, hits: number[] }>} branches
+ */
+function indexBranchMap(branches) {
+  /** @type {Record<string, any>} */
+  const map = {};
+  /** @type {Record<string, number[]>} */
+  const hits = {};
+  let index = 0;
+  for (const row of branches.values()) {
+    map[index] = row.entry;
+    hits[index] = row.hits;
+    index += 1;
+  }
+  return { map, hits };
+}
+
+/**
+ * @param {any} current
+ * @param {any} next
+ */
+export function mergeFileCoverage(current, next, filePath = "") {
+  if (!current) return next;
+  if (compatibleCoverage(current, next)) {
+    return {
+      ...current,
+      s: maxCounts(current.s, next.s),
+      b: maxBranchCounts(current.b, next.b),
+      f: maxCounts(current.f, next.f),
+    };
+  }
+  if (filePath.includes("/unit/mocks/") && coveredStatements(current) > 0) {
+    return current;
+  }
+  if (statementStarts(current) === statementStarts(next)) {
+    return mergeLocatedCoverage(current, next);
+  }
+  if (coveredStatements(current) > 0) return current;
+  return coveredStatements(next) > coveredStatements(current) ? next : current;
+}
+
+/**
+ * @param {Array<Record<string, any>>} reports
+ */
+export function mergeCoverageFinal(reports) {
+  /** @type {Record<string, any>} */
+  const merged = {};
+  for (const report of reports) {
+    for (const [filePath, data] of Object.entries(report)) {
+      merged[filePath] = mergeFileCoverage(merged[filePath], data, filePath);
+    }
+  }
+  return merged;
+}
+
+/**
+ * @param {string} command
+ * @param {string[]} args
+ */
+function usesCoverageSteps(command, args) {
+  return (
+    command === "npm" &&
+    args.length === 2 &&
+    args[0] === "run" &&
+    args[1] === "coverage:scripts"
+  );
+}
+
+/**
+ * @param {{
+ *   cwd: string,
+ *   include: string[],
+ *   exclude: string[],
+ * }} options
+ */
+function measureCoverageSteps(options) {
+  const reports = [];
+  const runner = path.join(scriptDir, "coverage-scripts.mjs");
+  for (const group of coverageMeasureGroups) {
+    const reportsDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "scripts-coverage-step-"),
+    );
+    const tempDirectory = fs.mkdtempSync(
+      path.join(os.tmpdir(), "scripts-coverage-step-v8-"),
+    );
+    try {
+      runMeasuredC8({
+        cwd: options.cwd,
+        tempDirectory,
+        reportsDir,
+        include: options.include,
+        exclude: options.exclude,
+        command: process.execPath,
+        args: [runner, "--group", JSON.stringify(group)],
+      });
+      const finalPath = path.join(reportsDir, "coverage-final.json");
+      if (!fs.existsSync(finalPath)) {
+        throw new Error("scripts coverage run wrote no coverage-final.json");
+      }
+      reports.push(JSON.parse(fs.readFileSync(finalPath, "utf8")));
+    } finally {
+      fs.rmSync(reportsDir, { recursive: true, force: true });
+      fs.rmSync(tempDirectory, { recursive: true, force: true });
+    }
+  }
+  const mergedDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), "scripts-coverage-merged-"),
+  );
+  try {
+    const finalPath = path.join(mergedDir, "coverage-final.json");
+    fs.writeFileSync(finalPath, JSON.stringify(mergeCoverageFinal(reports)));
+    return readFinal(finalPath, options.cwd);
+  } finally {
+    fs.rmSync(mergedDir, { recursive: true, force: true });
+  }
+}
+
 export function measureScriptsCoverage({
   cwd = repoRoot,
   command = "npm",
-  args = ["run", "test:scripts"],
+  args = ["run", "coverage:scripts"],
   include = defaultInclude,
   exclude = defaultExclude,
 } = {}) {
   assertC8Present();
+  if (usesCoverageSteps(command, args)) {
+    return measureCoverageSteps({ cwd, include, exclude });
+  }
   const reportsDir = fs.mkdtempSync(
     path.join(os.tmpdir(), "scripts-coverage-"),
   );
