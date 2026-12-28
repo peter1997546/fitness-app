@@ -39,24 +39,32 @@ export default function ImportRp() {
     if (running.current) return;
     running.current = true;
     try {
-      const picked = await DocumentPicker.getDocumentAsync({
-        type: [
-          "application/zip",
-          "application/x-zip-compressed",
-          "application/octet-stream",
-        ],
-        copyToCacheDirectory: true,
-        base64: false,
-      });
+      let picked;
+      try {
+        picked = await DocumentPicker.getDocumentAsync({
+          type: [
+            "application/zip",
+            "application/x-zip-compressed",
+            "application/octet-stream",
+          ],
+          copyToCacheDirectory: true,
+          base64: false,
+        });
+      } catch {
+        showFailure("unread");
+        return;
+      }
       if (picked.canceled) return;
       const uri = picked.assets[0]?.uri;
       if (!uri) {
         showFailure("unread");
         return;
       }
-      await readBackup(uri);
-    } catch {
-      showFailure("unread");
+      try {
+        await readBackup(uri);
+      } catch {
+        showFailure("unread");
+      }
     } finally {
       running.current = false;
     }

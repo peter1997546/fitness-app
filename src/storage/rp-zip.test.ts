@@ -1182,6 +1182,19 @@ void test("a zip64 locator read before the file returns null", () => {
   assert.equal(readRpManifest(reader), null);
 });
 
+void test("a directory count hides a later matching entry", () => {
+  const manifest = text('{"format":1}');
+  const built = archive([
+    { name: "unused.bin", data: text("skip"), method: 0 },
+    { name: "manifest.json", data: manifest, method: 0 },
+  ]);
+  const truncated = Buffer.from(built.bytes);
+  truncated.writeUInt16LE(1, truncated.length - 14);
+  truncated.writeUInt16LE(1, truncated.length - 12);
+  assert.equal(readRpManifest(tracked(truncated).reader), null);
+  assertBytes(readRpManifest(tracked(built.bytes).reader), manifest);
+});
+
 void test("a zip64 extra header of exactly four bytes returns null", () => {
   const manifest = text("zip64");
   const full = zip64Manifest(manifest);

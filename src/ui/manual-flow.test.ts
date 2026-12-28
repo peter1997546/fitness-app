@@ -141,12 +141,14 @@ void test("placing an offered category stays on that region and a foreign catego
   assert.equal(boardStep(selectDay(dayTwo, 0)).dayIndex, 0);
   const regions = openRegions(dayTwo);
   assert.equal(regions.kind, "region");
+  assert.equal(showForward(regions), false);
   const chest = openCategories(
     program,
     regions,
     regionIdForCategory(program, categoryNamed("chest_horizontal")),
   );
   assert.equal(chest.kind, "category");
+  assert.equal(showForward(chest), false);
   assert.equal(
     placeCategory(program, chest, categoryNamed("quad_squat")),
     chest,

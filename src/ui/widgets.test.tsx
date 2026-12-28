@@ -267,6 +267,10 @@ void test("MovementDraft ignores a denied, cancelled, or empty photo pick", asyn
   pressLabel(tree, "加入照片");
   await flushUpdates();
   assert.equal(tree.root.findAllByType("Image").length, 0);
+  globalThis.__imagePicker = () => ({ canceled: false, assets: [] });
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image").length, 0);
 });
 
 void test("MovementDraft reports a photo file it cannot write", async () => {
@@ -276,19 +280,23 @@ void test("MovementDraft reports a photo file it cannot write", async () => {
     canceled: false,
     assets: [{ uri: "file://cache/missing-draft.jpg" }],
   });
-  const tree = await renderApp(
+  let finished = 0;
+  const failing = await renderApp(
     createElement(MovementDraft, {
       categoryId: categoryNamed("chest_horizontal"),
       onCancel: () => undefined,
-      onDone: () => undefined,
+      onDone: () => {
+        finished += 1;
+      },
     }),
   );
-  changePlaceholder(tree, "請輸入動作名稱", "飛鳥");
-  pressLabel(tree, "加入照片");
+  changePlaceholder(failing, "請輸入動作名稱", "飛鳥");
+  pressLabel(failing, "加入照片");
   await flushUpdates();
-  pressLabel(tree, "加入");
+  pressLabel(failing, "加入");
   await flushUpdates();
-  assert.equal(textOf(tree).includes("無法加入照片"), true);
+  assert.equal(textOf(failing).includes("無法加入照片"), true);
+  assert.equal(finished, 0);
 });
 
 void test("MovementDraft stages a picked photo", async () => {
@@ -310,6 +318,18 @@ void test("MovementDraft stages a picked photo", async () => {
   await flushUpdates();
   const image = tree.root.findByType("Image");
   assert.deepEqual(image.props["source"], { uri: "file://cache/pick.jpg" });
+  assert.equal(tree.root.findAllByProps({ testID: "staged-1" }).length, 1);
+  putFile("file://cache/pick-2.jpg", new Uint8Array([2]));
+  globalThis.__imagePicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://cache/pick-2.jpg" }],
+  });
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByProps({ testID: "staged-2" }).length, 1);
+  pressLabel(tree, "刪除");
+  await flushUpdates();
+  assert.equal(tree.root.findAllByType("Image").length, 1);
   pressLabel(tree, "刪除");
   await flushUpdates();
   assert.equal(tree.root.findAllByType("Image").length, 0);

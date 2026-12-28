@@ -588,6 +588,10 @@ void test("movement detail ignores a cancelled pick and a missing movement id", 
   pressLabel(tree, "加入照片");
   await flushUpdates();
   assert.equal(textOf(tree).includes("高位下拉"), true);
+  globalThis.__imagePicker = () => ({ canceled: false, assets: [] });
+  pressLabel(tree, "加入照片");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("高位下拉"), true);
   await resetUnitEnv();
   await seedState(withPlan(4));
   globalThis.__routeParams = { movementId: movement.id };
@@ -617,6 +621,18 @@ void test("import reports a thrown picker", async () => {
   globalThis.__documentPicker = () => {
     throw new Error("picker");
   };
+  const tree = await renderApp(createElement(ImportRp));
+  pressLabel(tree, "選擇備份");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("讀不到這個檔案"), true);
+});
+
+void test("import reports a backup file it cannot open", async () => {
+  await resetUnitEnv();
+  globalThis.__documentPicker = () => ({
+    canceled: false,
+    assets: [{ uri: "file://missing.zip" }],
+  });
   const tree = await renderApp(createElement(ImportRp));
   pressLabel(tree, "選擇備份");
   await flushUpdates();

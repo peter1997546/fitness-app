@@ -2,5 +2,5 @@
   "metric": "mutation",
   "maxDrop": 0,
   "floor": 100,
-  "source": "Full mutation run over src TypeScript. Operators flip ===/!==, &&/||, relational pairs, arithmetic pairs, unary plus and minus, prefix bang removal, and condition negation outside strings, comments, types, and JSX. Score is 100 * killed / total. The floor is the measured 100 score. maxDrop is 0."
+  "source": "Full mutation run over src TypeScript. Operators flip ===/!==, &&/||, ?? to &&, != to ==, +=/-=, relational pairs, arithmetic pairs, unary plus and minus, prefix bang removal, optional chain ?. to ., return true/false, and condition negation outside strings, comments, types, and JSX. Score is 100 * killed / total. The floor is the measured 100 score. maxDrop is 0."
 }

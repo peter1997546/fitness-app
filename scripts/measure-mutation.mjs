@@ -23,6 +23,10 @@ const REPLACEMENTS = new Map([
   ["*", "/"],
   ["/", "*"],
   ["%", "*"],
+  ["??", "&&"],
+  ["!=", "=="],
+  ["+=", "-="],
+  ["-=", "+="],
 ]);
 
 /**
@@ -155,6 +159,52 @@ function pushConditionMutant(node, sourceFile, mutants) {
 }
 
 /**
+ * @param {ts.Node} node
+ * @returns {ts.Node | undefined}
+ */
+function questionDotToken(node) {
+  if (
+    ts.isPropertyAccessExpression(node) ||
+    ts.isElementAccessExpression(node) ||
+    ts.isCallExpression(node)
+  ) {
+    return node.questionDotToken;
+  }
+  return undefined;
+}
+
+/**
+ * @param {ts.Node} node
+ * @param {ts.SourceFile} sourceFile
+ * @param {Array<{ index: number, from: string, to: string }>} mutants
+ */
+function pushOptionalMutant(node, sourceFile, mutants) {
+  const token = questionDotToken(node);
+  if (!token) return;
+  mutants.push({
+    index: token.getStart(sourceFile),
+    from: token.getText(sourceFile),
+    to: ".",
+  });
+}
+
+/**
+ * @param {ts.Node} node
+ * @param {ts.SourceFile} sourceFile
+ * @param {Array<{ index: number, from: string, to: string }>} mutants
+ */
+function pushReturnBooleanMutant(node, sourceFile, mutants) {
+  if (!ts.isReturnStatement(node) || !node.expression) return;
+  const from = node.expression.getText(sourceFile);
+  if (from !== "true" && from !== "false") return;
+  mutants.push({
+    index: node.expression.getStart(sourceFile),
+    from,
+    to: from === "true" ? "false" : "true",
+  });
+}
+
+/**
  * @param {string} source
  * @param {string} [fileName]
  */
@@ -173,6 +223,8 @@ export function mutantsFor(source, fileName = "file.tsx") {
     pushBinaryMutant(node, sourceFile, mutants);
     pushUnaryMutant(node, mutants);
     pushConditionMutant(node, sourceFile, mutants);
+    pushOptionalMutant(node, sourceFile, mutants);
+    pushReturnBooleanMutant(node, sourceFile, mutants);
     ts.forEachChild(node, visit);
   }
   visit(sourceFile);

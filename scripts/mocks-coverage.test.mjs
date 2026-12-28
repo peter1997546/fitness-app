@@ -46,6 +46,7 @@ import {
   initialWindowMetrics,
   SafeAreaProvider,
   SafeAreaView,
+  syncInitialWindowMetrics,
   useSafeAreaInsets,
 } from "./unit/mocks/safe-area.mjs";
 
@@ -286,6 +287,12 @@ test("router, picker, splash, and safe-area mocks cover remaining branches", asy
   globalThis.__windowMetrics = { top: 8, right: 0, bottom: 8, left: 0 };
   assert.equal(initialWindowMetrics.insets.top, 8);
   globalThis.__windowMetrics = undefined;
+  globalThis.__windowMetricsMissing = true;
+  syncInitialWindowMetrics();
+  assert.equal(globalThis.__publishedWindowMetrics, null);
+  globalThis.__windowMetricsMissing = false;
+  syncInitialWindowMetrics();
+  assert.equal(globalThis.__publishedWindowMetrics, initialWindowMetrics);
   assert.equal(typeof SafeAreaView({ children: null }), "object");
   assert.equal(typeof SafeAreaProvider({ children: null }), "object");
 });
