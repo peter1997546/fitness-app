@@ -44,9 +44,9 @@ import {
 } from "./unit/mocks/react-native.mjs";
 import {
   initialWindowMetrics,
+  refreshInitialWindowMetrics,
   SafeAreaProvider,
   SafeAreaView,
-  syncInitialWindowMetrics,
   useSafeAreaInsets,
 } from "./unit/mocks/safe-area.mjs";
 
@@ -280,19 +280,20 @@ test("router, picker, splash, and safe-area mocks cover remaining branches", asy
   globalThis.__safeAreaInsets = { top: 1, right: 2, bottom: 3, left: 4 };
   assert.equal(useSafeAreaInsets().top, 1);
   globalThis.__safeAreaInsets = undefined;
-  assert.equal(initialWindowMetrics.insets.bottom, 0);
+  assert.equal(initialWindowMetrics?.insets.bottom, 0);
   globalThis.__windowMetricsNull = true;
-  assert.equal("bottom" in initialWindowMetrics.insets, false);
+  assert.equal("bottom" in (initialWindowMetrics?.insets ?? {}), false);
   globalThis.__windowMetricsNull = undefined;
   globalThis.__windowMetrics = { top: 8, right: 0, bottom: 8, left: 0 };
-  assert.equal(initialWindowMetrics.insets.top, 8);
+  assert.equal(initialWindowMetrics?.insets.top, 8);
   globalThis.__windowMetrics = undefined;
-  globalThis.__windowMetricsMissing = true;
-  syncInitialWindowMetrics();
-  assert.equal(globalThis.__publishedWindowMetrics, null);
-  globalThis.__windowMetricsMissing = false;
-  syncInitialWindowMetrics();
-  assert.equal(globalThis.__publishedWindowMetrics, initialWindowMetrics);
+  globalThis.__windowMetrics = null;
+  refreshInitialWindowMetrics();
+  assert.equal(initialWindowMetrics === null, true);
+  globalThis.__windowMetrics = undefined;
+  refreshInitialWindowMetrics();
+  assert.notEqual(initialWindowMetrics, null);
+  assert.equal(initialWindowMetrics?.insets.bottom, 0);
   assert.equal(typeof SafeAreaView({ children: null }), "object");
   assert.equal(typeof SafeAreaProvider({ children: null }), "object");
 });

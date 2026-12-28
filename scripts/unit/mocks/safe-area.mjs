@@ -9,17 +9,18 @@ const metricsObject = {
   },
 };
 
-export const initialWindowMetrics = metricsObject;
-
-export function syncInitialWindowMetrics() {
-  globalThis.__publishedWindowMetrics = globalThis.__windowMetricsMissing
-    ? null
-    : metricsObject;
+function currentInitialWindowMetrics() {
+  return globalThis.__windowMetrics === null ? null : metricsObject;
 }
 
-syncInitialWindowMetrics();
+export let initialWindowMetrics = currentInitialWindowMetrics();
+
+export function refreshInitialWindowMetrics() {
+  initialWindowMetrics = currentInitialWindowMetrics();
+}
 
 export function useSafeAreaInsets() {
+  refreshInitialWindowMetrics();
   return (
     globalThis.__safeAreaInsets ?? { top: 0, right: 0, bottom: 0, left: 0 }
   );

@@ -1105,9 +1105,10 @@ export function loadPlan(
   const entry = state.library.find((item) => item.id === input.planId);
   if (!entry) return { ok: false, reason: "unknown_plan" };
   if (state.plan?.id === entry.id) return { ok: true, state };
-  const activeId = state.plan === null ? null : state.plan.id;
+  const currentPlanId = state.plan?.id;
   const unsaved =
-    activeId !== null && !state.library.some((item) => item.id === activeId);
+    currentPlanId !== undefined &&
+    !state.library.some((item) => item.id === currentPlanId);
   if (unsaved && !input.replace) return { ok: false, reason: "unsaved_active" };
   return {
     ok: true,

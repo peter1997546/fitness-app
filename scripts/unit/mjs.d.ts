@@ -12,17 +12,10 @@ declare global {
   var __imageSizePending: (() => void) | undefined;
   var __fileSizeNull: boolean | undefined;
   var __windowMetricsNull: boolean | undefined;
-  var __windowMetricsMissing: boolean | undefined;
-  var __publishedWindowMetrics:
-    | {
-        readonly insets: {
-          readonly bottom?: number;
-        };
-      }
+  var __windowMetrics:
+    | { top: number; right: number; bottom: number; left: number }
     | null
     | undefined;
-  var __windowMetrics:
-    { top: number; right: number; bottom: number; left: number } | undefined;
   var __documentPicker: (() => unknown) | undefined;
   var __imagePicker: (() => unknown) | undefined;
   var __imagePermission: (() => unknown) | undefined;
@@ -35,7 +28,7 @@ declare module "*.mjs" {
   export function resetAsyncStorage(): void;
   export function resetFileSystem(): void;
   export function resetRouter(): void;
-  export function syncInitialWindowMetrics(): void;
+  export function refreshInitialWindowMetrics(): void;
   export function putFile(uri: string, bytes: Uint8Array | string): void;
   export function readFile(uri: string): Uint8Array | null;
   export function routerCalls(): unknown[];

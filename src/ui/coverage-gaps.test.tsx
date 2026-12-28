@@ -101,16 +101,18 @@ void test("screen padding and chrome cover the missing startup inset and ios key
     "style"
   ] as { paddingBottom: number };
   assert.equal(dockStyle.paddingBottom, 16 + 80);
+  globalThis.__windowMetrics = null;
+  const missing = renderUi(
+    createElement(Screen, {
+      dock: "儲存",
+      children: "無啟動邊距",
+    }),
+  );
+  const missingDock = missing.root.findByProps({ testID: "screen-dock" }).props[
+    "style"
+  ] as { paddingBottom: number };
+  assert.equal(missingDock.paddingBottom, 16 + 48);
   globalThis.__windowMetrics = undefined;
-  globalThis.__windowMetricsMissing = true;
-  const safeArea =
-    (await import("react-native-safe-area-context")) as unknown as {
-      syncInitialWindowMetrics: () => void;
-    };
-  safeArea.syncInitialWindowMetrics();
-  renderUi(createElement(Screen, { children: "無啟動邊距" }));
-  globalThis.__windowMetricsMissing = false;
-  safeArea.syncInitialWindowMetrics();
 });
 
 void test("localToday keeps two-digit months", () => {

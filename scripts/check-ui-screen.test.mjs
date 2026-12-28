@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -45,6 +52,22 @@ test("a feature file that imports safe area fails the screen check", () => {
   assert.deepEqual(problems, [
     "src/app/Leak.tsx: imports react-native-safe-area-context",
   ]);
+});
+
+test("an mjs helper that imports safe area fails the screen check", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ui-safe-area-mjs-"));
+  try {
+    mkdirSync(join(dir, "src", "ui"), { recursive: true });
+    writeFileSync(
+      join(dir, "src", "ui", "leak.mjs"),
+      'import { initialWindowMetrics } from "react-native-safe-area-context";\nexport { initialWindowMetrics };\n',
+    );
+    assert.deepEqual(lintSafeAreaImports(dir), [
+      "src/ui/leak.mjs: imports react-native-safe-area-context",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("bottom clearance split by platform fails the screen check", () => {

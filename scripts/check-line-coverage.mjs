@@ -68,6 +68,8 @@ function measureLineCoverage() {
         "src/**/*.ts",
         "--include",
         "src/**/*.tsx",
+        "--include",
+        "src/**/*.mjs",
         "--exclude",
         "**/*.test.ts",
         "--exclude",

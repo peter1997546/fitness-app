@@ -9,13 +9,7 @@ import { TrainingProvider } from "../../src/state/training";
 import { resetAsyncStorage } from "./mocks/async-storage.mjs";
 import { resetFileSystem } from "./mocks/expo-file-system.mjs";
 import { resetRouter } from "./mocks/expo-router.mjs";
-import * as safeArea from "react-native-safe-area-context";
-
-function syncInitialWindowMetrics() {
-  const sync = (safeArea as { syncInitialWindowMetrics?: () => void })
-    .syncInitialWindowMetrics;
-  sync?.();
-}
+import { refreshInitialWindowMetrics } from "./mocks/safe-area.mjs";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -72,8 +66,7 @@ export async function resetUnitEnv() {
   globalThis.__fileSizeNull = false;
   globalThis.__windowMetricsNull = false;
   globalThis.__windowMetrics = undefined;
-  globalThis.__windowMetricsMissing = false;
-  syncInitialWindowMetrics();
+  refreshInitialWindowMetrics();
   globalThis.__documentPicker = undefined;
   globalThis.__imagePicker = undefined;
   globalThis.__imagePermission = undefined;
@@ -255,9 +248,10 @@ declare global {
   var __imageSizePending: (() => void) | undefined;
   var __fileSizeNull: boolean | undefined;
   var __windowMetricsNull: boolean | undefined;
-  var __windowMetricsMissing: boolean | undefined;
   var __windowMetrics:
-    { top: number; right: number; bottom: number; left: number } | undefined;
+    | { top: number; right: number; bottom: number; left: number }
+    | null
+    | undefined;
   var __documentPicker: (() => unknown) | undefined;
   var __imagePicker: (() => unknown) | undefined;
   var __imagePermission: (() => unknown) | undefined;

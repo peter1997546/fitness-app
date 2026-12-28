@@ -28,6 +28,7 @@ import {
   adoptPlan,
   chooseMovement,
   editSet,
+  findVisit,
   initialState,
   lastMovementForCategory,
   latestPeak,
@@ -2439,6 +2440,10 @@ void test("an equal draft write keeps the state and adopting that board clears t
   assert.equal(setDraft(drafted, copy), drafted);
   const blank = initialState(program);
   assert.equal(setDraft(blank, null), blank);
+  assert.equal(
+    findVisit(blank, { dayId: "full_a" as never, today: "2026-01-01" }),
+    null,
+  );
   const savedOnly = savePlan(blank, {
     name: "甲",
     overwrite: false,
