@@ -139,6 +139,7 @@ void test("manual screen marks the chosen day count and day, and hides overwrite
   assert.equal(selectedLabel(tree, "4 天"), true);
   assert.equal(selectedLabel(tree, "3 天"), false);
   pressLabel(tree, "下一步");
+  await flushUpdates();
   assert.equal(textOf(tree).includes("排的是種類"), true);
   assert.equal(textOf(tree).includes("覆蓋"), false);
 });
@@ -271,6 +272,7 @@ void test("manual board marks only the selected day", async () => {
   const tree = await renderApp(createElement(Manual));
   pressLabel(tree, "4 天");
   pressLabel(tree, "下一步");
+  await flushUpdates();
   assert.equal(selectedLabel(tree, "第1天 上肢 A"), true);
   assert.equal(textOf(tree).includes("第1天"), true);
   press(tree, "manual-day-lower_a");

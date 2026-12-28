@@ -1211,6 +1211,68 @@ void test("the same timestamp keeps the later visit", () => {
   ]);
 });
 
+void test("latestPeak and peakBefore follow updatedAt when visits are reversed", () => {
+  let state = adoptPlan(initialState(program), planFor(3));
+  const lat = movementNamed(state, "高位下拉");
+  const fullA = dayLabeled(3, "全身 A");
+  const fullB = dayLabeled(3, "全身 B");
+  const first = mustOpen(
+    openVisit(state, {
+      dayId: fullA.id,
+      today: "2026-12-01",
+      now: "2026-12-01T08:00:00.000Z",
+    }),
+  );
+  state = chooseMovement(program, first.state, {
+    visitId: first.visitId,
+    blockId: pullBlockId(first.state, first.visitId),
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: first.visitId,
+    blockId: pullBlockId(state, first.visitId),
+    index: 0,
+    weight: "80",
+    reps: "8",
+  });
+  const second = mustOpen(
+    openVisit(state, {
+      dayId: fullB.id,
+      today: "2026-12-02",
+      now: "2026-12-02T08:00:00.000Z",
+    }),
+  );
+  state = chooseMovement(program, second.state, {
+    visitId: second.visitId,
+    blockId: pullBlockId(second.state, second.visitId),
+    movementId: lat.id,
+  });
+  state = editSet(state, {
+    visitId: second.visitId,
+    blockId: pullBlockId(state, second.visitId),
+    index: 0,
+    weight: "40",
+    reps: "8",
+  });
+  const query = {
+    movementId: lat.id,
+    excludingVisitId: "visit_999" as VisitId,
+  };
+  assert.deepEqual(latestPeak(state, lat.id), [
+    { index: 0, weight: 40, reps: 8 },
+  ]);
+  assert.deepEqual(peakBefore(state, query), [
+    { index: 0, weight: 80, reps: 8 },
+  ]);
+  const reversed = { ...state, visits: [...state.visits].reverse() };
+  assert.deepEqual(latestPeak(reversed, lat.id), [
+    { index: 0, weight: 40, reps: 8 },
+  ]);
+  assert.deepEqual(peakBefore(reversed, query), [
+    { index: 0, weight: 80, reps: 8 },
+  ]);
+});
+
 void test("lastMovementForCategory follows the latest other visit", () => {
   let state = adoptPlan(initialState(program), planFor(3));
   const lat = movementNamed(state, "高位下拉");

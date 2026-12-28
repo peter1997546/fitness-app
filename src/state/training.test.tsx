@@ -377,6 +377,21 @@ void test("TrainingProvider stays on the loading canvas until storage returns", 
   assert.equal(textOf(tree).includes("child"), true);
 });
 
+void test("actions stay blocked until loadTraining resolves", async () => {
+  await resetUnitEnv();
+  await seedState(withPlan(4));
+  const held = await AsyncStorage.getItem(SNAPSHOT_KEY);
+  if (!held) throw new Error("disk");
+  holdAsyncStorage();
+  const tree = renderAppPending(createElement(Probe));
+  assert.equal(textOf(tree).includes("planned"), false);
+  assert.equal(textOf(tree).includes("empty"), false);
+  assert.equal(parseSnapshot(JSON.parse(held), program).gyms.length, 0);
+  releaseAsyncStorage();
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("planned:clean:0"), true);
+});
+
 void test("unmounting during load ignores the late snapshot", async () => {
   await resetUnitEnv();
   await seedState(withPlan(4));
