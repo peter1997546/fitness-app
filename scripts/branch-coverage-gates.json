@@ -1,5 +1,5 @@
 {
   "metric": "branches",
-  "maxDrop": 0.25,
-  "source": "c8 --all branch coverage from npm test over src TypeScript, after scripts/product-coverage.mjs drops tsx remap artifacts on line 1, function-name tokens, and last-line closers. Percent is 100 * covered / total. Node lcov branch totals moved between runs, so the drop gate uses c8. The 100% floor stays in check:unit-coverage."
+  "maxDrop": 0,
+  "source": "c8 --all branch coverage from npm test over src TypeScript, after scripts/product-coverage.mjs drops tsx remap artifacts on line 1, function-name tokens, and last-line closers. Percent is 100 * covered / total. Node lcov branch totals moved between runs, so the drop gate uses c8. maxDrop is 0, so any drop fails. The 100% floor stays in check:unit-coverage."
 }

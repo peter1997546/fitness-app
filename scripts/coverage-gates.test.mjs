@@ -21,8 +21,8 @@ test("the committed baseline meets the drop gate against itself", () => {
 
 test("a drop of exactly maxDrop stays inside the allowance", () => {
   const previous = { covered: 800, total: 1000 };
-  const current = { covered: 797.5, total: 1000 };
-  assert.equal(gates.maxDrop, 0.25);
+  const current = { covered: 800, total: 1000 };
+  assert.equal(gates.maxDrop, 0);
   assert.deepEqual(evaluateGates({ report: current, previous, gates }), []);
 });
 
@@ -40,16 +40,17 @@ test("losing enough functions to pass maxDrop fails the drop gate", () => {
   assert.match(failures.join("\n"), /function coverage dropped/);
 });
 
-test("losing one function stays inside the allowance", () => {
+test("losing one function fails the drop gate", () => {
   const current = {
     covered: baseline.covered - 1,
     total: baseline.total,
   };
-  assert.ok(100 / baseline.total <= gates.maxDrop);
-  assert.deepEqual(
-    evaluateGates({ report: current, previous: baseline, gates }),
-    [],
-  );
+  const failures = evaluateGates({
+    report: current,
+    previous: baseline,
+    gates,
+  });
+  assert.match(failures.join("\n"), /function coverage dropped/);
 });
 
 test("the current tree matches the committed baseline", () => {

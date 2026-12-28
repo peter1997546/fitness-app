@@ -74,15 +74,15 @@
     },
     "errorRecovery": {
       "direction": "higher",
-      "bound": 1,
-      "maxDrop": 1,
-      "source": "At least one error copy string must remain. A PR may lose one string."
+      "bound": 16,
+      "maxDrop": 0,
+      "source": "Current measured error copy string count is 16. A PR cannot lose a string."
     },
     "emptyState": {
       "direction": "higher",
-      "bound": 1,
-      "maxDrop": 1,
-      "source": "At least one empty copy string must remain. A PR may lose one string."
+      "bound": 9,
+      "maxDrop": 0,
+      "source": "Current measured empty copy string count is 9. A PR cannot lose a string."
     },
     "stateVisibility": {
       "direction": "lower",

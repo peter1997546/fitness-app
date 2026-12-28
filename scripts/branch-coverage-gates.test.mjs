@@ -23,8 +23,8 @@ test("the committed baseline meets the drop gate against itself", () => {
 
 test("a drop of exactly maxDrop stays inside the allowance", () => {
   const previous = { covered: 800, total: 1000 };
-  const current = { covered: 797.5, total: 1000 };
-  assert.equal(gates.maxDrop, 0.25);
+  const current = { covered: 800, total: 1000 };
+  assert.equal(gates.maxDrop, 0);
   assert.deepEqual(evaluateGates({ report: current, previous, gates }), []);
 });
 
