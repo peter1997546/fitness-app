@@ -59,6 +59,67 @@ function assertFail(result, match) {
   assert.match(`${result.stdout}${result.stderr}`, match);
 }
 
+/**
+ * @param {string} needle
+ * @returns {number[]}
+ */
+function pidsWithArg(needle) {
+  /** @type {number[]} */
+  const pids = [];
+  for (const entry of fs.readdirSync("/proc")) {
+    if (!/^\d+$/.test(entry)) continue;
+    try {
+      const cmdline = fs.readFileSync(`/proc/${entry}/cmdline`, "utf8");
+      if (cmdline.includes(needle)) pids.push(Number(entry));
+    } catch {
+      // process exited
+    }
+  }
+  return pids;
+}
+
+/**
+ * @param {string} home
+ */
+function removeVerifyHome(home) {
+  const pidFile = path.join(home, "driver.pid");
+  if (fs.existsSync(pidFile)) {
+    const pid = Number(fs.readFileSync(pidFile, "utf8"));
+    if (pid > 0 && pid !== process.pid) {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // already gone
+      }
+    }
+  }
+  for (const pid of pidsWithArg(path.join(home, "chrome-profile"))) {
+    if (pid !== process.pid) {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // already gone
+      }
+    }
+  }
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      fs.rmSync(home, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        error.code !== "ENOTEMPTY"
+      ) {
+        throw error;
+      }
+      spawnSync("sleep", ["0.1"]);
+    }
+  }
+  fs.rmSync(home, { recursive: true, force: true });
+}
+
 test("fitness-verify helpers cover parse, chrome, git, expo, tail, and wait", async () => {
   const sparse = [];
   sparse[1] = "launch";
@@ -1019,7 +1080,7 @@ test("fitness-verify launch reports expo exit, chrome fallback, and hung driver"
     } catch {
       // already gone
     }
-    fs.rmSync(hungHome, { recursive: true, force: true });
+    removeVerifyHome(hungHome);
   }
   const badRpcHome = `/tmp/fitness-verify-badrpc-${process.pid}`;
   fs.mkdirSync(badRpcHome, { recursive: true });
@@ -1067,7 +1128,7 @@ test("fitness-verify launch reports expo exit, chrome fallback, and hung driver"
       // already gone
     }
     if (badRpc.pid) process.kill(badRpc.pid, "SIGKILL");
-    fs.rmSync(badRpcHome, { recursive: true, force: true });
+    removeVerifyHome(badRpcHome);
   }
   const deadDriverHome = `/tmp/fitness-verify-dead-driver-${process.pid}`;
   fs.mkdirSync(deadDriverHome, { recursive: true });
@@ -1093,7 +1154,7 @@ test("fitness-verify launch reports expo exit, chrome fallback, and hung driver"
     }),
     /browser driver|Playwright|did not open|exited/,
   );
-  fs.rmSync(deadDriverHome, { recursive: true, force: true });
+  removeVerifyHome(deadDriverHome);
   const settledHome = `/tmp/fitness-verify-settled-${process.pid}`;
   fs.mkdirSync(settledHome, { recursive: true });
   const settledSock = path.join(settledHome, "driver.sock");
@@ -1140,7 +1201,7 @@ test("fitness-verify launch reports expo exit, chrome fallback, and hung driver"
       // already gone
     }
     if (settledRpc.pid) process.kill(settledRpc.pid, "SIGKILL");
-    fs.rmSync(settledHome, { recursive: true, force: true });
+    removeVerifyHome(settledHome);
   }
 });
 
@@ -1196,7 +1257,7 @@ test("fitness-verify launch failures, missing playwright, and cleanup without ev
     }),
     /Playwright is not installed/,
   );
-  fs.rmSync(playHome, { recursive: true, force: true });
+  removeVerifyHome(playHome);
   const cleanHome = `/tmp/fitness-verify-clean-${process.pid}`;
   fs.mkdirSync(cleanHome, { recursive: true });
   const cleaned = run(["cleanup"], { FITNESS_VERIFY_HOME: cleanHome });
