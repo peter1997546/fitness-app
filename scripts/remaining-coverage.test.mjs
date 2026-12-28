@@ -320,6 +320,22 @@ test("line, branch, unit, and function checkers honor fixture reports", () => {
     UNIT_COVERAGE_SKIP_NODE: "1",
   });
   assert.notEqual(unitFail.status, 0);
+  const unitFileBranch = writeTempJson("unit-file-branch.json", {
+    lines: { pct: 100 },
+    statements: { pct: 100 },
+    branches: { pct: 100 },
+    functions: { pct: 100 },
+    files: [{ path: "src/data/program.ts", total: 100, pct: 99 }],
+  });
+  const unitFileBranchFail = runNode("scripts/check-unit-coverage.mjs", [], {
+    UNIT_COVERAGE_REPORT: unitFileBranch.file,
+    UNIT_COVERAGE_SKIP_NODE: "1",
+  });
+  assert.notEqual(unitFileBranchFail.status, 0);
+  assert.match(
+    `${unitFileBranchFail.stdout}${unitFileBranchFail.stderr}`,
+    /src\/data\/program\.ts branch coverage 99 is below 100/,
+  );
   const unitNoFn = writeTempJson("unit-nofn.json", {
     lines: { pct: 100 },
     statements: { pct: 100 },

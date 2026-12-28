@@ -115,3 +115,35 @@ test("a PR that drops taskOutcome fails the drop gate", () => {
   const failures = evaluateGates({ report: after, previous, gates });
   assert.match(failures.join("\n"), /taskOutcome dropped/);
 });
+
+test("errorRecovery under 16 fails the repo floor", () => {
+  const report = cloneReport(baseline);
+  setValue(report, "errorRecovery", 15);
+  assert.match(
+    evaluateGates({ report, gates }).join("\n"),
+    /errorRecovery 15 is under the repo floor 16/,
+  );
+});
+
+test("emptyState under 9 fails the repo floor", () => {
+  const report = cloneReport(baseline);
+  setValue(report, "emptyState", 8);
+  assert.match(
+    evaluateGates({ report, gates }).join("\n"),
+    /emptyState 8 is under the repo floor 9/,
+  );
+});
+
+test("a PR that drops errorRecovery fails the drop gate", () => {
+  const after = cloneReport(baseline);
+  setValue(after, "errorRecovery", 15);
+  const failures = evaluateGates({ report: after, previous: baseline, gates });
+  assert.match(failures.join("\n"), /errorRecovery dropped/);
+});
+
+test("a PR that drops emptyState fails the drop gate", () => {
+  const after = cloneReport(baseline);
+  setValue(after, "emptyState", 8);
+  const failures = evaluateGates({ report: after, previous: baseline, gates });
+  assert.match(failures.join("\n"), /emptyState dropped/);
+});

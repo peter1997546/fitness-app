@@ -15,7 +15,7 @@ const functionFloor = 100;
 const lineFloor = 100;
 const statementFloor = 100;
 const branchFloor = 100;
-const fileBranchFloor = 85;
+const fileBranchFloor = 100;
 
 function coverageEnv() {
   const env = { ...process.env };
