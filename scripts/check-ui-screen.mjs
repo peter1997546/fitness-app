@@ -1,7 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-const ALLOWED = new Set(["src/ui/screen.tsx", "src/app/_layout.tsx"]);
+const ALLOWED = new Set([
+  "src/ui/screen.tsx",
+  "src/ui/window-metrics.mjs",
+  "src/app/_layout.tsx",
+]);
 
 const IMPORT_PATTERN = /from\s+['"]react-native-safe-area-context['"]/;
 
@@ -26,7 +30,9 @@ function walk(dir, files) {
     }
     if (
       entry.isFile() &&
-      (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx"))
+      (entry.name.endsWith(".ts") ||
+        entry.name.endsWith(".tsx") ||
+        entry.name.endsWith(".mjs"))
     ) {
       files.push(full);
     }

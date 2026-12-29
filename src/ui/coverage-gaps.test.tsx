@@ -90,6 +90,29 @@ void test("screen padding and chrome cover the missing startup inset and ios key
   );
   globalThis.__windowMetricsNull = false;
   globalThis.__platformOS = "web";
+  globalThis.__windowMetrics = { top: 0, right: 0, bottom: 80, left: 0 };
+  const docked = renderUi(
+    createElement(Screen, {
+      dock: "儲存",
+      children: "內容",
+    }),
+  );
+  const dockStyle = docked.root.findByProps({ testID: "screen-dock" }).props[
+    "style"
+  ] as { paddingBottom: number };
+  assert.equal(dockStyle.paddingBottom, 16 + 80);
+  globalThis.__windowMetrics = null;
+  const missing = renderUi(
+    createElement(Screen, {
+      dock: "儲存",
+      children: "無啟動邊距",
+    }),
+  );
+  const missingDock = missing.root.findByProps({ testID: "screen-dock" }).props[
+    "style"
+  ] as { paddingBottom: number };
+  assert.equal(missingDock.paddingBottom, 16 + 48);
+  globalThis.__windowMetrics = undefined;
 });
 
 void test("localToday keeps two-digit months", () => {
@@ -230,11 +253,14 @@ void test("MovementDraft covers submit guards, photo reuse, and prepare failure"
     canceled: false,
     assets: [{ uri: "file://cache/overflow.jpg" }],
   });
+  let blockedDone = 0;
   const blocked = await renderApp(
     createElement(MovementDraft, {
       categoryId: categoryNamed("chest_horizontal"),
       onCancel: () => undefined,
-      onDone: () => undefined,
+      onDone: () => {
+        blockedDone += 1;
+      },
     }),
   );
   changePlaceholder(blocked, "請輸入動作名稱", " overflow");
@@ -243,6 +269,7 @@ void test("MovementDraft covers submit guards, photo reuse, and prepare failure"
   pressLabel(blocked, "加入");
   await flushUpdates();
   assert.equal(textOf(blocked).includes("無法加入照片"), true);
+  assert.equal(blockedDone, 0);
 
   await resetUnitEnv();
   await seedState(withGymMovement());

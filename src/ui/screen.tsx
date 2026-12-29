@@ -8,10 +8,18 @@ import {
   View,
 } from "react-native";
 import {
-  initialWindowMetrics,
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+declare module "./window-metrics.mjs" {
+  export function readInitialWindowMetrics(): {
+    readonly insets: {
+      readonly bottom?: number;
+    };
+  } | null;
+}
+
+import { readInitialWindowMetrics } from "./window-metrics.mjs";
 import { screenPadding } from "./screen-padding";
 import { layout, opacity, radius, space } from "./tokens";
 import { Text } from "./text";
@@ -35,7 +43,7 @@ export function Screen({
   const theme = useTheme();
   const padding = screenPadding({
     reportedBottom: useSafeAreaInsets().bottom,
-    startupBottom: initialWindowMetrics?.insets.bottom ?? 0,
+    startupBottom: readInitialWindowMetrics()?.insets.bottom ?? 0,
     hasDock: dock != null,
   });
   const scroll = (

@@ -214,7 +214,7 @@ export function MovementDraft({
         <PeerRow testID="draft-photo-list">
           {photos.map((photo) => (
             <PeerCell key={photo.key}>
-              <Surface>
+              <Surface testID={photo.key}>
                 <PhotoFrame uri={photo.uri} />
                 <BorderButton
                   label="刪除"

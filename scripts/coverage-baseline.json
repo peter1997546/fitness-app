@@ -1,6 +1,6 @@
 {
-  "covered": 1354,
-  "total": 1354,
+  "covered": 1362,
+  "total": 1362,
   "functions": 100,
   "files": [
     {
@@ -247,6 +247,11 @@
       "path": "src/ui/tokens.ts",
       "covered": 19,
       "total": 19
+    },
+    {
+      "path": "src/ui/window-metrics.mjs",
+      "covered": 8,
+      "total": 8
     }
   ]
 }

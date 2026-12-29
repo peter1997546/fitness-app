@@ -1,6 +1,6 @@
 import { createElement } from "react";
 
-export const initialWindowMetrics = {
+const metricsObject = {
   get insets() {
     if (globalThis.__windowMetricsNull) return { top: 0, right: 0, left: 0 };
     return (
@@ -9,7 +9,18 @@ export const initialWindowMetrics = {
   },
 };
 
+function currentInitialWindowMetrics() {
+  return globalThis.__windowMetrics === null ? null : metricsObject;
+}
+
+export let initialWindowMetrics = currentInitialWindowMetrics();
+
+export function refreshInitialWindowMetrics() {
+  initialWindowMetrics = currentInitialWindowMetrics();
+}
+
 export function useSafeAreaInsets() {
+  refreshInitialWindowMetrics();
   return (
     globalThis.__safeAreaInsets ?? { top: 0, right: 0, bottom: 0, left: 0 }
   );

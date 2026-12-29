@@ -139,6 +139,14 @@ void test("day screen shows blocks and a missing day", async () => {
   const listed = await renderApp(createElement(DayScreen));
   assert.equal(textOf(listed).includes(day.label), true);
   await resetUnitEnv();
+  await seedState(state);
+  const logBlock = day.blocks[0];
+  if (!logBlock) throw new Error("block");
+  globalThis.__routeParams = { dayId: [day.id], blockId: [logBlock.id] };
+  const listedLog = await renderApp(createElement(LogScreen));
+  assert.equal(textOf(listedLog).includes("找不到這一天"), false);
+  assert.equal(textOf(listedLog).includes("找不到這個種類"), false);
+  await resetUnitEnv();
   const noPlan = await renderApp(createElement(DayScreen));
   assert.equal(textOf(noPlan).includes("找不到這一天"), true);
 });
@@ -169,6 +177,11 @@ void test("gym detail renames, ranks, and deletes", async () => {
   await seedState(state);
   const gym = state.gyms[0];
   if (!gym) throw new Error("gym");
+  globalThis.__routeParams = { gymId: [gym.id] };
+  const listedGym = await renderApp(createElement(GymScreen));
+  assert.equal(textOf(listedGym).includes(gym.name), true);
+  await resetUnitEnv();
+  await seedState(state);
   globalThis.__routeParams = { gymId: gym.id };
   const tree = await renderApp(createElement(GymScreen));
   pressLabel(tree, "改名");
@@ -405,6 +418,12 @@ void test("plans list loads, renames, and deletes a saved plan", async () => {
   pressLabel(tree, "刪除");
   await flushUpdates();
   assert.equal(textOf(tree).includes("還沒有已存課表"), true);
+  await resetUnitEnv();
+  await seedState({ ...state, plan: null });
+  const idle = await renderApp(createElement(Plans));
+  pressLabel(idle, "甲");
+  assert.equal(textOf(idle).includes("甲"), true);
+  assert.equal(textOf(idle).includes("使用中"), false);
 });
 
 void test("manual flow can pick days, place a category, and adopt", async () => {
@@ -428,6 +447,13 @@ void test("manual flow can pick days, place a category, and adopt", async () => 
     }).length > 0,
     true,
   );
+  const lowField = tree.root.findAll(
+    (node) =>
+      typeof node.props["testID"] === "string" &&
+      node.props["testID"].startsWith("rep-low-"),
+  )[0];
+  if (!lowField) throw new Error("rep-low");
+  assert.equal(lowField.props["value"], "6");
   assert.equal(
     tree.root.findAllByProps({
       accessibilityLabel: "第1個 胸 · 水平推 最多次數",
@@ -542,6 +568,11 @@ void test("import screen reports a cancelled pick and a bad file", async () => {
   );
   assert.equal(textOf(tree).includes("讀入失敗"), false);
   globalThis.__documentPicker = () => ({ canceled: false, assets: [{}] });
+  pressLabel(tree, "選擇備份");
+  await flushUpdates();
+  assert.equal(textOf(tree).includes("讀不到這個檔案"), true);
+  press(tree, "rp-import-notice-dismiss");
+  globalThis.__documentPicker = () => ({ canceled: false, assets: [] });
   pressLabel(tree, "選擇備份");
   await flushUpdates();
   assert.equal(textOf(tree).includes("讀不到這個檔案"), true);

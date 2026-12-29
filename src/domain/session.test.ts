@@ -28,6 +28,7 @@ import {
   adoptPlan,
   chooseMovement,
   editSet,
+  findVisit,
   initialState,
   lastMovementForCategory,
   latestPeak,
@@ -2437,6 +2438,32 @@ void test("an equal draft write keeps the state and adopting that board clears t
     })),
   };
   assert.equal(setDraft(drafted, copy), drafted);
+  const blank = initialState(program);
+  assert.equal(setDraft(blank, null), blank);
+  assert.equal(
+    findVisit(blank, { dayId: "full_a" as never, today: "2026-01-01" }),
+    null,
+  );
+  const savedOnly = savePlan(blank, {
+    name: "甲",
+    overwrite: false,
+    plan: planFor(4),
+  });
+  if (!savedOnly.ok) throw new Error(savedOnly.reason);
+  const idle = { ...savedOnly.state, plan: null };
+  const loadedIdle = loadPlan(idle, {
+    planId: savedOnly.planId,
+    replace: false,
+  });
+  if (!loadedIdle.ok) throw new Error(loadedIdle.reason);
+  assert.equal(loadedIdle.state.plan?.id, savedOnly.planId);
+  assert.deepEqual(
+    latestPeak(
+      blank,
+      "missing_movement" as (typeof blank.movements)[number]["id"],
+    ),
+    [],
+  );
   const week = boardWeek(board);
   if (!week) throw new Error("week");
   const adopted = adoptPlan(drafted, { week });

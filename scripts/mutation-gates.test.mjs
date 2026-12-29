@@ -77,6 +77,46 @@ test("relational, arithmetic, and condition mutants skip types and jsx", () => {
   assert.deepEqual(typed, []);
 });
 
+test("nullish, optional, loose inequality, assignment, and boolean return mutants skip strings comments types and jsx", () => {
+  const source = [
+    'const hidden = "left ?? right";',
+    "// obj?.prop",
+    "/* dock != null */",
+    "const tick = `count += 1`;",
+    "const view = <Text>return true</Text>;",
+    "type Maybe = { n?: number };",
+    "const a = left ?? right;",
+    "const b = obj?.prop;",
+    "const c = arr?.[0];",
+    "const d = fn?.();",
+    "const e = dock != null;",
+    "count += 1;",
+    "count -= 1;",
+    "function yes() { return true; }",
+    "function no() { return false; }",
+    "function bare() { return; }",
+    "function id(value) { return value; }",
+  ].join("\n");
+  const mutants = mutantsFor(source, "file.tsx");
+  assert.deepEqual(
+    mutants.map((mutant) => `${mutant.from}->${mutant.to}`),
+    [
+      "??->&&",
+      "?.->.",
+      "?.->.",
+      "?.->.",
+      "!=->==",
+      "+=->-=",
+      "-=->+=",
+      "true->false",
+      "false->true",
+    ],
+  );
+  const first = mutants[0];
+  if (!first) throw new Error("mutant");
+  assert.equal(applyMutant(source, first).includes("left && right"), true);
+});
+
 test("a mutation score below the floor fails", () => {
   const failures = evaluateGates({
     report: { killed: 8, total: 10 },

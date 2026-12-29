@@ -28,7 +28,11 @@ function walkTs(dir, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walkTs(full, acc);
-    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx"))
+    else if (
+      entry.name.endsWith(".ts") ||
+      entry.name.endsWith(".tsx") ||
+      entry.name.endsWith(".mjs")
+    )
       acc.push(full);
   }
   return acc;

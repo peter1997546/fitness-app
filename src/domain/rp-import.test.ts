@@ -1163,3 +1163,43 @@ void test("removing a linked movement drops that rp link", () => {
   if (!removed.ok) throw new Error(removed.reason);
   assert.deepEqual(removed.state.rpLinks, []);
 });
+
+void test("a null tag beside another tag stays unmapped", () => {
+  const planned = plan(
+    backup([
+      exercise({
+        id: "mixed",
+        name: "混合標籤",
+        tags: [chestPress, { muscleId: "chest", categoryId: null }],
+        credits: chestCredits,
+      }),
+    ]),
+  );
+  assert.equal(movementFor(planned.state, "mixed"), undefined);
+  assert.deepEqual(planned.skipped, [{ name: "混合標籤", reason: "unmapped" }]);
+});
+
+void test("a preset whose category is gone stays unmapped", () => {
+  const slim = {
+    ...program,
+    categories: program.categories.filter(
+      (item) => item.id !== "abs_isolation",
+    ),
+  };
+  const planned = planRpImport(
+    slim,
+    initialState(program),
+    manifestFrom(
+      backup([
+        exercise({
+          id: "crunch",
+          name: "捲腹",
+          tags: [{ muscleId: "abs", categoryId: null }],
+          credits: [{ muscleId: "abs", milli: 1000 }],
+        }),
+      ]),
+    ),
+  );
+  assert.equal(movementFor(planned.state, "crunch"), undefined);
+  assert.deepEqual(planned.skipped, [{ name: "捲腹", reason: "unmapped" }]);
+});
