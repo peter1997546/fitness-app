@@ -7,6 +7,8 @@ import ts from "typescript";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.join(scriptDir, "..");
+export const mutationHangTimeoutMs = 30000;
+export const mutationBaselineTimeoutMs = 120000;
 
 /** @type {Map<string, string>} */
 const REPLACEMENTS = new Map([
@@ -401,7 +403,7 @@ export function runTests(root = repoRoot, files) {
     cwd: root,
     encoding: "utf8",
     env: coverageEnv(),
-    timeout: 30000,
+    timeout: mutationBaselineTimeoutMs,
   });
   return result.status === 0;
 }
@@ -530,7 +532,7 @@ function runTestsAsync(root, files) {
     const timer = setTimeout(() => {
       killTestTree(child);
       finish(false);
-    }, 30000);
+    }, mutationHangTimeoutMs);
     child.on("error", () => finish(false));
     child.on("exit", (code) => finish(code === 0));
   });
