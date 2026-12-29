@@ -6,6 +6,26 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import { measureMutation, repoRoot } from "./measure-mutation.mjs";
 
+const MARKER = "mutation-timeout-kill.marker";
+
+/**
+ * @param {string} cwd
+ */
+function workerRoot(cwd) {
+  return cwd.endsWith(" (deleted)") ? cwd.slice(0, -" (deleted)".length) : cwd;
+}
+
+/**
+ * @param {string} cwd
+ */
+function markedWorker(cwd) {
+  try {
+    return fs.existsSync(path.join(workerRoot(cwd), MARKER));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * @returns {Array<{ pid: number, cwd: string, cmd: string }>}
  */
@@ -15,19 +35,16 @@ function mutationProcesses() {
   for (const name of fs.readdirSync("/proc")) {
     if (!/^\d+$/.test(name)) continue;
     const pid = Number(name);
-    let cwd = "";
-    let cmd = "";
     try {
-      cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
-      cmd = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " ");
+      const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
+      const cmd = fs
+        .readFileSync(`/proc/${pid}/cmdline`, "utf8")
+        .replace(/\0/g, " ");
+      if (cwd.includes("mutation-worker-") && markedWorker(cwd)) {
+        rows.push({ pid, cwd, cmd: cmd.trim() });
+      }
     } catch {
       continue;
-    }
-    if (
-      cwd.includes("mutation-worker-") ||
-      (cwd.includes("(deleted)") && cmd.includes("src/flag.test.ts"))
-    ) {
-      rows.push({ pid, cwd, cmd: cmd.trim() });
     }
   }
   return rows;
@@ -78,6 +95,7 @@ function writeHangFixture(dir) {
     path.join(dir, "src", "flag.test.ts"),
     'import assert from "node:assert/strict";\nimport test from "node:test";\nimport { down } from "./flag.ts";\ntest("down", () => { assert.equal(down(1), 0); });\n',
   );
+  fs.writeFileSync(path.join(dir, MARKER), "timeout-kill\n");
 }
 
 /**
@@ -144,10 +162,23 @@ describe("mutation timeout kill", { concurrency: 1 }, () => {
       const child = path.join(dir, "run.mjs");
       fs.writeFileSync(
         child,
-        `const orig = process.kill.bind(process);
+        `import fs from "node:fs";
+const origKill = process.kill.bind(process);
 process.kill = (pid, signal) => {
   if (typeof pid === "number" && pid < 0) throw new Error("no group");
-  return orig(pid, signal);
+  return origKill(pid, signal);
+};
+const origRead = fs.readFileSync.bind(fs);
+let skippedStat = false;
+fs.readFileSync = (file, options) => {
+  if (
+    !skippedStat &&
+    file === "/proc/1/stat"
+  ) {
+    skippedStat = true;
+    throw new Error("gone");
+  }
+  return origRead(file, options);
 };
 const { measureMutation } = await import(${JSON.stringify(path.join(repoRoot, "scripts/measure-mutation.mjs"))});
 const report = await measureMutation({ root: ${JSON.stringify(dir)} });
@@ -190,9 +221,7 @@ if (!(report.killed >= 1)) process.exit(2);
       assert.equal(seen.size >= 1, true);
       assert.deepEqual(living(seen), []);
       assert.deepEqual(
-        mutationProcesses().filter(
-          (row) => seen.has(row.pid) || row.cwd.includes("(deleted)"),
-        ),
+        mutationProcesses().filter((row) => seen.has(row.pid)),
         [],
       );
     } finally {

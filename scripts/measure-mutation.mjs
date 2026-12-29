@@ -407,14 +407,102 @@ export function runTests(root = repoRoot, files) {
 }
 
 /**
+ * @returns {Map<number, number[]>}
+ */
+function childrenByParent() {
+  /** @type {Map<number, number[]>} */
+  const children = new Map();
+  for (const name of fs.readdirSync("/proc")) {
+    if (!/^\d+$/.test(name)) continue;
+    try {
+      const stat = fs.readFileSync(`/proc/${name}/stat`, "utf8");
+      const close = stat.lastIndexOf(")");
+      const ppid = Number(stat.slice(close + 2).split(" ")[1]);
+      const pid = Number(name);
+      const list = children.get(ppid) ?? [];
+      list.push(pid);
+      children.set(ppid, list);
+    } catch {
+      continue;
+    }
+  }
+  return children;
+}
+
+/**
+ * @param {Map<number, number[]>} children
+ * @param {number} pid
+ * @returns {number[]}
+ */
+function childList(children, pid) {
+  return children.get(pid) ?? [];
+}
+
+/**
+ * @param {number} rootPid
+ * @returns {number[]}
+ */
+function descendantPids(rootPid) {
+  const children = childrenByParent();
+  /** @type {number[]} */
+  const found = [];
+  const stack = [...childList(children, rootPid)];
+  while (stack.length) {
+    const pid = /** @type {number} */ (stack.pop());
+    found.push(pid);
+    for (const child of childList(children, pid)) stack.push(child);
+  }
+  return found;
+}
+
+/**
+ * @param {number} pid
+ */
+function killPid(pid) {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    return;
+  }
+}
+
+/**
+ * @param {number} pid
+ */
+function procAlive(pid) {
+  try {
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+    const state = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[0];
+    return state !== "Z";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param {number[]} tree
+ */
+function waitForTreeExit(tree) {
+  const start = Date.now();
+  while (tree.some(procAlive) && Date.now() - start < 1000) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  }
+}
+
+/**
  * @param {import("node:child_process").ChildProcess} child
  */
 function killTestTree(child) {
+  const pid = /** @type {number} */ (child.pid);
+  const tree = [pid, ...descendantPids(pid)];
   try {
-    process.kill(-(/** @type {number} */ (child.pid)), "SIGKILL");
+    process.kill(-pid, "SIGKILL");
   } catch {
     child.kill("SIGKILL");
   }
+  for (const member of tree) killPid(member);
+  waitForTreeExit(tree);
+  for (const member of tree) killPid(member);
 }
 
 /**
