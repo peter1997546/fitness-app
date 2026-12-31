@@ -84,7 +84,7 @@
     "react-reconciler": "^0.34.0",
     "tsx": "^4.23.16",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "overrides": {
     "minimatch": "^11.0.8",
